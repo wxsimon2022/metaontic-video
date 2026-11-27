@@ -6,7 +6,7 @@
 
 ## 运维操作
 
-策略文件为 config/update-policy.json，读取 Gitee 和 GitHub 的 master 分支公开文件（contents API，base64 解码；不依赖 raw 下载域名），不依赖安装包内副本。两个仓库应保持相同内容。当前最低版本为 4.1.0。
+策略文件为 config/update-policy.json，读取 Gitee 和 GitHub 的 master 分支公开文件（contents API，base64 解码；不依赖 raw 下载域名），不依赖安装包内副本。两个仓库应保持相同内容。当前最低版本为 4.4.2，revision 为 2。
 
 1. 先发布并核对要提升到的正式版成品。不能先提升门槛再发布。
 2. 修改 minimum_version 为已发布的正式版号；revision 在已有最大值上加一。
