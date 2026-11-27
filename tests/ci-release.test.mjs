@@ -17,8 +17,8 @@ async function fixture({ version = '1.0.0', prerelease = false, items = ['新增
 }
 
 test('流水线发版只在正式版标签上跑：ci- 演练标签、预发布标签、分支运行都跳过', () => {
-  assert.equal(versionOfTag('v3.24.2'), '3.24.2');
-  for (const tag of ['ci-test', 'v3.24.2-beta.1', '3.24.2', 'v3.24', 'master', '', undefined]) assert.equal(versionOfTag(tag), '', `不该发布：${tag}`);
+  assert.equal(versionOfTag('v3.9.2'), '3.9.2');
+  for (const tag of ['ci-test', 'v3.9.2-beta.1', '3.9.2', 'v3.9', 'master', '', undefined]) assert.equal(versionOfTag(tag), '', `不该发布：${tag}`);
 });
 
 test('发版令牌从流水线变量读：优先 GITEE_TOKEN，其余别名也能用，都没有才算缺令牌', () => {
@@ -32,13 +32,13 @@ test('发版令牌从流水线变量读：优先 GITEE_TOKEN，其余别名也�
 
 test('发行说明只认本版 releaseNotes，且只发正式版', () => {
   const pkg = version => ({ version, releaseNotes: { version, prerelease: false, items: ['优化：写脚本更快。'] } });
-  assert.match(releaseNotesOf(pkg('3.24.2'), '3.24.2').notes, /^MetaOnticVideo v3\.24\.2\n\n优化\n- 写脚本更快。\n$/);
-  assert.throws(() => releaseNotesOf(pkg('3.24.1'), '3.24.2'), /releaseNotes 不是 v3\.24\.2/);
-  assert.throws(() => releaseNotesOf({ version: '3.24.2' }, '3.24.2'), /releaseNotes 不是/);
-  assert.throws(() => releaseNotesOf({ version: '3.24.2', releaseNotes: { version: '3.24.2', prerelease: true, items: ['优化：x。'] } }, '3.24.2'), /只发布正式版/);
+  assert.match(releaseNotesOf(pkg('3.9.2'), '3.9.2').notes, /^MetaOnticVideo v3\.9\.2\n\n优化\n- 写脚本更快。\n$/);
+  assert.throws(() => releaseNotesOf(pkg('3.9.1'), '3.9.2'), /releaseNotes 不是 v3\.9\.2/);
+  assert.throws(() => releaseNotesOf({ version: '3.9.2' }, '3.9.2'), /releaseNotes 不是/);
+  assert.throws(() => releaseNotesOf({ version: '3.9.2', releaseNotes: { version: '3.9.2', prerelease: true, items: ['优化：x。'] } }, '3.9.2'), /只发布正式版/);
   // 更新内容仍走本地发版同一套校验：超 100 字或自定义分类直接停。
-  assert.throws(() => releaseNotesOf({ version: '3.24.2', releaseNotes: { version: '3.24.2', prerelease: false, items: ['优化：' + '字'.repeat(101)] } }, '3.24.2'), /100 字上限/);
-  assert.throws(() => releaseNotesOf({ version: '3.24.2', releaseNotes: { version: '3.24.2', prerelease: false, items: ['修复：悄悄修好了。'] } }, '3.24.2'), /只展示「新增」与「优化」/);
+  assert.throws(() => releaseNotesOf({ version: '3.9.2', releaseNotes: { version: '3.9.2', prerelease: false, items: ['优化：' + '字'.repeat(101)] } }, '3.9.2'), /100 字上限/);
+  assert.throws(() => releaseNotesOf({ version: '3.9.2', releaseNotes: { version: '3.9.2', prerelease: false, items: ['修复：悄悄修好了。'] } }, '3.9.2'), /只展示「新增」与「优化」/);
 });
 
 test('流水线发版：缺成品、缺令牌、标签与包版本不一致都直接报错，不猜、不伪造发布', async () => {

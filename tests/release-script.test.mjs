@@ -9,7 +9,7 @@ import { validVersion, newer, repository, notesFor, notesLength, NOTES_LIMIT, NO
 test('release input rejects nonstable versions and command-shaped repository names',()=>{
  for(const v of ['3.1.2-beta.1','v3.1.2','03.1.2','--help','3.1','10.0.0','0.10.0','0.0.100','0.0.01'])assert.equal(validVersion(v),false);
  for(const v of ['0.0.0','4.5.0','9.9.99'])assert.equal(validVersion(v),true);
- assert.equal(newer('3.14.0','3.13.2'),true);assert.equal(newer('3.13.2','3.13.2'),false);
+ assert.equal(newer('3.9.3','3.9.2'),true);assert.equal(newer('3.9.2','3.9.2'),false);
  assert.equal(repository('git@ssh.github.com:owner/repo.git','github.com').slug,'owner/repo');
  assert.equal(repository('https://gitee.com/owner/repo.git','gitee.com').web,'https://gitee.com/owner/repo');
  for(const source of ['--upload-pack=evil','https://example.com/owner/repo','git@github.com:owner/repo;bad','https://github.com/../repo'])assert.throws(()=>repository(source,'github.com'));
@@ -31,6 +31,7 @@ test('release dry run changes no files, tags or git index and starts no publicat
  try {
   await mkdir(path.join(dir,'scripts'));
   await copyFile(new URL('../scripts/release.mjs',import.meta.url),path.join(dir,'scripts/release.mjs'));
+  await copyFile(new URL('../scripts/version.mjs',import.meta.url),path.join(dir,'scripts/version.mjs'));
   await copyFile(new URL('../scripts/sync-promo-address.mjs',import.meta.url),path.join(dir,'scripts/sync-promo-address.mjs'));
   await writeFile(path.join(dir,'package.json'),'{"type":"module","version":"1.0.0"}');
   await writeFile(path.join(dir,'MetaOnticVideo使用说明书.md'),'# 安装指南\n使用正式成品。');
@@ -73,8 +74,8 @@ test('release dry run changes no files, tags or git index and starts no publicat
 test('tag and Release body contain only public changes; verification stays in engineering records', async () => {
  const { publicReleaseNotes, releaseVerification } = await import('../scripts/release.mjs');
  const items = ['新增：图片可直接预览。', '优化：分段结果先审核再继续。'];
- const body = publicReleaseNotes('3.18.1', items);
- assert.equal(body, 'MetaOnticVideo v3.18.1\n\n新增\n- 图片可直接预览。\n\n优化\n- 分段结果先审核再继续。\n');
+ const body = publicReleaseNotes('3.8.1', items);
+ assert.equal(body, 'MetaOnticVideo v3.8.1\n\n新增\n- 图片可直接预览。\n\n优化\n- 分段结果先审核再继续。\n');
  for (const both of [false, true]) {
   const verification = releaseVerification(both, '- 宣传页地址已同步。\n');
   assert.match(verification, /验证/);

@@ -49,9 +49,9 @@ test('installation never falls back to master or URLs when a fixed npm version f
 test('release validation prevents mismatched version and prerelease flags',()=>{
  const pkg=(version,prerelease)=>({version,releaseNotes:{version,prerelease}});
  assert.throws(()=>validateRelease(pkg('3.10.0-beta.1',true)));
- assert.doesNotThrow(()=>validateRelease(pkg('3.10.0',false)));
+ assert.doesNotThrow(()=>validateRelease(pkg('3.9.0',false)));
  assert.throws(()=>validateRelease(pkg('3.10.0-beta.1',false)));
- assert.throws(()=>validateRelease(pkg('3.10.0',true)));
+ assert.throws(()=>validateRelease(pkg('3.9.0',true)));
  assert.throws(()=>validateRelease(pkg('3.10.0-beta.0',true)));
 });
 test('cache stores recent stable versions without reusing legacy channel cache',()=>{

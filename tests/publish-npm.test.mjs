@@ -32,11 +32,11 @@ test('publish credentials prefer the env var, then the local token file, then th
 });
 
 test('publish arguments reject unknown flags instead of treating them as a version', () => {
-  assert.deepEqual(parseArgs(['3.29.2']), { version: '3.29.2', otp: undefined, dryRun: false });
+  assert.deepEqual(parseArgs(['3.9.2']), { version: '3.9.2', otp: undefined, dryRun: false });
   for (const invalid of ['10.0.0', '0.10.0', '0.0.100']) assert.throws(() => parseArgs([invalid]), /未知参数/);
   assert.deepEqual(parseArgs(['--dry-run']), { version: undefined, otp: undefined, dryRun: true });
   assert.deepEqual(parseArgs(['--otp', '123456']), { version: undefined, otp: '123456', dryRun: false });
-  assert.deepEqual(parseArgs(['--otp=123456', '3.29.2']), { version: '3.29.2', otp: '123456', dryRun: false });
+  assert.deepEqual(parseArgs(['--otp=123456', '3.9.2']), { version: '3.9.2', otp: '123456', dryRun: false });
   assert.deepEqual(parseArgs([]), { version: undefined, otp: undefined, dryRun: false });
   assert.throws(() => parseArgs(['--bogus']), /未知参数/);
   assert.throws(() => parseArgs(['./some/path']), /未知参数/);
