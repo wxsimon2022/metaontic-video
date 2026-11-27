@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { GITEE_QUOTA_KEEP, isGiteeQuotaError, recoverGiteeQuota } from './gitee-quota.mjs';
+import { isValidStableTag } from './version.mjs';
 
 export const GITEE_STABLE_URL = 'https://gitee.com/hackloop/metaontic-video/releases/download/latest/metaontic-video.tgz';
 const root = 'https://gitee.com/hackloop/metaontic-video';
@@ -9,7 +10,7 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 // 从已公开版本包复制原字节，避免本机与流水线重复打包造成两份不同成品。
 export async function publishGiteeStableAlias({ token, tag, request = fetch, quotaKeep = GITEE_QUOTA_KEEP, quotaCleanup = recoverGiteeQuota, log = console.log }) {
   if (!token) throw new Error('Missing GITEE_TOKEN.');
-  if (!/^v\d+\.\d+\.\d+$/.test(tag)) throw new Error('A stable version tag is required.');
+  if (!isValidStableTag(tag)) throw new Error('A stable version tag is required.');
   async function api(path, body) {
     const url = new URL(`${root.replace('gitee.com/', 'gitee.com/api/v5/repos/')}${path}`);
     if (!body) url.searchParams.set('access_token', token);

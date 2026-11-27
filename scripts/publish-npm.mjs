@@ -19,6 +19,7 @@
 import { validateNpmBundle } from './npm-bundle.mjs';
 import { syncNpmMirror } from './sync-npm-mirror.mjs';
 import { pathToFileURL } from 'node:url';
+import { isValidStableVersion } from './version.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -84,7 +85,7 @@ export function parseArgs(argv) {
     if (!inline) consumed.add(argv[otpAt + 1]);
   }
   const positional = argv.filter((arg) => !consumed.has(arg));
-  const version = positional.find((arg) => /^\d+\.\d+\.\d+$/.test(arg));
+  const version = positional.find(isValidStableVersion);
   const extra = positional.filter((arg) => arg !== version);
   if (extra.length > 0) throw new Error(`未知参数：${extra.join(' ')}（可用：<版本>、--otp <验证码>、--dry-run）`);
   if (dryRun && otp) throw new Error('--dry-run 不需要验证码');

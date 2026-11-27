@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
+import { isValidStableTag } from './version.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -55,7 +56,7 @@ async function npmPublishTime(version) {
 
 const tags = git('tag', '--sort=-v:refname', '--list', 'v[0-9]*.[0-9]*.[0-9]*')
   .split('\n')
-  .filter(Boolean)
+  .filter(isValidStableTag)
   .filter(tag => !withdrawn.has(tag.slice(1)))
   .filter(tag => JSON.parse(git('show', `${tag}:package.json`)).name === pkg.name)
   .slice(0, MAX_VERSIONS);

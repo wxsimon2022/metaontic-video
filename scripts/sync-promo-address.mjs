@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isValidStableVersion } from './version.mjs';
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -54,7 +55,7 @@ export function syncPromoFile(file, version) {
 async function main(argv) {
   const version = String(argv[0] || '').trim();
   const check = argv.includes('--check');
-  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+  if (!isValidStableVersion(version)) {
     console.error('用法：node scripts/sync-promo-address.mjs <X.Y.Z> [--check]');
     process.exitCode = 2;
     return;

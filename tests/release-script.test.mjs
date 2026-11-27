@@ -7,7 +7,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { validVersion, newer, repository, notesFor, notesLength, NOTES_LIMIT, NOTES_CATEGORIES } from '../scripts/release.mjs';
 
 test('release input rejects nonstable versions and command-shaped repository names',()=>{
- for(const v of ['3.1.2-beta.1','v3.1.2','03.1.2','--help','3.1'])assert.equal(validVersion(v),false);
+ for(const v of ['3.1.2-beta.1','v3.1.2','03.1.2','--help','3.1','10.0.0','0.10.0','0.0.100','0.0.01'])assert.equal(validVersion(v),false);
+ for(const v of ['0.0.0','4.5.0','9.9.99'])assert.equal(validVersion(v),true);
  assert.equal(newer('3.14.0','3.13.2'),true);assert.equal(newer('3.13.2','3.13.2'),false);
  assert.equal(repository('git@ssh.github.com:owner/repo.git','github.com').slug,'owner/repo');
  assert.equal(repository('https://gitee.com/owner/repo.git','gitee.com').web,'https://gitee.com/owner/repo');

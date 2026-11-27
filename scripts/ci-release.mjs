@@ -11,6 +11,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { publishGiteeWithAlias as publishGitee } from './publish-gitee.mjs';
 import { publicReleaseNotes } from './release.mjs';
+import { isValidStableTag } from './version.mjs';
 
 /** 令牌的候选环境变量名：流水线里叫哪个都能用，未配置时按第一个名字提示。 */
 export const TOKEN_NAMES = ['GITEE_TOKEN', 'GITEE_ACCESS_TOKEN', 'TOKEN_GITEE', 'GITEE_API_TOKEN'];
@@ -26,7 +27,7 @@ export function resolveToken(env = process.env) {
 /** 标签 → 版本：只有 vX.Y.Z 正式标签才发布；其它（ci- 演练、预发布、分支）返回空。 */
 export function versionOfTag(tag) {
   const text = String(tag || '').trim();
-  return /^v\d+\.\d+\.\d+$/.test(text) ? text.slice(1) : '';
+  return isValidStableTag(text) ? text.slice(1) : '';
 }
 
 /** 发行说明只从结构化 releaseNotes 生成，不读旧标签里的验证信息；正式版必须 prerelease:false。 */

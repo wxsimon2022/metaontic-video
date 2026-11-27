@@ -5,6 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { validateNpmBundle } from './npm-bundle.mjs';
 import { platformCheckState } from './release-parallel.mjs';
+import { isValidStableVersion } from './version.mjs';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 function gh(args, optional = false) {
@@ -60,7 +61,7 @@ export async function publishNpmChannel(config, { publish, verify, wait = ms => 
 
 export async function publishChannel(config) {
   const { channel, version, archive, sha256, tag } = config;
-  if (!['github', 'gitee', 'npm'].includes(channel) || tag !== `v${version}` || !/^\d+\.\d+\.\d+$/.test(version)) throw Error('发布任务参数无效');
+  if (!['github', 'gitee', 'npm'].includes(channel) || tag !== `v${version}` || !isValidStableVersion(version)) throw Error('发布任务参数无效');
   const bytes = readFileSync(archive);
   if (digest(bytes) !== sha256) throw Error('发布前成品摘要改变');
   const manifest = validateNpmBundle(bytes, { version });

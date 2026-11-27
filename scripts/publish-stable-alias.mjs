@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { isValidStableTag } from './version.mjs';
 
 export const STABLE_ASSET = 'metaontic-video.tgz';
 const digest = file => createHash('sha256').update(readFileSync(file)).digest('hex');
@@ -14,7 +15,7 @@ function command(args) {
   return result.stdout;
 }
 export function publishStableAlias({ tag, archive, repo, run = command }) {
-  if (!/^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(tag)) throw Error('Only stable version tags are allowed');
+  if (!isValidStableTag(tag)) throw Error('Only stable version tags are allowed');
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo || '')) throw Error('A GitHub repository is required');
   const remote = JSON.parse(run(['release', 'view', tag, '--repo', repo, '--json', 'isPrerelease,assets']));
   if (remote.isPrerelease) throw Error('Prereleases cannot publish the stable alias');

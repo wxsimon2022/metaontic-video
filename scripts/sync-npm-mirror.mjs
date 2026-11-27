@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { validateNpmBundle } from './npm-bundle.mjs';
+import { isValidStableVersion } from './version.mjs';
 const mirror = 'https://registry.npmmirror.com';
 const currentPackage = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).name;
 
@@ -17,7 +18,7 @@ export async function syncNpmMirror({ name, version, request = fetch, attempts =
   }
   const official = await metadata('https://registry.npmjs.org');
   version ||= official.version;
-  if (!/^\d+\.\d+\.\d+$/.test(version || '') || official.version !== version || !official.dsh?.bundle || official.stub) throw Error('npm latest is not the expected installable stable bundle');
+  if (!isValidStableVersion(version) || official.version !== version || !official.dsh?.bundle || official.stub) throw Error('npm latest is not the expected installable stable bundle');
   const sourceUrl = new URL(official.dist?.tarball);
   if (sourceUrl.protocol !== 'https:' || sourceUrl.hostname !== 'registry.npmjs.org') throw Error('Unexpected npm archive host');
   const sourceResponse = await request(sourceUrl,{signal:AbortSignal.timeout(60000)});

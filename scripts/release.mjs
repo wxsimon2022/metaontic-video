@@ -5,10 +5,11 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, realpa
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { isValidStableVersion } from './version.mjs';
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export function validVersion(value) { return /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value || ''); }
+export const validVersion = isValidStableVersion;
 export function newer(next, previous) {
   if (!validVersion(next) || !validVersion(previous)) return false;
   const a=next.split('.').map(Number),b=previous.split('.').map(Number);
@@ -47,7 +48,7 @@ export function releaseVerification(includeGithub, promoLine = '', pipeline = fa
     + promoLine + '- 桌面GUI与付费调用未由发布脚本自动验证。\n';
 }
 const help = `一键发布（准备好完整说明与指南后执行）：
-版本号按改动量选：修复、样式/文案/交互微调等小改只升第三位（如 3.29.1），成规模的新增或行为变化才升第二位，别习惯性升第二位。
+版本号格式为 X.Y.Z：X、Y 各为 0–9，Z 为 0–99；版本号按改动量选，修复、样式/文案/交互微调等小改只升第三位，成规模的新增或行为变化才升第二位。
 说明要求：只写「新增」与「优化」两类（修复并入优化），合计不超过 ${NOTES_LIMIT} 字。
 发版同步使用说明书；宣传页使用固定最新版安装地址，后续发版不修改宣传页。
   node scripts/release.mjs 3.13.4 --notes .local/release-plan.json

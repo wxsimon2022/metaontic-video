@@ -3,10 +3,11 @@ import { GITEE_QUOTA_KEEP, isGiteeQuotaError, recoverGiteeQuota } from './gitee-
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isValidStableTag } from './version.mjs';
 
 export async function publishGitee({ token, tag, archive, notes, prerelease = false, request = fetch, retry = { attempts: 4, delayMs: 20000 }, quotaKeep = GITEE_QUOTA_KEEP, quotaCleanup = recoverGiteeQuota, log = console.log }) {
   if (!token) throw new Error('Missing GITEE_TOKEN. Add it to GitHub Actions repository secrets.');
-  if (!/^v\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?$/.test(tag)) throw new Error('A version tag is required.');
+  if (!isValidStableTag(tag) && !/^v[0-9]\.[0-9]\.(?:0|[1-9][0-9]?)-beta\.[1-9]\d*$/.test(tag)) throw new Error('A version tag is required.');
   const base = 'https://gitee.com/api/v5/repos/hackloop/metaontic-video';
   async function api(path, { method = 'GET', data, file, allow404 = false } = {}) {
     const url = new URL(base + path);

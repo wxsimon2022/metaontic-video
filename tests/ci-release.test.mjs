@@ -42,6 +42,8 @@ test('发行说明只认本版 releaseNotes，且只发正式版', () => {
 });
 
 test('流水线发版：缺成品、缺令牌、标签与包版本不一致都直接报错，不猜、不伪造发布', async () => {
+  assert.equal(versionOfTag('v9.9.99'), '9.9.99');
+  for (const tag of ['v10.0.0', 'v0.10.0', 'v0.0.100']) assert.equal(versionOfTag(tag), '');
   const dir = await fixture();
   try {
     await assert.rejects(runCiRelease({ cwd: dir, dist: 'dist', tag: 'v1.0.1', env: { GITEE_TOKEN: 't' }, log: () => {} }), /标签 v1\.0\.1 与包内版本 v1\.0\.0 不一致/);
