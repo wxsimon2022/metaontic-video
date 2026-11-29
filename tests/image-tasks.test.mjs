@@ -4,7 +4,8 @@ import { workflowApi } from './workflow-test-api.mjs';
 import assert from 'node:assert/strict';
 import { test, after } from 'node:test';
 import { build } from 'esbuild';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,7 +18,7 @@ export {estimateUsage} from './src/businesses/video-generation/workflow/costs.ts
 export {preflightGate,estimateArgsFor} from './src/businesses/video-generation/workflow/approval.ts';
 export {pickResumeOptions} from './src/businesses/video-generation/workflow/resume.ts';
 export {configTool} from './src/businesses/video-generation/tools/video-config.ts';
-export {reconcileSubmission} from './src/businesses/video-generation/providers/submissions.ts';
+export {finishKnownTask,guardedSubmit,reconcileSubmission,submissionIdentity} from './src/businesses/video-generation/providers/submissions.ts';
 `,resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',outfile:path.join(temp,'plugin.mjs')});
 const api=await import(pathToFileURL(path.join(temp,'plugin.mjs')));
 after(()=>rm(temp,{recursive:true,force:true}));
@@ -120,6 +121,36 @@ test('uncertain image submission blocks duplicate POST and can link original tas
  await assert.rejects(()=>tool.execute(args,{}),e=>e.code==='submission_unknown');assert.equal(posts,1);
  await api.reconcileSubmission(h.config,submissionId,'image-9',false);
  assert.equal((await tool.execute(args,{})).taskId,'image-9');assert.equal(posts,1);
+}));
+test('submission publishes complete records, rejects concurrent claims and preserves damaged legacy records',()=>fixture(async h=>{
+ const requestPath='/doubao/api/v3/contents/generations/tasks';
+ const root=path.join(h.dir,'state','metaontic-video','submissions');
+ const fileFor=body=>{
+  const identity=api.submissionIdentity(h.config);
+  const id=createHash('sha256').update(JSON.stringify([identity,requestPath,body])).digest('hex');
+  return {id,file:path.join(root,id+'.json')};
+ };
+ const damaged=fileFor({model:'damaged'});
+ await mkdir(root,{recursive:true});
+ await writeFile(damaged.file,'');
+ await assert.rejects(api.guardedSubmit(h.config,requestPath,{model:'damaged'}),e=>e.code==='submission_unknown'&&e.submissionId===damaged.id);
+ const tool=h.tools.get('media_submission');
+ assert.equal((await tool.execute({action:'get',submissionId:damaged.id})).status,'damaged');
+ await assert.rejects(tool.execute({action:'reconcile',submissionId:damaged.id,confirmedNotCreated:true}),e=>e.code==='submission_unknown');
+ assert.equal(h.calls.length,0);
+ const live=fileFor(h.body);
+ let posts=0;
+ globalThis.fetch=async()=>{
+  posts++;
+  assert.equal(JSON.parse(await readFile(live.file,'utf8')).status,'submitting');
+  await assert.rejects(api.guardedSubmit(h.config,requestPath,h.body),e=>e.code==='submission_unknown'&&e.submissionId===live.id);
+  return Response.json({id:'video-atomic'});
+ };
+ await api.guardedSubmit(h.config,requestPath,h.body);
+ assert.equal(posts,1);
+ await api.finishKnownTask(h.config,'video-atomic');
+ await assert.rejects(readFile(live.file),e=>e.code==='ENOENT');
+ assert.equal(await readFile(damaged.file,'utf8'),'');
 }));
 test('uncertain video POST is persisted and blocks a second charged submission',()=>fixture(async h=>{
  let posts=0;globalThis.fetch=async()=>{posts++;throw new Error('response lost');};

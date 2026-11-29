@@ -1,7 +1,7 @@
 /** 提交前写入防重记录；未知结果不重发。只承诺本机防重，不假设上游支持幂等。 */
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile, rename, rm, open, readdir } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rename, rm, link, readdir } from 'node:fs/promises';
 import { dshHome } from '../media/references.js';
 import { DATA_DIR } from '../../../shared/constants/plugin.js';
 import { imageConfig, resolveApiKey, resolveBaseUrl, isVolcengine } from './connection.js';
@@ -14,9 +14,14 @@ export function submissionIdentity(config) {
   return hash(JSON.stringify([isVolcengine(config) ? 'volcengine' : 'metaontic', resolveBaseUrl(config), hash(resolveApiKey(config))]));
 }
 function directory() { return path.join(dshHome(), 'state', DATA_DIR, 'submissions'); }
-async function save(file, record) {
+async function save(file, record, exclusive = false) {
   const temporary = `${file}.${randomUUID()}.tmp`;
-  try { await writeFile(temporary, JSON.stringify(record), { mode: 0o600 }); await rename(temporary, file); }
+  try {
+    await writeFile(temporary, JSON.stringify(record), { mode: 0o600, flag: 'wx' });
+    // Publish a complete initial record without replacing a concurrent claim.
+    if (exclusive) await link(temporary, file);
+    else await rename(temporary, file);
+  }
   finally { await rm(temporary, { force: true }).catch(() => {}); }
 }
 function blocked(record) {
@@ -29,16 +34,14 @@ export async function guardedSubmit(config, requestPath, body, signal, scope = '
   const id = hash(JSON.stringify([identity, requestPath, body]));
   await mkdir(directory(), { recursive: true, mode: 0o700 });
   const file = path.join(directory(), `${id}.json`);
-  let handle;
-  try { handle = await open(file, 'wx', 0o600); }
+  const record: Record<string, any> = { id, identity, requestPath, scope, model: body?.model, status: 'submitting', createdAt: new Date().toISOString() };
+  try { await save(file, record, true); }
   catch (error) {
     if (error?.code !== 'EEXIST') throw error;
     const old = await readSubmission(id);
     if (old.taskId && (!scope || old.scope === scope)) return { task_id: old.taskId, id: old.taskId };
     throw blocked(old);
   }
-  const record: Record<string, any> = { id, identity, requestPath, scope, model: body?.model, status: 'submitting', createdAt: new Date().toISOString() };
-  try { await handle.writeFile(JSON.stringify(record)); } finally { await handle.close(); }
   try {
     const result = await relayRequest(config, requestPath, { method: 'POST', body, signal });
     const taskId = extractTaskId(result);
@@ -66,17 +69,25 @@ export async function finishKnownTask(config, taskId) {
   for (const name of await readdir(directory()).catch(error => { if (error.code === 'ENOENT') return []; throw error; })) {
     if (!/^[a-f0-9]{64}\.json$/.test(name)) continue;
     const file = path.join(directory(), name);
-    const raw = await readFile(file, 'utf8').catch(error => { if (error.code === 'ENOENT') return null; throw error; });
-    if (raw === null) continue;
-    const record = JSON.parse(raw);
+    const record = await readSubmission(name.slice(0, -5)).catch(error => {
+      if (error.code === 'ENOENT' || error.recordStatus === 'damaged') return null;
+      throw error;
+    });
+    if (!record) continue;
     if (record.identity === identity && record.taskId === taskId && record.status === 'created') await rm(file, { force: true });
   }
 }
 export async function readSubmission(id) {
   if (!/^[a-f0-9]{64}$/.test(String(id))) throw new Error('提交记录 ID 格式不正确。');
-  const record = JSON.parse(await readFile(path.join(directory(), `${id}.json`), 'utf8'));
-  if (record.id !== id) throw new Error('提交记录损坏，已停止。');
-  return record;
+  const raw = await readFile(path.join(directory(), `${id}.json`), 'utf8');
+  let record;
+  try { record = JSON.parse(raw); } catch { /* Legacy records may be empty or truncated. */ }
+  if (record?.id === id && typeof record.identity === 'string' && typeof record.requestPath === 'string' &&
+      Number.isFinite(Date.parse(record.createdAt)) && ['submitting', 'uncertain', 'created'].includes(record.status) &&
+      (record.status !== 'created' || typeof record.taskId === 'string' && record.taskId.length > 0)) return record;
+  throw Object.assign(new Error(`提交记录损坏，已保留记录并阻止重复提交。记录 ID：${id}。请在原渠道核对任务；如找到任务 ID，可直接用 video_status 查询视频任务。`), {
+    code: 'submission_unknown', submissionId: id, recordStatus: 'damaged',
+  });
 }
 export async function reconcileSubmission(config, id, taskId, confirmedNotCreated) {
   const record = await readSubmission(id);
