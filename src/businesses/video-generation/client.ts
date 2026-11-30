@@ -1,3 +1,4 @@
+import { createProjectWorkbench } from './client/project-workbench.js';
 import { createAssetLibrary, registerAssetLibrary } from './client/asset-library.js';
 import { createNotificationBanner } from '../../ui/components/notifications.js';
 import { followConfiguredEntries } from '../../ui/components/configured-entries.js';
@@ -49,6 +50,10 @@ export function createVideoClient(require) {
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'metaontic-video: dictionaries');
         const AssetLibrary = createAssetLibrary({ React, h, MediaPreview, t });
         ctx.effect(() => ctx.slots.inject('conversation.view', () => registerAssetLibrary(ctx, AssetLibrary, t)), 'metaontic-video: session asset library');
+        const ProjectWorkbench = createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock });
+        ctx.effect(() => ctx.slots.inject('conversation.view', () => registerAssetLibrary(ctx, ProjectWorkbench, t, {
+          id: 'metaontic-video-workbench', order: 11, label: 'workbenchTitle',
+        })), 'metaontic-video: project workbench');
         const ComposerMedia = createComposerMedia({ React, h, t });
         ctx.effect(() => ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
           name: 'conversation.input.dock', id: 'metaontic-video-draft-media', order: -21,

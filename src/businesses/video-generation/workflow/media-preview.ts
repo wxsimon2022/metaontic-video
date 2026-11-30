@@ -27,7 +27,16 @@ export function withMediaPreview(tool) {
   if (!PREVIEW_TOOLS.has(tool.name)) return tool;
   return { ...tool, output: { ...tool.output,
     presentationMeta(args, value) {
-      return { ...(tool.output.presentationMeta?.(args, value) || {}), metaonticMedia: mediaPreviewMeta(value, tool.name) };
+      const base = { ...(tool.output.presentationMeta?.(args, value) || {}), metaonticMedia: mediaPreviewMeta(value, tool.name) };
+      if (!['video_generate', 'video_extend'].includes(tool.name) || !value) return base;
+      const state = videoResultState(value);
+      return { ...base, metaonticWorkbench: {
+        version: 1,
+        phase: value.status === 'submission_unknown' ? 'submission_unknown' : state.phase,
+        completed: Math.max(state.completedCount, Number.isInteger(value.completedSegments) ? value.completedSegments : 0),
+        remaining: value.remainingSeconds,
+        resume: value.resumeDir,
+      } };
     },
   } };
 }

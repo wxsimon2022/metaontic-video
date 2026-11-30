@@ -148,8 +148,8 @@ export function createAssetLibrary({ React, h, MediaPreview, t }: any) {
 }
 
 /** 会话槽由宿主注入 useChat；历史附件通过宿主缓存读取，避免新增文件服务。 */
-export function registerAssetLibrary(ctx: any, Component: any, t: any) {
-  return ctx.slots.register({ name: 'conversation.view', id: 'metaontic-video-assets', order: 12, label: () => t('assetLibrary'),
+export function registerAssetLibrary(ctx: any, Component: any, t: any, view = { id: 'metaontic-video-assets', order: 12, label: 'assetLibrary' }) {
+  return ctx.slots.register({ name: 'conversation.view', id: view.id, order: view.order, label: () => t(view.label),
     inject: (sessionId: string) => {
       const sessions = ctx.get?.('sessions');
       const conversation = ctx.get?.('uiConversation');

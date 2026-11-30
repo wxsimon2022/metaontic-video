@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { sourceOf } from './source.mjs';
 const c = vm.createContext({ URL });
-vm.runInContext(sourceOf('businesses/video-generation/client/media-preview', 'businesses/video-generation/assets/catalog', 'businesses/video-generation/client/asset-library'), c);
+vm.runInContext(sourceOf('businesses/video-generation/client/media-preview', 'businesses/video-generation/assets/catalog', 'businesses/video-generation/client/asset-library', 'businesses/video-generation/client/project-workbench'), c);
 const chat = (...nodes) => ({ nodes: new Map(nodes.map((node, i) => [i, node])) });
 const result = (media, args = {}, name = 'video_generate') => ({ kind: 'tool-call', data: { root: { kind: 'tool-result', call: { name, argsRaw: JSON.stringify(args) }, meta: { metaonticMedia: { version: 1, media } } } } });
 
@@ -61,4 +61,37 @@ test('host slot uses session-scoped attachment cache and explicit older-history 
  assert.equal(imageSession, 'session-a');
  await props.loadEarlier(); assert.equal(loads, 1); assert.equal(consumed, 1);
  assert.equal(typeof dispose, 'function');
+});
+
+test('project workbench keeps current revisions and only advances the matching approved video checkpoint', () => {
+ const id = '12345678-1234-1234-1234-123456789abc';
+ const output = (name, value) => ({ kind: 'tool-call', data: { root: {
+  kind: 'tool-result', call: { name }, content: [{ type: 'text', text: JSON.stringify(value) }],
+ } } });
+ const project = revision => output('film_project', { project_id: id, revision, title: '当前项目',
+  artifact_summary: { script: { revision, stale: revision === 2 } }, approvals: { script: 1 },
+  nextTask: { action: 'approve', stage: 'script' },
+ });
+ const video = result([{ kind: 'video', localPath: '/work/clip.mp4' }]);
+ video.data.root.meta.metaonticWorkbench = { version: 1, phase: 'segment_review', completed: 1, remaining: 10, resume: 'C:\\制作\\片段' };
+ const approval = resumeDir => output('video_project', { resumeDir, done: 1, status: 'approved' });
+ const mismatch = c.collectProjectWorkbench(chat(project(2), project(1), video, approval('/other')));
+ assert.equal(mismatch.film.revision, 2);
+ assert.equal(mismatch.film.artifacts[0].stale, true);
+ assert.equal(mismatch.film.artifacts[0].approved, false);
+ assert.equal(mismatch.video.phase, 'segment_review');
+ assert.equal(mismatch.video.media.length, 1);
+ const page = (revision, part, markdown) => output('film_project', { project_id: id,
+  approval_material: { stage: 'script', revision, part, parts: 2, markdown },
+ });
+ const board = output('video_project', { projectId: id, status: 'draft', version: 3, path: '/work/board.svg', scriptPath: '/work/script.md' });
+ const incomplete = c.collectProjectWorkbench(chat(project(2), page(1, 1, 'old'), page(2, 2, 'B'), board));
+ assert.equal(incomplete.previews.script, undefined);
+ assert.equal(incomplete.production.storyboardPath, '/work/board.svg');
+ assert.equal(incomplete.production.scriptPath, '/work/script.md');
+ const complete = c.collectProjectWorkbench(chat(project(2), page(2, 2, 'B'), page(2, 1, 'A')));
+ assert.equal(complete.previews.script, 'AB');
+ const match = c.collectProjectWorkbench(chat(video, approval(video.data.root.meta.metaonticWorkbench.resume)));
+ assert.equal(match.video.phase, 'segment_approved');
+ assert.equal(c.collectProjectWorkbench(chat()).video, null);
 });
