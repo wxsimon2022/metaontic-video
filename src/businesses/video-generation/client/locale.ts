@@ -1,6 +1,7 @@
 /** 浏览器端 locale：由入口注入宿主 React 与共享依赖。 */
 export function createDictionaries() {
 const zh = {
+      panelWriteIdea: "写下创意",
       workbenchExecutionDetails: "阶段任务详情",
       workbenchTask_running: "运行中",
       workbenchTask_completed: "已完成",
@@ -36,8 +37,6 @@ const zh = {
       panelHomeHeadline: "今天想创作什么？",
       panelHomeDescription: "从一个灵感开始，完成你的下一部作品。",
       panelQuickCreation: "快速创作",
-      panelRecentCreations: "最近创作",
-      panelViewAll: "查看全部",
       panelNewCreation: "新建创作",
       panelBeginCreation: "开始创作",
       panelDraftMode: "视频创作会话",
@@ -409,6 +408,7 @@ const zh = {
     };
 
     const en = {
+      panelWriteIdea: "Write an idea",
       workbenchExecutionDetails: "Stage task details",
       workbenchTask_running: "Running",
       workbenchTask_completed: "Complete",
@@ -444,8 +444,6 @@ const zh = {
       panelHomeHeadline: "What do you want to create today?",
       panelHomeDescription: "Start with an idea for your next video.",
       panelQuickCreation: "Quick creation",
-      panelRecentCreations: "Recent work",
-      panelViewAll: "View all",
       panelNewCreation: "New creation",
       panelBeginCreation: "Start creating",
       panelDraftMode: "Video creation session",

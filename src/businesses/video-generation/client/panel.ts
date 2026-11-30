@@ -46,7 +46,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     ]);
   }
 
-  function Preview({ connection, id, openSession, title, updatedAt, storeCover }: any) {
+  function Preview({ connection, id, openSession, title, updatedAt }: any) {
     const useChat = selector => selector(React.useSyncExternalStore(
       listener => connection.chat.subscribe(listener), () => connection.chat.getSnapshot(), () => undefined,
     ));
@@ -58,9 +58,8 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
       execution.subscribe, execution.getSnapshot, execution.getSnapshot,
     ));
     const session = connection.binding.session;
-    const saveCover = React.useCallback((url: string) => storeCover(id, url), [storeCover, id]);
     return h(ProjectWorkbench, {
-      sessionId: id, useChat, ...(session.subscribe && session.getSnapshot ? { useSession } : {}), useVideoExecutions, previewTitle: title, updatedAt, saveCover,
+      sessionId: id, useChat, ...(session.subscribe && session.getSnapshot ? { useSession } : {}), useVideoExecutions, previewTitle: title, updatedAt,
       openSession: typeof openSession === 'function' ? () => openSession(id) : undefined,
       loadEarlier: typeof session.loadOlder === 'function' && typeof session.consumeOlder === 'function'
         ? async () => { await session.loadOlder({ deferConsumption: true }); await session.consumeOlder(); } : undefined,
@@ -107,28 +106,28 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-row:hover .mov-panel-open,.mov-panel-row:focus-within .mov-panel-open,.mov-panel-row[data-active] .mov-panel-open{opacity:1}
 .mov-panel-page{min-width:0;min-height:0;overflow:auto;container-type:inline-size}
 .mov-panel-home{max-width:1200px;padding:var(--wb-content-padding);margin:0 auto}
-.mov-panel-home h2{font-size:24px;font-weight:600;margin:0 0 2px}
-.mov-panel-home h3{font-size:16px;font-weight:600;margin:0}
-.mov-panel-home p{margin:0;color:var(--wb-muted);font-size:14px}
-.mov-panel-home section{margin-top:24px}
-.mov-panel-home-intro{margin-bottom:16px}
-.mov-panel-composer{display:grid;grid-template-rows:1fr auto;min-height:144px;gap:8px;padding:12px;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-composer-radius);background:var(--wb-surface)}
+.mov-panel-home h2{font-size:24px;font-weight:600;line-height:1.25;margin:0}
+.mov-panel-home-intro{padding:8px 0 24px}
+.mov-panel-home-intro p{margin:6px 0 0;color:var(--wb-muted);font-size:14px}
+.mov-panel-create{display:grid;grid-template-columns:minmax(0,1fr) minmax(224px,32%);align-items:start;gap:24px}
+.mov-panel-create h3{font-size:14px;font-weight:600;margin:0 0 8px}
+.mov-panel-composer{display:grid;grid-template-rows:minmax(128px,1fr) auto;min-height:204px;gap:8px;padding:12px;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-composer-radius);background:var(--wb-surface)}
 .mov-panel-composer:focus-within{border-color:var(--wb-accent)}
-.mov-panel-composer textarea{width:100%;min-height:72px;border:0;padding:3px 2px;background:transparent;color:var(--wb-text);resize:vertical}
+.mov-panel-composer textarea{width:100%;min-height:128px;border:0;padding:4px;background:transparent;color:var(--wb-text);resize:vertical;line-height:1.6}
 .mov-panel-composer textarea:focus-visible{outline:0}.mov-panel-composer textarea::placeholder{color:var(--wb-muted)}
-.mov-panel-composer-footer,.mov-panel-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mov-panel-composer-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:var(--wb-border-width) solid var(--wb-line)}
 .mov-panel-composer-footer span{font-size:12px;color:var(--wb-muted)}
-.mov-panel-quick-grid,.mov-panel-recent-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
-.mov-panel-quick,.mov-panel-recent-card{display:grid;gap:4px;min-width:0;text-align:left;padding:16px;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);color:var(--wb-text);background:var(--wb-bg);cursor:pointer}
-.mov-panel-quick{min-height:100px;align-content:start}.mov-panel-quick .mov-wb-icon{width:24px;height:24px}
-.mov-panel-quick:hover,.mov-panel-recent-card:hover{background:var(--wb-hover)}.mov-panel-quick[aria-pressed=true]{border-color:var(--wb-accent);background:var(--wb-active)}
-.mov-panel-quick .mov-wb-icon{color:var(--wb-muted)}.mov-panel-quick strong,.mov-panel-recent-card strong{font-size:14px;font-weight:500}
-.mov-panel-quick small,.mov-panel-recent-card small{font-size:12px;color:var(--wb-muted)}
-.mov-panel-recent-card{grid-template-columns:minmax(0,1fr);align-content:start;gap:8px;padding:0;border-color:transparent;background:transparent}
-.mov-panel-recent-cover{aspect-ratio:16/9;display:grid;place-items:center;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);background:var(--wb-sidebar);color:var(--wb-muted)}
-.mov-panel-recent-cover img{grid-area:1/1;width:100%;height:100%;object-fit:cover;border-radius:calc(var(--wb-panel-radius) - 1px)}.mov-panel-recent-cover .mov-wb-icon{grid-area:1/1}.mov-panel-recent-cover .mov-wb-icon{width:24px;height:24px}.mov-panel-recent-copy{padding:0 6px 6px}
-.mov-panel-recent-card strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mov-panel-recent-card small{display:flex;align-items:center;gap:5px}
+.mov-panel-quick-list{display:grid;gap:2px}
+.mov-panel-quick{display:grid;grid-template-columns:var(--wb-icon-size) minmax(0,1fr);align-items:center;gap:8px;min-height:40px;text-align:left;padding:5px 8px;border:var(--wb-border-width) solid transparent;border-radius:var(--wb-radius);color:var(--wb-text);background:transparent;cursor:pointer}
+.mov-panel-quick:hover{background:var(--wb-hover)}
+.mov-panel-quick[aria-pressed=true]{background:var(--wb-active);border-color:var(--wb-line)}
+.mov-panel-quick[aria-pressed=true] .mov-wb-icon{color:var(--wb-accent)}
+.mov-panel-quick .mov-wb-icon{color:var(--wb-muted)}
+.mov-panel-quick strong,.mov-panel-quick small{display:block}
+.mov-panel-quick strong{font-size:13px;font-weight:500}
+.mov-panel-quick small{font-size:12px;color:var(--wb-muted)}
+@container(max-width:670px){.mov-panel-create{grid-template-columns:1fr;gap:20px}.mov-panel-quick-list{grid-template-columns:repeat(2,minmax(0,1fr))}.mov-panel-home{padding:20px}}
+@container(max-width:350px){.mov-panel-quick-list{grid-template-columns:1fr}.mov-panel-home{padding:12px}}
 .mov-panel-nav{display:grid;gap:2px}
 .mov-panel-nav button{min-height:var(--wb-nav-height);font-size:13px;font-weight:500;justify-content:flex-start;border-color:transparent;background:transparent;width:100%}
 .mov-panel-nav button[aria-current=page]{background:var(--wb-active);color:var(--wb-text)}
@@ -136,8 +135,6 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-project-table{list-style:none;margin:8px 0;padding:0}
 .mov-panel-project-table li{display:flex;align-items:center;min-height:44px;border-bottom:var(--wb-border-width) solid var(--wb-line)}
 .mov-panel-project-table li button{display:flex;flex:1;min-width:0;align-items:center;gap:8px;text-align:left}
-@container(max-width:540px){.mov-panel-quick-grid,.mov-panel-recent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mov-panel-home{padding:16px}}
-@container(max-width:310px){.mov-panel-quick-grid,.mov-panel-recent-grid{grid-template-columns:1fr}}
 .mov-panel-empty{max-width:620px;padding:var(--wb-content-padding)}
 .mov-panel-empty h2{font-size:20px;font-weight:600;margin:6px 0}
 .mov-panel-empty p{margin:0 0 12px}.mov-panel-empty .mov-wb-icon{color:var(--wb-muted)}
@@ -173,10 +170,6 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     const [idea, setIdea] = React.useState('');
     const [attempt, setAttempt] = React.useState(0);
     const [loaded, setLoaded] = React.useState(null);
-    const [covers, setCovers] = React.useState({});
-    const storeCover = React.useCallback((id: string, url: string) => {
-      setCovers(current => (current[id] || '') === url ? current : { ...current, [id]:url });
-    }, []);
     const eligible = React.useSyncExternalStore(
       sessionScope?.subscribe || NO_SUBSCRIPTION, sessionScope?.getSnapshot || (() => EMPTY_ELIGIBLE), () => EMPTY_ELIGIBLE,
     );
@@ -232,33 +225,26 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
         h('h2', { key:'title' }, t('panelHomeHeadline')),
         h('p', { key:'description' }, t('panelHomeDescription')),
       ]),
-      h('form', { key:'idea', className:'mov-panel-composer', onSubmit:event => { event.preventDefault(); begin(); } }, [
-        h('textarea', { key:'input', ref:ideaInput, id:'mov-sidebar-idea', value:idea, maxLength:4000, 'aria-label':t('panelIdea'),
-          placeholder:t('panelIdeaPlaceholder'), onChange:event => setIdea(event.target.value) }),
-        h('div', { key:'footer', className:'mov-panel-composer-footer' }, [
-          h('span', { key:'mode' }, t(ideaType ? 'panelQuick_' + ideaType : 'panelDraftMode')),
-          h('button', { key:'submit', type:'submit', className:'mov-wb-button', 'data-primary':'', disabled:typeof (needsSetup ? openSettings : startSession) !== 'function' }, [primary, icon('arrow')]),
+      h('div', { key:'create', className:'mov-panel-create' }, [
+        h('section', { key:'draft', 'aria-labelledby':'mov-sidebar-idea-label' }, [
+          h('h3', { key:'label', id:'mov-sidebar-idea-label' }, t('panelWriteIdea')),
+          h('form', { key:'idea', className:'mov-panel-composer', onSubmit:event => { event.preventDefault(); begin(); } }, [
+            h('textarea', { key:'input', ref:ideaInput, id:'mov-sidebar-idea', value:idea, maxLength:4000, 'aria-labelledby':'mov-sidebar-idea-label',
+              placeholder:t('panelIdeaPlaceholder'), onChange:event => setIdea(event.target.value) }),
+            h('div', { key:'footer', className:'mov-panel-composer-footer' }, [
+              h('span', { key:'mode' }, t(ideaType ? 'panelQuick_' + ideaType : 'panelDraftMode')),
+              h('button', { key:'submit', type:'submit', className:'mov-wb-button', 'data-primary':'', disabled:typeof (needsSetup ? openSettings : startSession) !== 'function' }, [primary, icon('arrow')]),
+            ]),
+          ]),
         ]),
-      ]),
-      h('section', { key:'quick' }, [
-        h('h3', { key:'title' }, t('panelQuickCreation')),
-        h('div', { key:'grid', className:'mov-panel-quick-grid' }, IDEAS.map(([type, graphic]) => h('button', {
-          key:type, type:'button', className:'mov-panel-quick', 'aria-pressed':ideaType === type, onClick:() => selectIdea(type),
-        }, [icon(graphic), h('strong', { key:'name' }, t('panelQuick_' + type)), h('small', { key:'hint' }, t('panelQuickHint_' + type))]))),
-      ]),
-      h('section', { key:'recent' }, [
-        h('div', { key:'header', className:'mov-panel-section-head' }, [
-          h('h3', { key:'title' }, t('panelRecentCreations')),
-          rows.length ? h('button', { key:'all', type:'button', className:'mov-wb-button', onClick:showProjects }, t('panelViewAll')) : null,
+        h('section', { key:'quick', 'aria-labelledby':'mov-sidebar-types-label' }, [
+          h('h3', { key:'title', id:'mov-sidebar-types-label' }, t('panelQuickCreation')),
+          h('div', { key:'list', className:'mov-panel-quick-list' }, IDEAS.map(([type, graphic]) => h('button', {
+            key:type, type:'button', className:'mov-panel-quick', 'aria-pressed':ideaType === type, onClick:() => selectIdea(type),
+          }, [icon(graphic), h('span', { key:'copy' }, [
+            h('strong', { key:'name' }, t('panelQuick_' + type)), h('small', { key:'hint' }, t('panelQuickHint_' + type)),
+          ])]))),
         ]),
-        rows.length ? h('div', { key:'cards', className:'mov-panel-recent-grid' }, rows.slice(0, 3).map(row => h('button', {
-          key:row.id, type:'button', className:'mov-panel-recent-card', title:row.title, onClick:() => selectProject(row.id),
-        }, [h('span', { key:'cover', className:'mov-panel-recent-cover', 'aria-hidden':true }, icon('video'), covers[row.id] ? h('img', {
-          src:covers[row.id], alt:'', loading:'lazy', referrerPolicy:'no-referrer', onError:() => storeCover(row.id, ''),
-        }) : null), h('span', { key:'text', className:'mov-panel-recent-copy' }, [
-          h('strong', { key:'title' }, row.title || t('panelUntitled')),
-          h('small', { key:'meta' }, [date(row.updatedAt), row.running ? h('span', { key:'live' }, t('panelProjectRunning')) : null]),
-        ])]))) : h('p', { key:'empty' }, t('panelNoProjects')),
       ]),
     ]);
     const projects = h('div', { className:'mov-panel-home', 'data-workbench-projects':'' }, [
@@ -271,7 +257,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     ]);
     const page = active
       ? viewing?.connection
-        ? h(Preview, { key:active.id, id:active.id, connection:viewing.connection, openSession, title:active.title, updatedAt:active.updatedAt, storeCover })
+        ? h(Preview, { key:active.id, id:active.id, connection:viewing.connection, openSession, title:active.title, updatedAt:active.updatedAt })
         : empty(viewing?.error || !supported ? 'alert' : 'file', active.title || t('panelUntitled'),
           t(!supported || viewing?.error ? 'panelPreviewUnavailable' : 'panelPreviewLoading'), [
             supported && viewing?.error ? h('button', { key:'retry', type:'button', className:'mov-wb-button', onClick:() => setAttempt(attempt + 1) }, t('panelPreviewRetry')) : null,

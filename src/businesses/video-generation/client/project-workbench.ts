@@ -242,7 +242,7 @@ const STYLE = `
 const TABS = ['overview', 'creative', 'script', 'storyboard', 'assets', 'video', 'process'];
 
 export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock }: any) {
-  function Workbench({ useChat, useInput, useSession, inputActions, loadEarlier, useVideoExecutions, openSession, previewTitle, updatedAt, saveCover }: any) {
+  function Workbench({ useChat, useInput, useSession, inputActions, loadEarlier, useVideoExecutions, openSession, previewTitle, updatedAt }: any) {
     const chat = useChat(snapshot => snapshot);
     const draft = useInput?.(snapshot => snapshot.draft) || '';
     const phase = useInput?.(snapshot => snapshot.phase);
@@ -282,8 +282,6 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
       return () => controller.abort();
     }, [scriptPath]);
     const storyboard = (!film || film.productionId === production?.id) && production?.storyboardPath && localMediaUrl(production.storyboardPath, document.baseURI);
-    const cover = storyboard || shots.find(shot => shot.thumbnail)?.thumbnail || '';
-    React.useEffect(() => { saveCover?.(cover); }, [cover, saveCover]);
     const resume = video?.resume && ['reference_review', 'task_pending', 'delivery_pending', 'segment_review', 'segment_approved'].includes(video.phase);
     const material = selectedStage ? previews[selectedStage.stage] : script;
     const copyMaterial = async (text = material) => {
