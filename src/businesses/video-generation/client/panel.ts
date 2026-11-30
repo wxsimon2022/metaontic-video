@@ -67,11 +67,20 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
   }
 
   const css = `
+.mov-panel-brand{display:flex;align-items:center;gap:8px;min-width:0}
+.mov-panel-rail-footer{flex:none;padding:8px 12px;border-top:var(--wb-border-width) solid var(--wb-line)}
+.mov-panel-rail-footer .mov-wb-button{width:100%;justify-content:flex-start;border-color:transparent;background:transparent}
+.mov-panel-icon-button.mov-wb-button{width:var(--wb-control-height);padding:0}
+.mov-panel[data-rail=collapsed] .mov-panel-grid{grid-template-columns:var(--wb-collapse-width) minmax(0,1fr)}
+.mov-panel[data-rail=collapsed] .mov-panel-session-scroll,.mov-panel[data-rail=collapsed] .mov-panel-recent,.mov-panel[data-rail=collapsed] .mov-panel-search,.mov-panel[data-rail=collapsed] .mov-panel-nav-text{display:none}
+.mov-panel[data-rail=collapsed] .mov-panel-rail-head,.mov-panel[data-rail=collapsed] .mov-panel-rail-footer{padding:8px}
+.mov-panel[data-rail=collapsed] .mov-panel-nav button,.mov-panel[data-rail=collapsed] .mov-panel-new,.mov-panel[data-rail=collapsed] .mov-panel-rail-footer .mov-wb-button{justify-content:center!important;padding:0}
+
 .mov-panel { height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden }
 .mov-panel-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;height:var(--wb-toolbar-height);padding:0 var(--wb-sidebar-padding);border-bottom:var(--wb-border-width) solid var(--wb-line)}
 .mov-panel-path{min-width:0;display:flex;align-items:center;gap:8px;font-size:12px}
 .mov-panel-path h1{font-family:inherit;font-size:14px;font-weight:600;margin:0;white-space:nowrap}
-.mov-panel-path span:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mov-panel-path .mov-panel-breadcrumb{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .mov-panel-actions{display:flex;align-items:center;gap:6px}
 .mov-panel-grid{display:grid;grid-template-columns:var(--wb-sidebar-width) minmax(0,1fr);flex:1;min-height:0}
 .mov-panel-rail{min-height:0;display:flex;flex-direction:column;background:var(--wb-sidebar);border-right:var(--wb-border-width) solid var(--wb-line)}
@@ -82,7 +91,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-search{display:flex;align-items:center;gap:6px;height:var(--wb-control-height);padding:0 8px;background:var(--wb-bg);border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-radius);color:var(--wb-muted)}
 .mov-panel-search input{min-width:0;width:100%;border:0;background:transparent;color:var(--wb-text);font-size:12px;outline:none}
 .mov-panel-search:focus-within{outline:2px solid var(--wb-accent);outline-offset:1px}
-.mov-panel-session-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px var(--wb-sidebar-padding) var(--wb-sidebar-padding)}
+.mov-panel-session-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px var(--wb-sidebar-padding) var(--wb-sidebar-padding)}
 .mov-panel-session-scroll nav{display:grid;gap:2px}
 .mov-panel-row{height:var(--wb-row-height);display:flex;align-items:center;border-radius:var(--wb-radius);min-width:0}
 .mov-panel-row:hover,.mov-panel-row:focus-within{background:var(--wb-hover)}
@@ -96,28 +105,31 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-row .mov-panel-open{padding:0;width:var(--wb-control-height);border-color:transparent;background:transparent;margin-right:2px;opacity:0}
 .mov-panel-row:hover .mov-panel-open,.mov-panel-row:focus-within .mov-panel-open,.mov-panel-row[data-active] .mov-panel-open{opacity:1}
 .mov-panel-page{min-width:0;min-height:0;overflow:auto;container-type:inline-size}
-.mov-panel-home{max-width:1000px;padding:var(--wb-content-padding);margin:0 auto}
-.mov-panel-home h2{font-size:20px;font-weight:600;margin:0 0 2px}
-.mov-panel-home h3{font-size:14px;font-weight:600;margin:0}
-.mov-panel-home p{margin:0;color:var(--wb-muted);font-size:12px}
-.mov-panel-home section{margin-top:18px}
-.mov-panel-home-intro{margin-bottom:12px}
-.mov-panel-composer{display:grid;gap:6px;padding:10px;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);background:var(--wb-bg)}
+.mov-panel-home{max-width:1200px;padding:var(--wb-content-padding);margin:0 auto}
+.mov-panel-home h2{font-size:24px;font-weight:600;margin:0 0 2px}
+.mov-panel-home h3{font-size:16px;font-weight:600;margin:0}
+.mov-panel-home p{margin:0;color:var(--wb-muted);font-size:14px}
+.mov-panel-home section{margin-top:24px}
+.mov-panel-home-intro{margin-bottom:16px}
+.mov-panel-composer{display:grid;grid-template-rows:1fr auto;min-height:144px;gap:8px;padding:12px;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-composer-radius);background:var(--wb-surface)}
 .mov-panel-composer:focus-within{border-color:var(--wb-accent)}
-.mov-panel-composer textarea{width:100%;min-height:68px;border:0;padding:3px 2px;background:transparent;color:var(--wb-text);resize:vertical}
+.mov-panel-composer textarea{width:100%;min-height:72px;border:0;padding:3px 2px;background:transparent;color:var(--wb-text);resize:vertical}
 .mov-panel-composer textarea:focus-visible{outline:0}.mov-panel-composer textarea::placeholder{color:var(--wb-muted)}
 .mov-panel-composer-footer,.mov-panel-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mov-panel-composer-footer span{font-size:12px;color:var(--wb-muted)}
-.mov-panel-quick-grid,.mov-panel-recent-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
-.mov-panel-quick,.mov-panel-recent-card{display:grid;gap:3px;min-width:0;text-align:left;padding:9px;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);color:var(--wb-text);background:var(--wb-bg);cursor:pointer}
+.mov-panel-quick-grid,.mov-panel-recent-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.mov-panel-quick,.mov-panel-recent-card{display:grid;gap:4px;min-width:0;text-align:left;padding:16px;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);color:var(--wb-text);background:var(--wb-bg);cursor:pointer}
+.mov-panel-quick{min-height:100px;align-content:start}.mov-panel-quick .mov-wb-icon{width:24px;height:24px}
 .mov-panel-quick:hover,.mov-panel-recent-card:hover{background:var(--wb-hover)}.mov-panel-quick[aria-pressed=true]{border-color:var(--wb-accent);background:var(--wb-active)}
-.mov-panel-quick .mov-wb-icon{color:var(--wb-muted)}.mov-panel-quick strong,.mov-panel-recent-card strong{font-size:13px;font-weight:600}
+.mov-panel-quick .mov-wb-icon{color:var(--wb-muted)}.mov-panel-quick strong,.mov-panel-recent-card strong{font-size:14px;font-weight:500}
 .mov-panel-quick small,.mov-panel-recent-card small{font-size:12px;color:var(--wb-muted)}
-.mov-panel-recent-card{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
+.mov-panel-recent-card{grid-template-columns:minmax(0,1fr);align-content:start;gap:8px;padding:0;border-color:transparent;background:transparent}
+.mov-panel-recent-cover{aspect-ratio:16/9;display:grid;place-items:center;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);background:var(--wb-sidebar);color:var(--wb-muted)}
+.mov-panel-recent-cover .mov-wb-icon{width:24px;height:24px}.mov-panel-recent-copy{padding:0 6px 6px}
 .mov-panel-recent-card strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mov-panel-recent-card small{display:flex;align-items:center;gap:5px}
 .mov-panel-nav{display:grid;gap:2px}
-.mov-panel-nav button{justify-content:flex-start;border-color:transparent;background:transparent;width:100%}
+.mov-panel-nav button{min-height:var(--wb-nav-height);font-size:13px;font-weight:500;justify-content:flex-start;border-color:transparent;background:transparent;width:100%}
 .mov-panel-nav button[aria-current=page]{background:var(--wb-active);color:var(--wb-text)}
 .mov-panel-new{width:100%;justify-content:flex-start!important}
 .mov-panel-project-table{list-style:none;margin:8px 0;padding:0}
@@ -132,8 +144,14 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-empty textarea{min-height:90px;resize:vertical;box-sizing:border-box;width:100%;padding:10px 12px;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);color:var(--wb-text);background:var(--wb-bg)}
 .mov-panel-empty .mov-wb-button{justify-self:start}
 .mov-panel-banner:empty{display:none}.mov-panel-banner{padding:0 var(--wb-sidebar-padding);font-size:12px}
-@media(max-width:690px){.mov-panel-grid{grid-template-columns:minmax(155px,33%) minmax(0,1fr)}.mov-panel-empty{padding:16px}}
-@media(max-width:485px){.mov-panel-grid{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.mov-panel-rail{border-right:0;border-bottom:var(--wb-border-width) solid var(--wb-line)}.mov-panel-session-scroll{max-height:110px}.mov-panel-toolbar{gap:6px}}
+@media(max-width:1023px){
+.mov-panel:not([data-rail=expanded]) .mov-panel-grid{grid-template-columns:var(--wb-collapse-width) minmax(0,1fr)}
+.mov-panel:not([data-rail=expanded]) :is(.mov-panel-session-scroll,.mov-panel-recent,.mov-panel-search,.mov-panel-nav-text){display:none}
+.mov-panel:not([data-rail=expanded]) :is(.mov-panel-rail-head,.mov-panel-rail-footer){padding:8px}
+.mov-panel:not([data-rail=expanded]) :is(.mov-panel-nav button,.mov-panel-new,.mov-panel-rail-footer .mov-wb-button){justify-content:center!important;padding:0}
+.mov-panel-empty{padding:16px}
+}
+@media(max-width:485px){.mov-panel[data-rail=expanded] .mov-panel-grid{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.mov-panel-rail{border-right:0;border-bottom:var(--wb-border-width) solid var(--wb-line)}.mov-panel-session-scroll{max-height:110px}.mov-panel-toolbar{gap:6px}}
 `;
 
   function VideoPanel({ form, sessions, workbenchSessions: sessionScope, conversation, startSession, openSession, openSettings, noticeBanner, updateBanner }: any) {
@@ -147,6 +165,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     );
     const [selected, setSelected] = React.useState(null);
     const [view, setView] = React.useState('home');
+    const [rail, setRail] = React.useState('auto');
     const [ideaType, setIdeaType] = React.useState('');
     const ideaInput = React.useRef(null);
     const [search, setSearch] = React.useState('');
@@ -229,7 +248,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
         ]),
         rows.length ? h('div', { key:'cards', className:'mov-panel-recent-grid' }, rows.slice(0, 3).map(row => h('button', {
           key:row.id, type:'button', className:'mov-panel-recent-card', title:row.title, onClick:() => selectProject(row.id),
-        }, [icon('video'), h('span', { key:'text' }, [
+        }, [h('span', { key:'cover', className:'mov-panel-recent-cover', 'aria-hidden':true }, icon('video')), h('span', { key:'text', className:'mov-panel-recent-copy' }, [
           h('strong', { key:'title' }, row.title || t('panelUntitled')),
           h('small', { key:'meta' }, [date(row.updatedAt), row.running ? h('span', { key:'live' }, t('panelProjectRunning')) : null]),
         ])]))) : h('p', { key:'empty' }, t('panelNoProjects')),
@@ -253,16 +272,18 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
           ])
       : view === 'projects' ? projects : home;
 
-    return h('section', { className:'mov-panel mov-wb-theme', 'data-metaontic-sidebar-workbench':'' }, [
+    return h('section', { className:'mov-panel mov-wb-theme', 'data-metaontic-sidebar-workbench':'', 'data-rail':rail }, [
       h('style', { key:'style' }, WORKBENCH_THEME + css),
       h('header', { key:'header', className:'mov-panel-toolbar' }, [
         h('div', { key:'path', className:'mov-panel-path' }, [
-          h('h1', { key:'title' }, t('panelTitle')),
+          active ? h('button', { key:'back', type:'button', className:'mov-wb-button mov-panel-icon-button', title:t('panelAllProjects'), 'aria-label':t('panelAllProjects'), onClick:showProjects }, icon('back')) : null,
+          h('span', { key:'brand', className:'mov-panel-brand' }, [h(PanelIcon, { size:16 }), h('h1', null, 'SDH Studio')]),
           active ? h('span', { key:'separator', className:'mov-wb-muted', 'aria-hidden':true }, '/') : null,
-          active ? h('span', { key:'current', className:'mov-wb-muted' }, active.title || t('panelUntitled')) : null,
+          active ? h('span', { key:'current', className:'mov-wb-muted mov-panel-breadcrumb' }, active.title || t('panelUntitled')) : null,
         ]),
         h('div', { key:'actions', className:'mov-panel-actions' }, [
-          h('button', { key:'settings', type:'button', className:'mov-wb-button', disabled:typeof openSettings !== 'function', onClick:openSettings }, t('panelSettings')),
+          h('button', { key:'rail', type:'button', className:'mov-wb-button mov-panel-icon-button', title:t('panelToggleRail'), 'aria-label':t('panelToggleRail'),
+            onClick:() => setRail(rail === 'collapsed' || rail === 'auto' && window.matchMedia('(max-width:1023px)').matches ? 'expanded' : 'collapsed') }, icon('rail')),
           h('a', { key:'guide', className:'mov-wb-button', href:GUIDE_URL, target:'_blank', rel:'noopener noreferrer' }, t('panelGuide')),
         ]),
       ]),
@@ -270,12 +291,12 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
       h('div', { key:'workspace', className:'mov-panel-grid' }, [
         h('aside', { key:'rail', className:'mov-panel-rail' }, [
           h('div', { key:'head', className:'mov-panel-rail-head' }, [
-            h('button', { key:'new', type:'button', className:'mov-wb-button mov-panel-new', 'data-primary':'', onClick:showCreate }, [icon('plus'), t('panelNewCreation')]),
+            h('button', { key:'new', type:'button', className:'mov-wb-button mov-panel-new', 'data-primary':'', onClick:showCreate, title:t('panelNewCreation'), 'aria-label':t('panelNewCreation') }, [icon('plus'), h('span', { className:'mov-panel-nav-text' }, t('panelNewCreation'))]),
             h('nav', { key:'nav', className:'mov-panel-nav', 'aria-label':t('panelProjects') }, [
               h('button', { key:'home', type:'button', className:'mov-wb-button', 'aria-current':view === 'home' ? 'page' : undefined,
-                onClick:() => { setSelected(null); setView('home'); } }, [icon('home'), t('panelHome')]),
+                onClick:() => { setSelected(null); setView('home'); }, title:t('panelHome'), 'aria-label':t('panelHome') }, [icon('home'), h('span', { className:'mov-panel-nav-text' }, t('panelHome'))]),
               h('button', { key:'projects', type:'button', className:'mov-wb-button', 'aria-current':view === 'projects' ? 'page' : undefined,
-                onClick:showProjects }, [icon('folder'), t('panelAllProjects')]),
+                onClick:showProjects, title:t('panelAllProjects'), 'aria-label':t('panelAllProjects') }, [icon('folder'), h('span', { className:'mov-panel-nav-text' }, t('panelAllProjects'))]),
             ]),
             h('label', { key:'search', className:'mov-panel-search' }, [
               icon('search'),
@@ -303,6 +324,9 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
               }, icon('arrow')) : null,
             ])))
             : h('p', { className:'mov-wb-hint', role:'status' }, t(rows.length ? 'panelNoMatch' : 'panelNoProjects'))),
+          h('footer', { key:'settings', className:'mov-panel-rail-footer' },
+            h('button', { type:'button', className:'mov-wb-button', disabled:typeof openSettings !== 'function', onClick:openSettings, title:t('panelSettings'), 'aria-label':t('panelSettings') },
+              [icon('settings'), h('span', { className:'mov-panel-nav-text' }, t('panelSettings'))])),
         ]),
         h('main', { key:'page', className:'mov-panel-page' }, page),
       ]),
