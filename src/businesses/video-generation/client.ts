@@ -1,3 +1,4 @@
+import { createWorkbenchSessions } from './client/workbench-sessions.js';
 import { createProjectWorkbench } from './client/project-workbench.js';
 import { createAssetLibrary, registerAssetLibrary } from './client/asset-library.js';
 import { createNotificationBanner } from '../../ui/components/notifications.js';
@@ -50,8 +51,24 @@ export function createVideoClient(require) {
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'metaontic-video: dictionaries');
         const AssetLibrary = createAssetLibrary({ React, h, MediaPreview, t });
         ctx.effect(() => ctx.slots.inject('conversation.view', () => registerAssetLibrary(ctx, AssetLibrary, t)), 'metaontic-video: session asset library');
+        const sessions = ctx.get?.('sessions');
+        let storage;
+        try { storage = window.localStorage; } catch { /* Desktop policies can disable storage. */ }
+        const workbenchSessions = createWorkbenchSessions(storage);
+        ctx.effect(() => {
+          if (!sessions?.list) return;
+          const observe = () => workbenchSessions.observe(sessions.list.getSnapshot());
+          const unsubscribe = sessions.list.subscribe(observe);
+          observe();
+          return unsubscribe;
+        }, 'metaontic-video: new workbench sessions');
         const ProjectWorkbench = createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock });
-        ctx.effect(() => ctx.slots.inject('conversation.view', () => registerAssetLibrary(ctx, ProjectWorkbench, t, {
+        ctx.effect(() => ctx.slots.inject('conversation.view', () => registerAssetLibrary(ctx, props => {
+          const allowed = React.useSyncExternalStore(workbenchSessions.subscribe, workbenchSessions.getSnapshot, workbenchSessions.getSnapshot);
+          return allowed.has(props.sessionId)
+            ? h(ProjectWorkbench, props)
+            : h('p', { role: 'status', style: { padding: 20 } }, t('workbenchNewSessionsOnly'));
+        }, t, {
           id: 'metaontic-video-workbench', order: 11, label: 'workbenchTitle',
         })), 'metaontic-video: project workbench');
         const ComposerMedia = createComposerMedia({ React, h, t });
@@ -132,7 +149,7 @@ export function createVideoClient(require) {
           locale: NS,
           // 面板要的两个动作都按需取服务：老宿主没有这些服务时按钮自然失效，不报错。
           inject: () => ({
-            sessions: ctx.get('sessions'),
+            sessions, workbenchSessions,
             conversation: ctx.get('uiConversation'),
             startSession: (prompt: string) => ctx.get('uiWorkspace')?.startSession(undefined, {
               agentPreset: 'video-director', ...(prompt ? { prompt, whenDraftExists: 'append' } : {}),

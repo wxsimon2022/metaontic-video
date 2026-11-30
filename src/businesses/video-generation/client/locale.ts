@@ -1,6 +1,8 @@
 /** 浏览器端 locale：由入口注入宿主 React 与共享依赖。 */
 export function createDictionaries() {
 const zh = {
+      workbenchNewSessionsOnly: "工作台从新建的视频创作会话开始。",
+      workbenchStartHint: "写下视频灵感，发送后在这里查看逐步生成的剧本、分镜和视频。",
       panelNewProject: "新建项目",
       panelProjects: "视频项目",
       panelSearchProjects: "搜索视频项目",
@@ -324,6 +326,8 @@ const zh = {
     };
 
     const en = {
+      workbenchNewSessionsOnly: "The workbench starts with newly created video conversations.",
+      workbenchStartHint: "Send a video idea, then come back here to follow the script, storyboard, and video.",
       panelNewProject: "New project",
       panelProjects: "Video projects",
       panelSearchProjects: "Search video projects",

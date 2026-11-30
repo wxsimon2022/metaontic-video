@@ -1,11 +1,13 @@
 const EMPTY_SESSIONS = { ids: [], byId: {} };
 const NO_SUBSCRIPTION = () => () => {};
-const VIDEO_PRESETS = new Set(['video-director', 'creative-video-designer']);
+import { isVideoWorkbenchSession } from './workbench-sessions.js';
 
-export function workbenchSessions(snapshot: any) {
+const EMPTY_ELIGIBLE = new Set<string>();
+
+export function workbenchSessions(snapshot: any, eligible: ReadonlySet<string>) {
   return (snapshot?.ids || []).flatMap(id => {
     const row = snapshot.byId?.[id];
-    if (row?.blank || !VIDEO_PRESETS.has(row?.projectionValues?.agentPreset)) return [];
+    if (!eligible.has(id) || !isVideoWorkbenchSession(row)) return [];
     return [{ id, title: row.displayTitle || row.title || '' }];
   });
 }
@@ -74,7 +76,7 @@ export function createSidebarPanel({ React, h, PAGE_CSS, t, PANEL_ID, GUIDE_URL,
 @media(max-width:730px){.mov-panel-grid{grid-template-columns:1fr;min-height:auto}.mov-panel-rail{border-right:0;border-bottom:1px solid var(--dsw-alias-border-l2,#d9dfe6);max-height:225px}.mov-panel-page{overflow:visible}}
 `;
 
-  function VideoPanel({ form, sessions, conversation, startSession, openSession, openSettings, noticeBanner, updateBanner }: any) {
+  function VideoPanel({ form, sessions, workbenchSessions: sessionScope, conversation, startSession, openSession, openSettings, noticeBanner, updateBanner }: any) {
     const snapshot = React.useSyncExternalStore(
       form ? listener => form.subscribe(listener) : NO_SUBSCRIPTION,
       () => form?.getSnapshot(), () => undefined,
@@ -88,7 +90,10 @@ export function createSidebarPanel({ React, h, PAGE_CSS, t, PANEL_ID, GUIDE_URL,
     const [idea, setIdea] = React.useState('');
     const [attempt, setAttempt] = React.useState(0);
     const [loaded, setLoaded] = React.useState(null);
-    const rows = workbenchSessions(sessionSnapshot);
+    const eligible = React.useSyncExternalStore(
+      sessionScope?.subscribe || NO_SUBSCRIPTION, sessionScope?.getSnapshot || (() => EMPTY_ELIGIBLE), () => EMPTY_ELIGIBLE,
+    );
+    const rows = workbenchSessions(sessionSnapshot, eligible);
     const active = selected === null ? rows[0] : rows.find(row => row.id === selected);
     React.useEffect(() => {
       if (!active || typeof sessions?.retain !== 'function' || typeof conversation?.binding !== 'function') return;

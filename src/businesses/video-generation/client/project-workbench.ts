@@ -202,7 +202,17 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
               video.remaining > 0 ? h('span', null, t('workbenchRemaining', { seconds: video.remaining })) : null),
             video.media.length ? h(MediaPreview, { key: video.resume || video.phase, items: video.media, initialLimit: 2 }) : null,
             canWrite && resume ? h('div', { className: 'mov-wb-actions' }, action('workbenchContinueVideo', t('workbenchVideoDraft', { tool: video.tool, resume: JSON.stringify(video.resume) }))) : null) : null,
-          !film && !production && !video ? h('p', { className: 'mov-wb-muted' }, t('workbenchEmpty')) : null)),
+          !film && !production && !video ? h('article', null,
+            h('h3', null, t('panelNewProject')),
+            h('p', { className: 'mov-wb-muted' }, t('workbenchStartHint')),
+            canWrite ? h('form', { className: 'mov-wb-revise', onSubmit: event => {
+              event.preventDefault();
+              if (revisionNote.trim()) openDraft(revisionNote.trim());
+              else if (draft.trim()) openView?.('chat');
+            } },
+              h('label', { htmlFor: 'mov-workbench-new-idea' }, t('panelIdea')),
+              h('textarea', { id: 'mov-workbench-new-idea', maxLength: 4000, value: revisionNote, placeholder: t('panelIdeaPlaceholder'), onChange: event => setRevisionNote(event.target.value) }),
+              h('button', { type: 'submit', disabled: !revisionNote.trim() && !draft.trim() }, t('assetAddToDraft'))) : null) : null)),
       hasMore && loadEarlier ? h('button', { type: 'button', disabled: loading, onClick: async () => {
         setLoading(true); setError(false);
         try { await loadEarlier(); } catch { setError(true); } finally { setLoading(false); }

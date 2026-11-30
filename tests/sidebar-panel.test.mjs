@@ -10,7 +10,7 @@ const GUIDE_URL = 'https://video.mybfs.cn';
 /** 面板与字典都在 TS 里，按仓库既有做法在隔离上下文里跑纯函数，再用桩 h 收集渲染树。 */
 function harness({ locale = 'zh', props = {}, logo = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40"/></svg>' } = {}) {
   const context = vm.createContext({ AbortController });
-  vm.runInContext(sourceOf('businesses/video-generation/client/panel', 'businesses/video-generation/client/locale'), context);
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/panel', 'businesses/video-generation/client/locale'), context);
   const dictionaries = context.createDictionaries();
   const t = (key, args = {}) => String(dictionaries[locale][key] ?? key)
     .replace(/\{(\w+)\}/g, (_, name) => args[name] ?? `{${name}}`);
@@ -68,15 +68,35 @@ test('侧栏项目列表依宿主预设筛选，默认选择最近的有效创�
     unrelated: { displayTitle: '普通对话', projectionValues: { agentPreset: 'default' } },
     blank: { displayTitle: '空白会话', blank: true, projectionValues: { agentPreset: 'video-director' } },
   };
-  const { tree } = harness({ props: { sessions: { list: { getSnapshot: () => ({ ids: ['recent', 'old', 'unrelated', 'blank'], byId: rows }) } } } });
-  assert.ok(texts(tree).includes('已完成的片子'));
+  const { tree } = harness({ props: { workbenchSessions: { getSnapshot: () => new Set(['recent', 'blank', 'unrelated']) }, sessions: { list: { getSnapshot: () => ({ ids: ['recent', 'old', 'unrelated', 'blank'], byId: rows }) } } } });
+  assert.ok(texts(tree).includes('空白会话'));
   assert.equal(find(tree, node => node.props?.['aria-current'] === true).props.key, 'recent');
-  assert.ok(!texts(tree).some(label => ['普通对话', '空白会话'].includes(label)));
+  assert.ok(!texts(tree).some(label => ['普通对话', '已完成的片子'].includes(label)));
+});
+
+test('工作台在会话目录就绪后识别历史边界，新会话刷新后仍可用', () => {
+  const context = vm.createContext({});
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-sessions'), context);
+  let saved;
+  const storage = { getItem: () => saved, setItem: (_key, value) => { saved = value; } };
+  const state = context.createWorkbenchSessions(storage);
+  const video = { projectionValues: { agentPreset: 'video-director' } };
+  const catalog = { ids: ['old', 'blank'], byId: { old: video, blank: { ...video, blank: true } } };
+  state.observe({ ...catalog, phase: 'loading' });
+  assert.equal(state.getSnapshot().size, 0);
+  state.observe({ ...catalog, phase: 'ready' });
+  assert.deepEqual([...state.getSnapshot()], ['blank']);
+  const updated = { phase: 'ready', ids: ['old', 'blank', 'new'], byId: { old: video, blank: video, new: video } };
+  state.observe(updated);
+  assert.deepEqual([...state.getSnapshot()], ['blank', 'new']);
+  const restored = context.createWorkbenchSessions(storage);
+  restored.observe(updated);
+  assert.deepEqual([...restored.getSnapshot()], ['blank', 'new']);
 });
 
 test('项目预览只订阅选中会话，取消或打开失败释放宿主引用', async () => {
   const context = vm.createContext({ AbortController });
-  vm.runInContext(sourceOf('businesses/video-generation/client/panel'), context);
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/panel'), context);
   const binding = {}, chat = {};
   let released = 0;
   const conversation = { binding(value) { assert.equal(value, binding); return { target(name) { assert.equal(name, 'chat'); return chat; } }; } };
@@ -202,7 +222,7 @@ test('视频创作面板不再内嵌流程画布，也没有第三方画布安�
 
 test('未配置密钥时主入口引导设置，不启动付费创作', () => {
   const context = vm.createContext({ AbortController });
-  vm.runInContext(sourceOf('businesses/video-generation/client/panel'), context);
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/panel'), context);
   let opened = 0;
   let started = 0;
   const panel = context.createSidebarPanel({
