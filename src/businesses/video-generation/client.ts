@@ -69,14 +69,6 @@ export function createVideoClient(require) {
           return unsubscribe;
         }, 'metaontic-video: new workbench sessions');
         const ProjectWorkbench = createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock });
-        ctx.effect(() => ctx.slots.inject('conversation.view', () => registerAssetLibrary(ctx, props => {
-          const allowed = React.useSyncExternalStore(workbenchSessions.subscribe, workbenchSessions.getSnapshot, workbenchSessions.getSnapshot);
-          return allowed.has(props.sessionId)
-            ? h(ProjectWorkbench, props)
-            : h('p', { role: 'status', style: { padding: 20 } }, t('workbenchNewSessionsOnly'));
-        }, t, {
-          id: 'metaontic-video-workbench', order: 11, label: 'workbenchTitle',
-        })), 'metaontic-video: project workbench');
         const ComposerMedia = createComposerMedia({ React, h, t });
         ctx.effect(() => ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
           name: 'conversation.input.dock', id: 'metaontic-video-draft-media', order: -21,

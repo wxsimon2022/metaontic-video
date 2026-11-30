@@ -60,6 +60,8 @@ test('standalone preview host mounts the real client and registers settings and 
   assert.equal(typeof components['plugins.bundle.config:dsh-metaontic-video'], 'function', '设置页');
   assert.equal(typeof components['tool.call.toolview:video_generate'], 'function', '工具卡片');
   assert.equal(typeof components['conversation.input.dock:metaontic-video-progress'], 'function', '输入框进度');
+  assert.equal(typeof components['conversation.view:metaontic-video-assets'], 'function', '对话素材库视图');
+  assert.equal(components['conversation.view:metaontic-video-workbench'], undefined, '项目工作台不在对话顶部重复注册');
   assert.equal(typeof components['sidebar.panellist:metaontic-video'], 'function', '左侧栏图标');
   assert.equal(typeof components['main:metaontic-video'], 'function', '左侧栏面板本体');
   // 流程画布是插件自己的独立页面：单独的左侧栏入口与 main 键位槽。

@@ -112,30 +112,36 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-page{min-width:0;min-height:0;overflow:auto;container-type:inline-size}
 .mov-panel[data-layout=project] .mov-panel-grid{grid-template-columns:minmax(0,1fr)}
 .mov-panel[data-layout=project] .mov-panel-page{overflow:hidden}
-.mov-panel-home{max-width:1160px;padding:24px clamp(16px,3cqi,32px);margin:0 auto}
+.mov-panel-home{max-width:1060px;padding:24px clamp(16px,3cqi,32px);margin:0 auto}
 .mov-panel-home h2{font-size:28px;font-weight:600;line-height:1.22;margin:4px 0 0}
-.mov-panel-home-intro{padding:0 0 16px}.mov-panel-home-intro p{margin:5px 0 0;color:var(--wb-muted)}
-.mov-panel-composer{display:grid;grid-template-rows:auto minmax(82px,1fr) auto;min-height:176px;gap:8px;padding:12px;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-composer-radius);background:var(--wb-surface)}
+.mov-panel-home-intro{padding:4px 0 20px}.mov-panel-home-intro p{margin:5px 0 0;color:var(--wb-muted)}
+.mov-panel-composer{display:grid;grid-template-rows:auto minmax(96px,1fr) auto;min-height:188px;gap:8px;padding:12px;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-composer-radius);background:var(--wb-surface)}
 .mov-panel-composer:focus-within{border-color:var(--wb-accent)}
-.mov-panel-composer-head{font-size:13px;font-weight:600;padding-bottom:8px;border-bottom:var(--wb-border-width) solid var(--wb-line)}
+.mov-panel-composer-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding-bottom:8px;border-bottom:var(--wb-border-width) solid var(--wb-line)}
+.mov-panel-composer-head .mov-wb-icon{color:var(--wb-accent)}
+.mov-panel-composer[data-template]{border-color:color-mix(in srgb,var(--wb-line),var(--wb-accent) 35%)}
+.mov-panel-composer-footer .mov-panel-current-type{display:flex;align-items:center;gap:6px}
+.mov-panel-current-type img{width:32px;height:20px;object-fit:cover;border-radius:4px}
+.mov-panel-current-type[data-picked]{color:var(--wb-text);font-weight:500}
 .mov-panel-composer textarea{width:100%;min-height:82px;border:0;padding:4px;background:transparent;color:var(--wb-text);resize:vertical;line-height:1.6}
 .mov-panel-composer textarea:focus-visible{outline:0}.mov-panel-composer textarea::placeholder{color:var(--wb-muted)}
 .mov-panel-composer-footer,.mov-panel-section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .mov-panel-composer-footer span{font-size:12px;color:var(--wb-muted)}
-.mov-panel-home-section{margin-top:20px}.mov-panel-section-head h3{font-size:16px;font-weight:600;margin:0}
-.mov-panel-template-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
-.mov-panel-template{display:grid;align-content:start;min-width:0;text-align:left;padding:0;overflow:hidden;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);color:var(--wb-text);background:var(--wb-surface);cursor:pointer}
-.mov-panel-template:hover{background:var(--wb-hover)}.mov-panel-template[aria-pressed=true]{border-color:var(--wb-accent)}
-.mov-panel-template-media{display:grid;place-items:center;aspect-ratio:16/9;background:var(--wb-sidebar);color:var(--wb-muted)}
+.mov-panel-home-section{margin-top:24px}.mov-panel-section-head h3{font-size:16px;font-weight:600;margin:0}
+.mov-panel-template-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.mov-panel-template{display:grid;align-content:start;min-width:0;text-align:left;padding:0;overflow:hidden;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);color:var(--wb-text);background:var(--wb-surface);cursor:pointer;transition:background-color var(--wb-motion),border-color var(--wb-motion),transform var(--wb-motion)}
+.mov-panel-template:hover{background:var(--wb-hover);border-color:var(--wb-muted);transform:translateY(-2px)}
+.mov-panel-template[aria-pressed=true]{background:var(--wb-active);border-color:var(--wb-accent)}
+@media(prefers-reduced-motion:reduce){.mov-panel-template{transition:none}.mov-panel-template:hover{transform:none}}
+.mov-panel-template-media{position:relative;display:grid;place-items:center;aspect-ratio:16/9;background:var(--wb-sidebar);color:var(--wb-muted)}
 .mov-panel-template-media{overflow:hidden}.mov-panel-template-media>*{grid-area:1/1}
 .mov-panel-template-media img{display:block;width:100%;height:100%;object-fit:cover;min-height:0}
 .mov-panel-template-media img[hidden]{display:none}
 .mov-panel-template-media .mov-wb-icon{width:24px;height:24px}
-.mov-panel-template-label{padding:8px;display:grid;gap:2px}.mov-panel-template-label strong{font-size:14px;font-weight:500}
+.mov-panel-template-label{padding:10px 11px;display:grid;grid-template-columns:minmax(0,1fr) 16px;align-items:center;gap:4px 8px}
+.mov-panel-template-label small{grid-column:1}.mov-panel-template-choice{grid-column:2;grid-row:1/3;justify-self:end;color:var(--wb-accent)}
+.mov-panel-template:not([aria-pressed=true]) .mov-panel-template-choice{color:var(--wb-muted);opacity:0}.mov-panel-template:hover .mov-panel-template-choice,.mov-panel-template:focus-visible .mov-panel-template-choice{opacity:1}.mov-panel-template-label strong{font-size:14px;font-weight:500}
 .mov-panel-template-label small{font-size:12px;color:var(--wb-muted)}
-.mov-panel-home-recent{list-style:none;margin:8px 0;padding:0}
-.mov-panel-home-recent li{display:flex;align-items:center;gap:8px;min-height:42px;border-bottom:var(--wb-border-width) solid var(--wb-line)}
-.mov-panel-home-recent .mov-panel-project{min-height:40px}.mov-panel-home-recent li:hover{background:var(--wb-hover)}
 @container(max-width:440px){.mov-panel-template-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mov-panel-home{padding:16px}}
 @container(max-width:290px){.mov-panel-template-grid{grid-template-columns:1fr}}
 .mov-panel-nav{display:grid;gap:2px}
@@ -237,12 +243,14 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
         h('h2', { key:'title' }, t('panelHomeHeadline')),
         h('p', { key:'description' }, t('panelHomeDescription')),
       ]),
-      h('form', { key:'idea', className:'mov-panel-composer', onSubmit:event => { event.preventDefault(); begin(); } }, [
-        h('label', { key:'label', className:'mov-panel-composer-head', htmlFor:'mov-sidebar-idea' }, t('panelSmartCreation')),
+      h('form', { key:'idea', className:'mov-panel-composer', 'data-template':ideaType || undefined, onSubmit:event => { event.preventDefault(); begin(); } }, [
+        h('label', { key:'label', className:'mov-panel-composer-head', htmlFor:'mov-sidebar-idea' }, [icon('spark'), t('panelSmartCreation')]),
         h('textarea', { key:'input', ref:ideaInput, id:'mov-sidebar-idea', value:idea, maxLength:4000,
           placeholder:t('panelIdeaPlaceholder'), onChange:event => setIdea(event.target.value) }),
         h('div', { key:'footer', className:'mov-panel-composer-footer' }, [
-          h('span', { key:'mode' }, t(ideaType ? 'panelQuick_' + ideaType : 'panelDraftMode')),
+          h('span', { key:'mode', className:'mov-panel-current-type', 'data-picked':ideaType ? '' : undefined },
+            ideaType && templateCovers[ideaType] ? h('img', { src:templateCovers[ideaType], alt:'' }) : null,
+            t(ideaType ? 'panelQuick_' + ideaType : 'panelDraftMode')),
           h('button', { key:'submit', type:'submit', className:'mov-wb-button', 'data-primary':'', disabled:typeof (needsSetup ? openSettings : startSession) !== 'function' }, [primary, icon('arrow')]),
         ]),
       ]),
@@ -259,19 +267,9 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
             onError:event => { event.currentTarget.hidden = true; } }) : null),
           h('span', { key:'copy', className:'mov-panel-template-label' }, [
             h('strong', { key:'name' }, t('panelQuick_' + type)), h('small', { key:'hint' }, t('panelQuickHint_' + type)),
+            h('span', { key:'choice', className:'mov-panel-template-choice' }, icon(ideaType === type ? 'check' : 'arrow')),
           ])]))),
       ]),
-      rows.length ? h('section', { key:'recent', className:'mov-panel-home-section' }, [
-        h('div', { key:'heading', className:'mov-panel-section-head' }, [
-          h('h3', { key:'title' }, t('panelRecentProjects')),
-          h('button', { key:'all', type:'button', className:'mov-wb-button', onClick:showProjects }, t('panelAllProjects')),
-        ]),
-        h('ul', { key:'rows', className:'mov-panel-home-recent' }, rows.slice(0, 3).map(row => h('li', { key:row.id }, [
-          h('button', { key:'select', type:'button', className:'mov-panel-project', onClick:() => selectProject(row.id), title:row.title },
-            [icon('video'), h('span', { className:'mov-panel-project-title' }, row.title || t('panelUntitled'))]),
-          h('span', { key:'info', className:'mov-wb-hint' }, [row.running ? t('panelProjectRunning') + ' · ' : '', date(row.updatedAt)]),
-        ]))),
-      ]) : null,
     ]);
     const projects = h('div', { className:'mov-panel-home', 'data-workbench-projects':'' }, [
       h('h2', { key:'title' }, t('panelAllProjects')),
