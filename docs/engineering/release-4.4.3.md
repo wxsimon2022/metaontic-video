@@ -12,7 +12,9 @@ MetaOnticVideo v4.4.3
 
 验证
 - 本地构建及测试通过。
-- 本条按仅 Gitee 发布处理：未运行 GitHub 双平台 CI，也没做 Windows 桌面实测，Windows 兼容性只有构建与打包层面的保证。
+- Gitee Release 附件已核对；npm 官方源与中国镜像均已验证 4.4.3 的 `dsh.bundle` 和成品完整性，同一成品 SHA-256 为 `95ea3a3d17d646cb2f9689330e65faad28f0da345db84b5c8a094c004694ddb9`。
+- 插件市场索引已切换 4.4.3 为 npm 来源并推送 Gitee master。
+- 未同步 GitHub 发布页，未运行 GitHub 双平台 CI，也没做 Windows 桌面实测，Windows 兼容性只有构建与打包层面的保证。
 - 桌面GUI与付费调用未由发布脚本自动验证。
 
 指南核对：逐项核对左侧入口默认关闭、创作首页与最近项目、项目工作台的阶段查看、回车开始创作及创意和剧本的 Markdown 阅读；已删除旧引导页描述，说明书正文、配图与 PDF 已同步。
