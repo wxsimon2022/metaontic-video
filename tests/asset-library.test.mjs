@@ -108,3 +108,39 @@ test('project workbench keeps current revisions and only advances the matching a
  assert.equal(match.video.phase, 'segment_approved');
  assert.equal(c.collectProjectWorkbench(chat()).video, null);
 });
+
+test('project workbench renders script markdown as structured content instead of raw syntax', () => {
+ const markdown = [
+  '# 剧本', '',
+  '> 30 秒 · 2 个章节', '',
+  '## 第一章', '',
+  '**环境**：清晨湖面', '',
+  '- **林夏**：你好',
+  '- 转身望向远方', '',
+  '1. 第一镜',
+  '2. 第二镜', '',
+  '`scene_1` 与 [说明](https://example.com)', '',
+  '| 镜头 | 时长 |',
+  '| --- | --- |',
+  '| 1 | 3 秒 |', '',
+  '```text',
+  'raw <script>alert(1)</script>',
+  '```',
+ ].join('\n');
+ const blocks = c.workbenchMarkdown(markdown);
+ assert.deepEqual(Array.from(blocks, block => block.type), ['heading', 'quote', 'heading', 'paragraph', 'list', 'list', 'paragraph', 'table', 'code']);
+ assert.deepEqual(Array.from(blocks[4].items), ['**林夏**：你好', '转身望向远方']);
+ assert.deepEqual(Array.from(blocks[7].rows, row => Array.from(row)), [['1', '3 秒']]);
+ const h = (type, props, ...children) => ({ type, props: props || {}, children });
+ const tree = c.renderWorkbenchMarkdown(h, markdown);
+ assert.equal(tree[0].type, 'h2', '一级标题映射为正文 h2');
+ assert.equal(tree[4].type, 'ul');
+ assert.equal(tree[4].children[0].children[0].type, 'strong', '列表里的加粗不再显示星号');
+ assert.equal(tree[4].children[0].children[0].children[0], '林夏');
+ assert.equal(tree[7].type, 'div');
+ assert.equal(tree[7].children[0].type, 'table');
+ assert.doesNotMatch(JSON.stringify(tree), /\*\*林夏\*\*/);
+ assert.match(JSON.stringify(tree[8]), /raw <script>alert\(1\)<\/script>/, '代码块只作为文本输出，不执行 HTML');
+ const unsafe = c.renderWorkbenchMarkdown(h, '[点击](javascript:alert(1))');
+ assert.equal(unsafe[0].children.every(child => typeof child === 'string'), true, '危险链接不生成可点击元素');
+});
