@@ -191,15 +191,8 @@ export function workbenchDocument(text: string) {
 const STYLE = `
 .mov-workbench{height:100%;min-height:0;overflow:auto;padding:var(--wb-content-padding);container-type:inline-size}
 .mov-workbench[data-workbench-mode=sidebar]{height:auto;min-height:100%;overflow:visible}
-.mov-wb-page{min-width:0;max-width:1200px;margin:0 auto}
-.mov-wb-title{display:flex;gap:12px;align-items:start;justify-content:space-between;flex-wrap:wrap;padding-bottom:12px}
-.mov-wb-title h2{font-size:20px;font-weight:600;line-height:1.4;margin:0;overflow-wrap:anywhere}
-.mov-wb-title time{display:block;font-size:12px;color:var(--wb-muted);margin-top:4px}
 .mov-wb-actions,.mov-wb-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 .mov-wb-meta{color:var(--wb-muted);font-size:12px;margin:6px 0}
-.mov-wb-nav{display:flex;gap:14px;overflow:auto;border-bottom:var(--wb-border-width) solid var(--wb-line);margin-bottom:14px;scrollbar-width:thin}
-.mov-wb-nav button{flex:none;height:var(--wb-control-height);padding:0 2px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--wb-muted);font-size:13px;cursor:pointer}
-.mov-wb-nav button:hover{color:var(--wb-text)}.mov-wb-nav button[aria-selected=true]{color:var(--wb-text);border-color:var(--wb-accent);font-weight:600}
 .mov-wb-content h3,.mov-wb-cardhead h3{font-size:14px;font-weight:600;margin:0}
 .mov-wb-content p{margin:6px 0 10px}.mov-wb-content>section+section{margin-top:16px;padding-top:14px;border-top:var(--wb-border-width) solid var(--wb-line)}
 .mov-wb-cardhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
@@ -218,31 +211,64 @@ const STYLE = `
 .mov-wb-shot-media{aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden;border:1px solid var(--wb-line);border-radius:var(--wb-panel-radius);background:var(--wb-sidebar);color:var(--wb-muted)}
 .mov-wb-shot-media img{width:100%;height:100%;max-height:none;object-fit:cover;margin:0;border:0}
 .mov-wb-shot-prompt{margin-top:8px;background:var(--wb-surface);padding:8px 12px;border-left:1px solid var(--wb-line);white-space:pre-wrap}
-.mov-wb-workflow{list-style:none;display:flex;padding:4px 0 12px;margin:0 0 8px;border-bottom:var(--wb-border-width) solid var(--wb-line)}
-.mov-wb-workflow li{flex:1;min-width:0;text-align:center;position:relative}
-.mov-wb-workflow li:not(:last-child)::after{content:'';position:absolute;top:15px;left:calc(50% + 19px);width:calc(100% - 38px);height:1px;background:var(--wb-line)}
-.mov-wb-workflow li[data-state=done]::after{background:var(--wb-primary)}
-.mov-wb-workflow button{border:0;background:transparent;color:var(--wb-muted);display:inline-grid;justify-items:center;gap:5px;padding:3px 4px;font-size:12px;cursor:pointer}
-.mov-wb-step-mark{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--wb-hover);color:var(--wb-muted)}
-.mov-wb-step-mark .mov-wb-icon{width:13px;height:13px}
-.mov-wb-workflow [data-state=done] .mov-wb-step-mark{background:var(--wb-primary);color:var(--wb-on-primary)}
-.mov-wb-workflow [data-state=current] button{color:var(--wb-accent)}.mov-wb-workflow [data-state=current] .mov-wb-step-mark{background:var(--wb-accent);color:#fff}
-.mov-wb-workflow [data-state=failed] .mov-wb-step-mark{color:var(--wb-error)}
-.mov-wb-workflow [data-state=stale] .mov-wb-step-mark{color:var(--wb-warning)}
-.mov-wb-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.mov-wb-studio-layout{position:relative;display:grid;grid-template-columns:var(--wb-project-width) minmax(0,1fr);min-height:0;height:100%;overflow:hidden}
+.mov-wb-studio-layout[data-inspector=on]{grid-template-columns:var(--wb-project-width) minmax(0,1fr) var(--wb-inspector-width)}
+.mov-workbench[data-workbench-mode=sidebar]{height:100%;padding:0;overflow:hidden}
+.mov-wb-project-rail,.mov-wb-center,.mov-wb-inspector{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}
+.mov-wb-project-rail{background:var(--wb-sidebar);padding:16px 12px;border-right:1px solid var(--wb-line)}
+.mov-wb-project-caption strong,.mov-wb-project-caption small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mov-wb-project-caption strong,.mov-wb-inspector-head h3{font-size:14px;font-weight:600;margin:0}
+.mov-wb-project-caption small{margin-top:4px;font-size:12px;color:var(--wb-muted)}
+.mov-wb-project-nav{display:grid;gap:3px;margin-top:12px}
+.mov-wb-project-nav button{height:36px;display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:8px;padding:0 8px;border:0;border-radius:var(--wb-radius);background:transparent;color:var(--wb-text);cursor:pointer;text-align:left;font-size:13px}
+.mov-wb-project-nav button:hover{background:var(--wb-hover)}.mov-wb-project-nav button[aria-current=page]{background:var(--wb-active);font-weight:600}
+.mov-wb-project-nav button>span:first-of-type{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mov-wb-stage-indicator{width:6px;height:6px;border-radius:50%;background:var(--wb-accent)}
+.mov-wb-project-nav [data-state=done] .mov-wb-icon:last-child{color:var(--wb-success)}
+.mov-wb-project-nav [data-state=stale] .mov-wb-stage-indicator{background:var(--wb-warning)}
+.mov-wb-project-nav [data-state=failed] .mov-wb-stage-indicator{background:var(--wb-error)}
+.mov-wb-project-nav .mov-wb-section-label{margin:10px 0 4px;padding:0 8px;color:var(--wb-muted);font-size:12px}
+.mov-wb-project-nav .mov-wb-section-label[data-group=tools]{border-top:1px solid var(--wb-line);padding-top:10px}
+.mov-wb-center{padding:16px clamp(12px,2cqi,24px) 24px;background:var(--wb-bg)}
+.mov-wb-center-head,.mov-wb-inspector-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;margin-bottom:10px}
+.mov-wb-center-head h2{font-size:20px;line-height:1.3;font-weight:600;margin:0;overflow-wrap:anywhere}
+.mov-wb-inspector-toggle.mov-wb-button{padding:0;width:32px;flex:none}
+.mov-wb-inspector{padding:12px 16px 20px;border-left:1px solid var(--wb-line);background:var(--wb-inspector)}
+.mov-wb-inspector-section{padding:12px 0;border-top:1px solid var(--wb-line)}
+.mov-wb-inspector-section h4{font-size:13px;font-weight:600;margin:0 0 8px}
+.mov-wb-inspector-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.mov-wb-inspector-field{min-width:0}.mov-wb-inspector-field[data-wide]{grid-column:1/-1}
+.mov-wb-inspector-field dt{font-size:12px;color:var(--wb-muted);margin-bottom:3px}
+.mov-wb-inspector-field dd,.mov-wb-inspector-prompt{overflow-wrap:anywhere;white-space:pre-wrap;margin:0;padding:6px 8px;background:var(--wb-surface);border:1px solid var(--wb-line);border-radius:var(--wb-radius);font-size:13px}
+.mov-wb-inspector-prompt{max-height:260px;overflow:auto}
+.mov-wb-shot-list{display:grid;gap:4px}
+.mov-wb-shot-list .mov-wb-shot{display:grid;grid-template-columns:minmax(80px,110px) minmax(0,1fr);gap:8px;padding:8px 0}
+.mov-wb-shot-list .mov-wb-shot[data-selected]{grid-template-columns:1fr;border:1px solid var(--wb-accent);border-radius:var(--wb-panel-radius);padding:0;overflow:hidden}
+.mov-wb-shot-list .mov-wb-shot[data-selected] .mov-wb-shot-media{width:100%;border:0;border-radius:0}
+.mov-wb-shot-target{color:inherit;background:transparent;border:0;padding:0;cursor:pointer;text-align:left;min-width:0}
+.mov-wb-shot-target:hover .mov-wb-shot-media{background:var(--wb-hover)}
+.mov-wb-shot-copy{padding:4px 0}.mov-wb-shot[data-selected] .mov-wb-shot-copy{padding:0 8px 8px}
+.mov-wb-context{margin-top:16px;padding-top:12px;border-top:1px solid var(--wb-line)}
+@container(max-width:1040px){
+ .mov-wb-studio-layout[data-inspector=on]{grid-template-columns:var(--wb-project-width) minmax(0,1fr)}
+ .mov-wb-inspector{position:absolute;z-index:2;inset:0 0 0 auto;width:min(320px,100%);border-left-color:var(--wb-line)}
+}
+@container(max-width:620px){
+ .mov-wb-studio-layout,.mov-wb-studio-layout[data-inspector=on]{grid-template-columns:44px minmax(0,1fr)}
+ .mov-wb-project-rail{padding:8px 4px}.mov-wb-project-caption,.mov-wb-project-nav .mov-wb-section-label,.mov-wb-project-nav button>span{display:none}
+ .mov-wb-project-nav{margin-top:0}.mov-wb-project-nav button{padding:0;display:flex;justify-content:center}
+ .mov-wb-project-nav button>.mov-wb-icon:nth-of-type(2){display:none}
+}
 .mov-wb-state{color:var(--wb-muted);font-size:12px;font-weight:500}
 .mov-wb-state[data-phase=complete],.mov-wb-state[data-phase=generated]{color:var(--wb-success)}
 .mov-wb-state[data-phase=failed]{color:var(--wb-error)}
 .mov-wb-shot p{margin:3px 0 0}
 .mov-wb-empty{max-width:600px;padding:10px 0}.mov-wb-empty>.mov-wb-icon{color:var(--wb-muted);margin-bottom:5px}
 .mov-wb-footer{margin-top:14px}
-@container(max-width:540px){.mov-wb-nav{gap:10px}.mov-wb-title{gap:6px}}
 `;
 
-const TABS = ['overview', 'creative', 'script', 'storyboard', 'assets', 'video', 'process'];
-
 export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock }: any) {
-  function Workbench({ useChat, useInput, useSession, inputActions, loadEarlier, useVideoExecutions, openSession, previewTitle, updatedAt }: any) {
+  function Workbench({ useChat, useInput, useSession, inputActions, loadEarlier, useVideoExecutions, openSession, previewTitle, updatedAt, prepareDraft }: any) {
     const chat = useChat(snapshot => snapshot);
     const draft = useInput?.(snapshot => snapshot.draft) || '';
     const phase = useInput?.(snapshot => snapshot.phase);
@@ -254,18 +280,35 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
     const [revisionNote, setRevisionNote] = React.useState('');
     const [script, setScript] = React.useState('');
     const [feedback, setFeedback] = React.useState('');
-    const [openPrompt, setOpenPrompt] = React.useState('');
+    const [selectedShotId, selectShotId] = React.useState('');
+    const [inspectorChoice, setInspectorChoice] = React.useState(null);
+    const [wide, setWide] = React.useState(false);
+    const studioRef = React.useRef(null);
     const [shotLimit, setShotLimit] = React.useState(12);
     const { film, production, video, previews, shots, assets } = React.useMemo(() => collectProjectWorkbench(chat), [chat]);
-    const canWrite = typeof inputActions?.setDraft === 'function' && !['adjudicating', 'submitting', 'sending'].includes(phase);
+    const nativeInput = typeof inputActions?.setDraft === 'function';
+    const canWrite = (nativeInput || typeof prepareDraft === 'function') && !['adjudicating', 'submitting', 'sending'].includes(phase);
+    React.useEffect(() => {
+      const target = studioRef.current;
+      if (!target || typeof ResizeObserver !== 'function') return;
+      const observer = new ResizeObserver(entries => setWide(entries[0].contentRect.width > 1040));
+      observer.observe(target);
+      return () => observer.disconnect();
+    }, []);
     const selectedStage = film?.artifacts.find(item => item.stage === selected) ||
       film?.artifacts.find(item => item.stage === 'script') || film?.artifacts[0];
     const stage = (value: string) => t('workbenchStage_' + value);
     const openDraft = (request: string) => {
-      if (!canWrite) return;
+      if (!canWrite) return false;
+      if (!nativeInput) {
+        if (prepareDraft(request)) return true;
+        setFeedback(t('workbenchDraftUnavailable'));
+        return false;
+      }
       inputActions.setDraft(appendAssetDraft(draft, request));
       inputActions.persistDraft?.();
       setFeedback(t('workbenchDraftReady'));
+      return true;
     };
     const action = (label, request) => h('button', { type: 'button', className:'mov-wb-button', disabled: !canWrite, onClick: () => openDraft(request) }, t(label));
     const scriptPath = !film ? production?.scriptPath : '';
@@ -307,6 +350,10 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
       : productionStatus ? t('workbenchProduction_' + productionStatus)
         : film?.action ? t('workbenchAction_' + film.action) : '';
     const showTabs = existing || hasContent;
+    const selectedShot = tab === 'storyboard' ? shots.find(shot => shot.id === selectedShotId) || shots[0] : null;
+    const inspectable = Boolean(selectedShot || tab === 'overview' && (film || production || updatedAt > 0)
+      || tab === 'script' && selectedStage || tab === 'video' && video);
+    const inspectorOpen = inspectable && (inspectorChoice ?? wide);
     const button = (label, onClick, extra = {}) => h('button', { type:'button', className:'mov-wb-button', onClick, ...extra }, t(label));
     const empty = (label, detail) => h('section', { className:'mov-wb-empty' },
       workbenchIcon(h, 'file'), h('h3', null, t(label)), h('p', { className:'mov-wb-muted' }, t(detail)));
@@ -315,11 +362,13 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
         event.preventDefault();
         const note = revisionNote.trim();
         if (!note || !canWrite) return;
-        openDraft(editing ? t(film ? 'workbenchReviseFilmDraft' : 'workbenchReviseProductionDraft', { id:editId, target:revisionTarget, note }) : note);
-        setRevisionNote('');
+        const request = editing && selectedShot && film
+          ? t('workbenchShotContextDraft', { id:film.id, shot:selectedShot.id, revision:film.revision, note })
+          : editing ? t(film ? 'workbenchReviseFilmDraft' : 'workbenchReviseProductionDraft', { id:editId, target:revisionTarget, note }) : note;
+        if (openDraft(request)) setRevisionNote('');
       },
     },
-      h('label', { htmlFor:'mov-workbench-note' }, editing ? t('workbenchRevise', { target:revisionTarget }) : t('panelIdea')),
+      h('label', { htmlFor:'mov-workbench-note' }, editing ? t('workbenchRevise', { target: tab === 'storyboard' ? stage('shots') : revisionTarget }) : t('panelIdea')),
       h('textarea', { id:'mov-workbench-note', maxLength:editing ? 2000 : 4000, value:revisionNote,
         placeholder:t(editing ? 'workbenchRevisePlaceholder' : 'panelIdeaPlaceholder'), onChange:event => setRevisionNote(event.target.value) }),
       h('button', { type:'submit', className:'mov-wb-button', 'data-primary':'', disabled:!canWrite || !revisionNote.trim() }, t('assetAddToDraft')));
@@ -360,20 +409,18 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
       storyboard ? h('a', { href:storyboard, target:'_blank', rel:'noopener noreferrer' }, h('img', { src:storyboard, alt:t('workbenchStage_shots'), loading:'lazy' }))
         : !shots.length ? h('p', { className:'mov-wb-muted' }, t('workbenchStoryboardUnavailable')) : null,
       shots.length ? h('ul', { className:'mov-wb-shot-list' }, ...shots.slice(0, shotLimit).map((shot, index) =>
-        h('li', { key:shot.id, className:'mov-wb-shot' },
-          h('div', { className:'mov-wb-shot-media' }, shot.thumbnail
-            ? h('img', { src:shot.thumbnail, alt:'', loading:'lazy', referrerPolicy:'no-referrer',
-              onError:event => { event.currentTarget.hidden = true; } })
-            : workbenchIcon(h, 'video')),
+        h('li', { key:shot.id, className:'mov-wb-shot', 'data-selected':selectedShot?.id === shot.id ? '' : undefined },
+          h('button', { type:'button', className:'mov-wb-shot-target', onClick:() => { selectShotId(shot.id); setInspectorChoice(true); },
+            'aria-pressed':selectedShot?.id === shot.id, 'aria-label':shot.title || t('workbenchShot', { index:index + 1 }) },
+            h('span', { className:'mov-wb-shot-media' }, shot.thumbnail
+              ? h('img', { src:shot.thumbnail, alt:'', loading:'lazy', referrerPolicy:'no-referrer',
+                onError:event => { event.currentTarget.hidden = true; } })
+              : workbenchIcon(h, 'video'))),
           h('div', { className:'mov-wb-shot-copy' },
-            h('strong', null, t('workbenchShot', { index:index + 1 }), shot.title ? ' · ' + shot.title : ''),
+            h('button', { type:'button', className:'mov-wb-shot-target', onClick:() => { selectShotId(shot.id); setInspectorChoice(true); } },
+              h('strong', null, t('workbenchShot', { index:index + 1 }), shot.title ? ' · ' + shot.title : '')),
             h('div', { className:'mov-wb-hint' }, [shot.framing, shot.movement, shot.seconds ? t('workbenchSeconds', { seconds:shot.seconds }) : ''].filter(Boolean).join(' · ')),
-            shot.description ? h('p', null, shot.description) : null,
-            h('div', { className:'mov-wb-actions' },
-              shot.prompt ? button('workbenchPromptView', () => setOpenPrompt(openPrompt === shot.id ? '' : shot.id), { 'aria-expanded':openPrompt === shot.id }) : null,
-              canWrite && film && action('workbenchShotEdit', t('workbenchShotEditDraft', { id:film.id, shot:shot.id, revision:film.revision }))),
-            shot.prompt && openPrompt === shot.id ? h('div', { className:'mov-wb-shot-prompt' },
-              h('p', null, shot.prompt), button('workbenchPromptCopy', () => copyMaterial(shot.prompt))) : null)))) : null,
+            shot.description ? h('p', null, shot.description) : null)))) : null,
       shots.length > shotLimit ? button('workbenchMoreShots', () => setShotLimit(shotLimit + 12)) : null);
     const processPanel = h('section', null,
       h('h3', null, t('workbenchTab_process')),
@@ -401,56 +448,86 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
       video: video ? h(React.Fragment, null, videoStatus,
         video.media.length ? h('section', null, h(MediaPreview, { key:video.resume || video.phase, items:video.media, initialLimit:2 })) : null)
         : empty('workbenchNoVideos', 'workbenchNoVideosHint'),
+      generate: videoStatus || empty('workbenchGeneration', 'workbenchNoVideosHint'),
       process: processPanel,
     };
-    const selectTab = (value: string) => { if (value === 'script') setSelected(''); setTab(value); setFeedback(''); };
-    const onTabKey = (event, index) => {
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1
-        : event.key === 'ArrowLeft' ? (index + TABS.length - 1) % TABS.length
-        : event.key === 'ArrowRight' ? (index + 1) % TABS.length : -1;
-      if (next < 0) return;
-      event.preventDefault();
-      selectTab(TABS[next]);
-      event.currentTarget.parentElement?.children[next]?.focus();
+    const selectTab = (value: string) => {
+      if (value === 'script') setSelected('');
+      setTab(value);
+      setFeedback('');
+      setInspectorChoice(null);
     };
-    const sectionId = React.useId();
+    const links = [
+      ['overview', 'home'], ['creative', 'spark'], ['script', 'file'], ['storyboard', 'rail'],
+      ['assets', 'image'], ['generate', 'video'], ['video', 'video'], ['process', 'clock'],
+    ];
+    const nav = (link) => {
+      const [key, graphic] = link;
+      const progress = steps.find(step => step.tab === (key === 'generate' ? 'video' : key));
+      const topStatus = key !== 'video' ? progress?.state : undefined;
+      return h('button', { key, type:'button', 'aria-current':tab === key ? 'page' : undefined,
+        'aria-label':t('workbenchStudio_' + key), title:t('workbenchStudio_' + key), 'data-state':topStatus,
+        onClick:() => selectTab(key) }, workbenchIcon(h, graphic), h('span', null, t('workbenchStudio_' + key)),
+        topStatus === 'done' ? workbenchIcon(h, 'check')
+          : topStatus && topStatus !== 'waiting' ? h('span', { 'aria-label':t('workbenchStep_' + topStatus), className:'mov-wb-stage-indicator' }) : null);
+    };
+    const field = (label, value, wideField = false) => value ? h('div', { key:label, className:'mov-wb-inspector-field', 'data-wide':wideField ? '' : undefined },
+      h('dt', null, t(label)), h('dd', null, value)) : null;
+    const inspector = inspectorOpen ? h('aside', { className:'mov-wb-inspector', 'aria-label':t('workbenchInspector') },
+      h('header', { className:'mov-wb-inspector-head' },
+        h('h3', null, t(selectedShot ? 'workbenchShotProperties' : 'workbenchInspector')),
+        h('button', { type:'button', className:'mov-wb-button mov-wb-inspector-toggle', title:t('workbenchInspectorClose'),
+          'aria-label':t('workbenchInspectorClose'), onClick:() => setInspectorChoice(false) }, workbenchIcon(h, 'inspector'))),
+      h('section', { className:'mov-wb-inspector-section' },
+        h('dl', { className:'mov-wb-inspector-fields' },
+          selectedShot ? field('workbenchShotName', selectedShot.title || t('workbenchShot', { index:shots.indexOf(selectedShot) + 1 }), true) : field('workbenchProjectName', title, true),
+          field('workbenchDuration', selectedShot?.seconds ? t('workbenchSeconds', { seconds:selectedShot.seconds }) : !selectedShot && seconds ? t('workbenchSeconds', { seconds }) : ''),
+          field('workbenchRatio', film?.ratio),
+          selectedShot ? field('workbenchFraming', selectedShot.framing) : '',
+          selectedShot ? field('workbenchMovement', selectedShot.movement) : '',
+          !selectedShot && tab === 'script' && selectedStage ? field('workbenchCurrentRevision', String(selectedStage.revision)) : '',
+          !selectedShot && tab === 'video' && video ? field('workbenchGeneration', t('workbenchVideo_' + video.phase), true) : '',
+          !selectedShot && updatedAt > 0 && Number.isFinite(timestamp.getTime()) ? field('workbenchLastUpdated', timestamp.toLocaleDateString(), true) : null)),
+      selectedShot?.prompt ? h('section', { className:'mov-wb-inspector-section' },
+        h('div', { className:'mov-wb-cardhead' }, h('h4', null, t('workbenchVideoPrompt')),
+          button('workbenchPromptCopy', () => copyMaterial(selectedShot.prompt))),
+        h('p', { className:'mov-wb-inspector-prompt' }, selectedShot.prompt)) : null,
+      selectedShot?.thumbnail ? h('section', { className:'mov-wb-inspector-section' },
+        h('h4', null, t('workbenchShotMedia')),
+        h('span', { className:'mov-wb-shot-media' }, h('img', { src:selectedShot.thumbnail, alt:'', referrerPolicy:'no-referrer' }))) : null,
+      selectedShot && canWrite && film ? action('workbenchShotEdit', t('workbenchShotEditDraft', { id:film.id, shot:selectedShot.id, revision:film.revision })) : null) : null;
+    const content = h('div', { className:'mov-wb-center' },
+      h('header', { className:'mov-wb-center-head' },
+        h('h2', null, showTabs ? t('workbenchStudio_' + tab) : title),
+        h('div', { className:'mov-wb-actions' },
+          summary ? h('span', { className:'mov-wb-state', 'data-phase':sourceVideo?.phase || '' }, summary) : null,
+          openSession && previewTitle === undefined ? button('panelOpenConversation', openSession) : null,
+          inspectable && !inspectorOpen ? h('button', { type:'button', className:'mov-wb-button mov-wb-inspector-toggle',
+            title:t('workbenchInspectorOpen'), 'aria-label':t('workbenchInspectorOpen'), onClick:() => setInspectorChoice(true) }, workbenchIcon(h, 'inspector')) : null)),
+      feedback ? h('p', { role:'status', className:'mov-wb-hint' }, feedback) : null,
+      h(VideoProgressDock, { useChat, useVideoExecutions }),
+      h('div', { className:'mov-wb-content' }, panels[tab] || overview),
+      hasContent && canWrite && editId && ['overview','creative','script','storyboard','assets'].includes(tab)
+        ? h('section', { className:'mov-wb-context' }, draftForm(true)) : null,
+      hasMore && loadEarlier ? h('div', { className:'mov-wb-footer' }, button(loading ? 'assetLoading' : 'assetLoadEarlier', async () => {
+        setLoading(true); setError(false);
+        try { await loadEarlier(); } catch { setError(true); } finally { setLoading(false); }
+      }, { disabled:loading })) : null,
+      error ? h('p', { role:'alert', className:'mov-wb-hint' }, t('assetLoadError')) : null);
     return h('section', {
-      className:'mov-workbench mov-wb-theme', 'data-metaontic-workbench':'', 'data-workbench-mode':previewTitle === undefined ? 'conversation' : 'sidebar',
+      ref:studioRef, className:'mov-workbench mov-wb-theme', 'data-metaontic-workbench':'', 'data-workbench-mode':previewTitle === undefined ? 'conversation' : 'sidebar',
     },
       h('style', null, WORKBENCH_THEME + STYLE),
-      h('div', { className:'mov-wb-page' },
-        h('header', { className:'mov-wb-title' },
-          h('div', null, h('h2', null, title),
-            specs.length ? h('div', { className:'mov-wb-hint' }, specs.join(' · ')) : null,
-            updatedAt > 0 && Number.isFinite(timestamp.getTime()) ? h('time', { dateTime:timestamp.toISOString() },
-              t('workbenchUpdated', { date:timestamp.toLocaleDateString() })) : null),
-          h('div', { className:'mov-wb-actions' },
-            summary ? h('span', { className:'mov-wb-state', 'data-phase':sourceVideo?.phase || '' }, summary) : null,
-            openSession ? button('panelOpenConversation', openSession) : null)),
-        showTabs ? h('ol', { className:'mov-wb-workflow', 'aria-label':t('workbenchWorkflow') },
-          ...steps.map(step => h('li', { key:step.stage, 'data-state':step.state },
-            h('button', { type:'button', onClick:() => selectTab(step.tab), 'aria-current':step.state === 'current' ? 'step' : undefined,
-              title:t('workbenchStep_' + step.state) },
-              h('span', { className:'mov-wb-step-mark', 'aria-hidden':true }, step.state === 'done' ? workbenchIcon(h, 'check') : String(steps.indexOf(step) + 1)),
-              h('span', null, t('workbenchTab_' + step.tab)),
-              h('span', { className:'mov-wb-sr-only' }, t('workbenchStep_' + step.state)))))) : null,
-        showTabs ? h('div', { className:'mov-wb-nav', role:'tablist', 'aria-label':t('workbenchMaterials') },
-          ...TABS.map((value, index) => h('button', {
-            key:value, id:sectionId + '-' + value, role:'tab', type:'button', 'aria-selected':tab === value,
-            'aria-controls':sectionId + '-panel', tabIndex:tab === value ? 0 : -1,
-            onClick:() => selectTab(value), onKeyDown:event => onTabKey(event, index),
-          }, t('workbenchTab_' + value)))) : null,
-        feedback ? h('p', { role:'status', className:'mov-wb-hint' }, feedback) : null,
-        h(VideoProgressDock, { useChat, useVideoExecutions }),
-        h('div', { className:'mov-wb-content', id:sectionId + '-panel',
-          role:showTabs ? 'tabpanel' : undefined, 'aria-labelledby':showTabs ? sectionId + '-' + tab : undefined },
-          panels[tab] || overview,
-          hasContent && canWrite && editId && tab === 'script' ? h('section', null, draftForm(true)) : null),
-        hasMore && loadEarlier ? h('div', { className:'mov-wb-footer' }, button(loading ? 'assetLoading' : 'assetLoadEarlier', async () => {
-          setLoading(true); setError(false);
-          try { await loadEarlier(); } catch { setError(true); } finally { setLoading(false); }
-        }, { disabled:loading })) : null,
-        error ? h('p', { role:'alert', className:'mov-wb-hint' }, t('assetLoadError')) : null));
+      showTabs ? h('div', { className:'mov-wb-studio-layout', 'data-inspector':inspectorOpen ? 'on' : 'off' },
+        h('aside', { className:'mov-wb-project-rail' },
+          h('div', { className:'mov-wb-project-caption' }, h('strong', { title }, title),
+            specs.length ? h('small', null, specs.join(' · ')) : null),
+          h('nav', { className:'mov-wb-project-nav', 'aria-label':t('workbenchWorkflow') },
+            h('div', { className:'mov-wb-section-label' }, t('workbenchWorkflow')),
+            ...links.slice(0, 7).map(link => nav(link)),
+            h('div', { className:'mov-wb-section-label', 'data-group':'tools' }, t('workbenchStudioTools')),
+            nav(links[7]))),
+        content, inspector) : content);
 
   }
   return function ProjectWorkbench(props: any) {

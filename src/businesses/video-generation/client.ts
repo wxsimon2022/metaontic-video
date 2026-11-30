@@ -154,6 +154,10 @@ export function createVideoClient(require) {
             startSession: (prompt: string) => ctx.get('uiWorkspace')?.startSession(undefined, {
               agentPreset: 'video-director', ...(prompt ? { prompt, whenDraftExists: 'append' } : {}),
             }),
+            stageDraft: typeof ctx.get('conversation')?.input?.requestDraftInitialization === 'function' ? (binding: any, prompt: string) => {
+              try { return ctx.get('conversation').input.requestDraftInitialization(binding, { prompt, whenDraftExists: 'append' }) === 'applied'; }
+              catch { return false; }
+            } : undefined,
             openSession: (id: string) => ctx.get('uiWorkspace')?.openSession?.(id),
             openSettings: () => ctx.get('pluginNavigation')?.openBundle(PLUGIN_PACKAGE),
             form,

@@ -47,7 +47,7 @@ function find(tree, match) {
 test('面板给出新会话入口，并显示插件 logo', () => {
   const { tree, calls, panel } = harness({});
   const labels = texts(tree);
-  for (const expected of ['SDH Studio', '工作台首页', '新建创作', '开始创作', '打开插件设置', '使用说明']) {
+  for (const expected of ['SDH Studio', '创作首页', '新建创作', '开始创作', '打开插件设置', '使用说明']) {
     assert.ok(labels.includes(expected), expected);
   }
   const button = find(tree, (node) => node.type === 'button' && node.children.includes('开始创作'));
@@ -71,7 +71,7 @@ test('侧栏项目列表依宿主预设筛选，未选择时展示选择提示',
   const { tree } = harness({ props: { workbenchSessions: { getSnapshot: () => new Set(['recent', 'blank', 'unrelated']) }, sessions: { list: { getSnapshot: () => ({ ids: ['recent', 'old', 'unrelated', 'blank'], byId: rows }) } } } });
   assert.ok(texts(tree).includes('空白会话'));
   assert.equal(find(tree, node => node.props?.['aria-current'] === true), null);
-  assert.ok(texts(tree).includes('今天想创作什么？'));
+  assert.ok(texts(tree).includes('让灵感成为作品。'));
   assert.ok(!texts(tree).some(label => ['普通对话', '已完成的片子'].includes(label)));
 });
 

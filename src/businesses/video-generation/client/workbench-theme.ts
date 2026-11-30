@@ -1,11 +1,11 @@
 /** Visual tokens scoped to the two video workbench surfaces. */
 export const WORKBENCH_TOKENS = `
 .mov-wb-theme {
-  --wb-bg:#fff; --wb-surface:#fff; --wb-sidebar:#f7f7f8; --wb-hover:#efeff1; --wb-active:#e7e8ed;
+  --wb-bg:#fff; --wb-surface:#fff; --wb-sidebar:#f8f8fa; --wb-inspector:#fafafb; --wb-hover:#efeff1; --wb-active:#e7e7ec;
   --wb-text:#18181b; --wb-muted:#71717a; --wb-faint:#a1a1aa; --wb-line:#e4e4e7;
   --wb-primary:#18181b; --wb-on-primary:#fff; --wb-accent:#2563eb;
   --wb-success:#16a34a; --wb-warning:#d97706; --wb-error:#dc2626;
-  --wb-sidebar-width:248px; --wb-sidebar-padding:12px; --wb-toolbar-height:48px;
+  --wb-sidebar-width:224px; --wb-project-width:200px; --wb-inspector-width:320px; --wb-sidebar-padding:12px; --wb-toolbar-height:48px;
   --wb-control-height:32px; --wb-primary-height:36px; --wb-nav-height:36px; --wb-row-height:48px; --wb-radius:6px; --wb-panel-radius:8px;
   --wb-content-padding:32px; --wb-collapse-width:56px; --wb-composer-radius:12px; --wb-motion:150ms; --wb-icon-size:16px; --wb-border-width:1px;
   color:var(--wb-text); background:var(--wb-bg);
@@ -30,7 +30,7 @@ export const WORKBENCH_TOKENS = `
 `;
 
 const DARK = `
-  --wb-bg:#141416; --wb-sidebar:#18181b; --wb-surface:#1f1f23; --wb-hover:#27272a; --wb-active:#303036;
+  --wb-bg:#141416; --wb-sidebar:#18181b; --wb-inspector:#1c1c20; --wb-surface:#1f1f23; --wb-hover:#27272a; --wb-active:#303036;
   --wb-text:#f4f4f5; --wb-muted:#a1a1aa; --wb-faint:#71717a; --wb-line:#303036;
   --wb-primary:#f4f4f5; --wb-on-primary:#18181b; --wb-accent:#83aaff; --wb-success:#4ade80; --wb-warning:#fbbf24; --wb-error:#f87171;
 `;
@@ -45,6 +45,8 @@ export const WORKBENCH_THEME = WORKBENCH_TOKENS + `
 export function workbenchIcon(h: any, name: string) {
   const paths: Record<string, string> = {
     rail: 'M2 3h12v10H2zM6 3v10',
+    inspector: 'M2 3h12v10H2zM10 3v10',
+    clock: 'M8 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM8 5v3l2 1',
     settings: 'M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8 2v1m0 10v1M2 8h1m10 0h1M3.8 3.8l.8.8m6.8 6.8.8.8m0-8.4-.8.8m-6.8 6.8-.8.8',
     back: 'M12 8H4m4-4L4 8l4 4',
     check: 'M3 8l3 3 7-7',
