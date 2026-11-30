@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { sourceOf } from './source.mjs';
 const c = vm.createContext({ URL });
-vm.runInContext(sourceOf('businesses/video-generation/client/media-preview', 'businesses/video-generation/assets/catalog', 'businesses/video-generation/client/asset-library', 'businesses/video-generation/client/project-workbench'), c);
+vm.runInContext(sourceOf('businesses/video-generation/client/media-preview', 'businesses/video-generation/assets/catalog', 'businesses/video-generation/client/asset-library', 'businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/project-workbench'), c);
 const chat = (...nodes) => ({ nodes: new Map(nodes.map((node, i) => [i, node])) });
 const result = (media, args = {}, name = 'video_generate') => ({ kind: 'tool-call', data: { root: { kind: 'tool-result', call: { name, argsRaw: JSON.stringify(args) }, meta: { metaonticMedia: { version: 1, media } } } } });
 
@@ -91,6 +91,16 @@ test('project workbench keeps current revisions and only advances the matching a
  assert.equal(incomplete.production.scriptPath, '/work/script.md');
  const complete = c.collectProjectWorkbench(chat(project(2), page(2, 2, 'B'), page(2, 1, 'A')));
  assert.equal(complete.previews.script, 'AB');
+ const shotSummary = output('film_project', { project_id: id, revision: 3, title: '当前项目',
+  artifact_summary: { shots: { revision: 2 }, script: { revision: 2 } }, nextTask: { action: 'submit', stage: 'prompts' },
+ });
+ const artifact = (stage, revision, data) => output('film_project', { project_id: id, stage, artifact: { revision, data } });
+ const stock = c.collectProjectWorkbench(chat(shotSummary,
+  artifact('script', 2, { screenplay: '# 剧本\n\n第一场' }),
+  artifact('shots', 1, { shots: [{ shot_id: 'old' }] }),
+  artifact('shots', 2, { shots: [{ shot_id: 'current', duration_ms: 3500, narrative_purpose: '切到远景' }] })));
+ assert.deepEqual(Array.from(stock.shots, shot => [shot.id, shot.seconds]), [['current', 3.5]]);
+ assert.deepEqual(Array.from(c.workbenchDocument(stock.previews.script), part => [part.heading, part.body]), [['剧本', ''], ['', '第一场']]);
  const match = c.collectProjectWorkbench(chat(video, approval(video.data.root.meta.metaonticWorkbench.resume)));
  assert.equal(match.video.phase, 'segment_approved');
  assert.equal(c.collectProjectWorkbench(chat()).video, null);

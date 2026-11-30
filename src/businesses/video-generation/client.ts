@@ -119,7 +119,7 @@ export function createVideoClient(require) {
         // 打开「已安装插件」里的 metaontic-video 详情页时显示在描述与组件行之间。
         settings.register({ id: 'video', namespace: PLUGIN_PACKAGE, locale: NS, Page });
         // 面板组件要用当前配置快照与界面字典（form/t 在 apply 里才有），所以在这里构造。
-        const { PanelIcon, VideoPanel } = createSidebarPanel({ React, h, PAGE_CSS, t, PANEL_ID, GUIDE_URL, LOGO_SVG: iconMark, ProjectWorkbench, videoExecutionSource });
+        const { PanelIcon, VideoPanel } = createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG: iconMark, ProjectWorkbench, videoExecutionSource });
         // 有更新时只在入口那一行点一个红点：展开时贴在这行右端（原来写「有更新」的位置），收起时落在图标角上，
         // 入口名字本身不带文字。状态放在 update-hint 的轻量 store 里：宿主渲染那一行，拿不到设置页的 state。
         ensureUpdateHintStyles();

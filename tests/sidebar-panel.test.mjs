@@ -10,13 +10,13 @@ const GUIDE_URL = 'https://video.mybfs.cn';
 /** 面板与字典都在 TS 里，按仓库既有做法在隔离上下文里跑纯函数，再用桩 h 收集渲染树。 */
 function harness({ locale = 'zh', props = {}, logo = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40"/></svg>' } = {}) {
   const context = vm.createContext({ AbortController });
-  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/panel', 'businesses/video-generation/client/locale'), context);
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/panel', 'businesses/video-generation/client/locale'), context);
   const dictionaries = context.createDictionaries();
   const t = (key, args = {}) => String(dictionaries[locale][key] ?? key)
     .replace(/\{(\w+)\}/g, (_, name) => args[name] ?? `{${name}}`);
   const calls = [];
   const panel = context.createSidebarPanel({
-    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value, () => {}], useEffect: () => {} },
+    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value === null && !props.sessions ? '' : value, () => {}], useEffect: () => {} },
     h: (type, elementProps, children) => ({ type, props: elementProps || {}, children: Array.isArray(children) ? children : children === undefined ? [] : [children] }),
     TOKENS, PAGE_CSS: '.mov-btn{}', t,
     PANEL_ID: 'metaontic-video', GUIDE_URL, LOGO_SVG: logo,
@@ -51,7 +51,7 @@ test('面板给出新会话入口，并显示插件 logo', () => {
     assert.ok(labels.includes(expected), expected);
   }
   const button = find(tree, (node) => node.type === 'button' && node.children.includes('新建视频创作会话'));
-  assert.equal(button.props.className, 'mov-btn mov-btn-primary');
+  assert.equal(button.props.className, 'mov-wb-button');
   find(tree, node => node.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.deepEqual(calls, [{ action: 'startSession', prompt: '' }]);
   assert.equal(typeof panel.PanelIcon, 'function');
@@ -61,7 +61,7 @@ test('面板给出新会话入口，并显示插件 logo', () => {
   assert.equal(logo.props.alt, '');
 });
 
-test('侧栏项目列表依宿主预设筛选，默认选择最近的有效创作会话', () => {
+test('侧栏项目列表依宿主预设筛选，未选择时展示选择提示', () => {
   const rows = {
     old: { displayTitle: '已完成的片子', projectionValues: { agentPreset: 'creative-video-designer' } },
     recent: { displayTitle: '正在制作', projectionValues: { agentPreset: 'video-director' } },
@@ -70,7 +70,8 @@ test('侧栏项目列表依宿主预设筛选，默认选择最近的有效创�
   };
   const { tree } = harness({ props: { workbenchSessions: { getSnapshot: () => new Set(['recent', 'blank', 'unrelated']) }, sessions: { list: { getSnapshot: () => ({ ids: ['recent', 'old', 'unrelated', 'blank'], byId: rows }) } } } });
   assert.ok(texts(tree).includes('空白会话'));
-  assert.equal(find(tree, node => node.props?.['aria-current'] === true).props.key, 'recent');
+  assert.equal(find(tree, node => node.props?.['aria-current'] === true), null);
+  assert.ok(texts(tree).includes('选择项目'));
   assert.ok(!texts(tree).some(label => ['普通对话', '已完成的片子'].includes(label)));
 });
 
@@ -96,7 +97,7 @@ test('工作台在会话目录就绪后识别历史边界，新会话刷新后�
 
 test('项目预览只订阅选中会话，取消或打开失败释放宿主引用', async () => {
   const context = vm.createContext({ AbortController });
-  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/panel'), context);
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/panel'), context);
   const binding = {}, chat = {};
   let released = 0;
   const conversation = { binding(value) { assert.equal(value, binding); return { target(name) { assert.equal(name, 'chat'); return chat; } }; } };
@@ -222,11 +223,11 @@ test('视频创作面板不再内嵌流程画布，也没有第三方画布安�
 
 test('未配置密钥时主入口引导设置，不启动付费创作', () => {
   const context = vm.createContext({ AbortController });
-  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/panel'), context);
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/panel'), context);
   let opened = 0;
   let started = 0;
   const panel = context.createSidebarPanel({
-    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value, () => {}], useEffect: () => {} },
+    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value === null ? '' : value, () => {}], useEffect: () => {} },
     h: (type, props, children) => ({ type, props: props || {}, children: Array.isArray(children) ? children : [children] }),
     TOKENS, PAGE_CSS: '', t: key => key, PANEL_ID: 'video', GUIDE_URL,
   });
