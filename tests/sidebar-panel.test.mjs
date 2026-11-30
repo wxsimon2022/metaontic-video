@@ -16,7 +16,7 @@ function harness({ locale = 'zh', props = {}, logo = '<svg viewBox="0 0 100 100"
     .replace(/\{(\w+)\}/g, (_, name) => args[name] ?? `{${name}}`);
   const calls = [];
   const panel = context.createSidebarPanel({
-    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value === null && !props.sessions ? '' : value, () => {}], useEffect: () => {} },
+    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value === null && !props.sessions ? '' : value, () => {}], useEffect: () => {}, useRef: () => ({ current: null }) },
     h: (type, elementProps, children) => ({ type, props: elementProps || {}, children: Array.isArray(children) ? children : children === undefined ? [] : [children] }),
     TOKENS, PAGE_CSS: '.mov-btn{}', t,
     PANEL_ID: 'metaontic-video', GUIDE_URL, LOGO_SVG: logo,
@@ -47,10 +47,10 @@ function find(tree, match) {
 test('面板给出新会话入口，并显示插件 logo', () => {
   const { tree, calls, panel } = harness({});
   const labels = texts(tree);
-  for (const expected of ['视频创作', '视频项目', '新建项目', '新建视频创作会话', '打开插件设置', '使用说明']) {
+  for (const expected of ['视频创作', '工作台首页', '新建创作', '开始创作', '打开插件设置', '使用说明']) {
     assert.ok(labels.includes(expected), expected);
   }
-  const button = find(tree, (node) => node.type === 'button' && node.children.includes('新建视频创作会话'));
+  const button = find(tree, (node) => node.type === 'button' && node.children.includes('开始创作'));
   assert.equal(button.props.className, 'mov-wb-button');
   find(tree, node => node.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.deepEqual(calls, [{ action: 'startSession', prompt: '' }]);
@@ -71,7 +71,7 @@ test('侧栏项目列表依宿主预设筛选，未选择时展示选择提示',
   const { tree } = harness({ props: { workbenchSessions: { getSnapshot: () => new Set(['recent', 'blank', 'unrelated']) }, sessions: { list: { getSnapshot: () => ({ ids: ['recent', 'old', 'unrelated', 'blank'], byId: rows }) } } } });
   assert.ok(texts(tree).includes('空白会话'));
   assert.equal(find(tree, node => node.props?.['aria-current'] === true), null);
-  assert.ok(texts(tree).includes('选择项目'));
+  assert.ok(texts(tree).includes('今天想创作什么？'));
   assert.ok(!texts(tree).some(label => ['普通对话', '已完成的片子'].includes(label)));
 });
 
@@ -166,7 +166,7 @@ test('英文界面下面板文案全部走字典', () => {
   const { tree, dictionaries } = harness({ locale: 'en' });
   const labels = texts(tree);
   assert.ok(labels.includes(dictionaries.en.panelTitle));
-  assert.ok(labels.includes(dictionaries.en.panelNew));
+  assert.ok(labels.includes(dictionaries.en.panelBeginCreation));
   assert.equal(dictionaries.zh.panelNew, '新建视频创作会话');
   // 左侧栏那一行的名字比面板标题更完整，两个字典都要有。
   assert.equal(dictionaries.zh.panelSidebarLabel, '视频创作助手');
@@ -206,7 +206,7 @@ test('面板顶部给更新提示留了位置：注入就显示，不注入不�
   assert.ok(find(withBanner.tree, (node) => node.props?.['data-field'] === 'panel-update'), '有更新时顶部显示提示');
   const without = harness({});
   assert.equal(find(without.tree, (node) => node.props?.['data-field'] === 'panel-update'), null, '没有更新时不留空壳');
-  assert.ok(texts(without.tree).includes('新建视频创作会话'), '不注入更新入口时面板其余内容照旧');
+  assert.ok(texts(without.tree).includes('开始创作'), '不注入更新入口时面板其余内容照旧');
 });
 
 test('视频创作面板不再内嵌流程画布，也没有第三方画布安装入口', () => {
@@ -227,7 +227,7 @@ test('未配置密钥时主入口引导设置，不启动付费创作', () => {
   let opened = 0;
   let started = 0;
   const panel = context.createSidebarPanel({
-    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value === null ? '' : value, () => {}], useEffect: () => {} },
+    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value === null ? '' : value, () => {}], useEffect: () => {}, useRef: () => ({ current: null }) },
     h: (type, props, children) => ({ type, props: props || {}, children: Array.isArray(children) ? children : [children] }),
     TOKENS, PAGE_CSS: '', t: key => key, PANEL_ID: 'video', GUIDE_URL,
   });

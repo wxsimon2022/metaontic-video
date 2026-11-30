@@ -32,3 +32,10 @@
 - 正式版和测试版仅提供 Windows/macOS 通用 `.tgz` 成品，不再生成或上传 Windows ZIP 及 `.zip.sha256`；Windows 与 macOS 仍须验证同一 `.tgz` 的安装与升级。历史已发布 ZIP 保留，避免旧链接失效。README 与宣传页仅展示在线安装，不推荐下载解压或目录安装。
 
 - README 遵守 [README 维护规范](docs/engineering/readme-guidelines.md)：中英文固定为简介、两项核心用途、在线安装、三步使用及相关链接，每份不超过 60 行；不追加功能细节、架构、更新条目或临时维护信息。详细使用内容放在线说明书，开发与发布内容放工程文档。
+
+
+## 视频创作助手工作台
+
+- 以真实项目、版本、成果和任务为事实来源；会话只承担交互、授权与导航。浏览器历史和工具展示元数据只用于兼容预览，普通聊天内容不能决定审批、制作或交付状态。现有项目和任务关系未经证实不得推断；接入旧项目保留原资料和原会话访问。
+- 复用宿主的对话、附件、模型选择和审批，以及插件现有项目、生成、查询和恢复工具。上游变更标识受影响的下游修订。重试、继续和取消以原任务证据为准，不绕过防重、制作费用确认或结果审核。
+- 按[产品方案](docs/WORKSPACE_PRODUCT_DESIGN.md)、[架构](docs/WORKSPACE_ARCHITECTURE.md)、[能力矩阵](docs/WORKSPACE_CAPABILITY_MATRIX.md)、[界面规范](docs/WORKSPACE_UI_DESIGN.md)及[路线图](docs/WORKSPACE_ROADMAP.md)推进。只实现已授权阶段，未接通的能力不使用模拟数据充填产品界面。UI 变更以真实 Harness 窗口验证布局、浅深主题和交互，记录 Windows/macOS 的实际覆盖范围和截图限制。

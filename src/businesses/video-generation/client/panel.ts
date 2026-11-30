@@ -4,6 +4,10 @@ const NO_SUBSCRIPTION = () => () => {};
 import { isVideoWorkbenchSession } from './workbench-sessions.js';
 
 const EMPTY_ELIGIBLE = new Set<string>();
+const IDEAS = [
+  ['drama', 'video'], ['product', 'file'], ['documentary', 'mountain'],
+  ['presenter', 'mic'], ['scenery', 'image'], ['free', 'spark'],
+];
 
 export function workbenchSessions(snapshot: any, eligible: ReadonlySet<string>) {
   return (snapshot?.ids || []).flatMap(id => {
@@ -91,7 +95,36 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-project-live{color:var(--wb-accent)}
 .mov-panel-row .mov-panel-open{padding:0;width:var(--wb-control-height);border-color:transparent;background:transparent;margin-right:2px;opacity:0}
 .mov-panel-row:hover .mov-panel-open,.mov-panel-row:focus-within .mov-panel-open,.mov-panel-row[data-active] .mov-panel-open{opacity:1}
-.mov-panel-page{min-width:0;min-height:0;overflow:auto}
+.mov-panel-page{min-width:0;min-height:0;overflow:auto;container-type:inline-size}
+.mov-panel-home{max-width:1000px;padding:var(--wb-content-padding);margin:0 auto}
+.mov-panel-home h2{font-size:20px;font-weight:600;margin:0 0 2px}
+.mov-panel-home h3{font-size:14px;font-weight:600;margin:0}
+.mov-panel-home p{margin:0;color:var(--wb-muted);font-size:12px}
+.mov-panel-home section{margin-top:18px}
+.mov-panel-home-intro{margin-bottom:12px}
+.mov-panel-composer{display:grid;gap:6px;padding:10px;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);background:var(--wb-bg)}
+.mov-panel-composer:focus-within{border-color:var(--wb-accent)}
+.mov-panel-composer textarea{width:100%;min-height:68px;border:0;padding:3px 2px;background:transparent;color:var(--wb-text);resize:vertical}
+.mov-panel-composer textarea:focus-visible{outline:0}.mov-panel-composer textarea::placeholder{color:var(--wb-muted)}
+.mov-panel-composer-footer,.mov-panel-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mov-panel-composer-footer span{font-size:12px;color:var(--wb-muted)}
+.mov-panel-quick-grid,.mov-panel-recent-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.mov-panel-quick,.mov-panel-recent-card{display:grid;gap:3px;min-width:0;text-align:left;padding:9px;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);color:var(--wb-text);background:var(--wb-bg);cursor:pointer}
+.mov-panel-quick:hover,.mov-panel-recent-card:hover{background:var(--wb-hover)}.mov-panel-quick[aria-pressed=true]{border-color:var(--wb-accent);background:var(--wb-active)}
+.mov-panel-quick .mov-wb-icon{color:var(--wb-muted)}.mov-panel-quick strong,.mov-panel-recent-card strong{font-size:13px;font-weight:600}
+.mov-panel-quick small,.mov-panel-recent-card small{font-size:12px;color:var(--wb-muted)}
+.mov-panel-recent-card{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
+.mov-panel-recent-card strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mov-panel-recent-card small{display:flex;align-items:center;gap:5px}
+.mov-panel-nav{display:grid;gap:2px}
+.mov-panel-nav button{justify-content:flex-start;border-color:transparent;background:transparent;width:100%}
+.mov-panel-nav button[aria-current=page]{background:var(--wb-active);color:var(--wb-text)}
+.mov-panel-new{width:100%;justify-content:flex-start!important}
+.mov-panel-project-table{list-style:none;margin:8px 0;padding:0}
+.mov-panel-project-table li{display:flex;align-items:center;min-height:44px;border-bottom:var(--wb-border-width) solid var(--wb-line)}
+.mov-panel-project-table li button{display:flex;flex:1;min-width:0;align-items:center;gap:8px;text-align:left}
+@container(max-width:540px){.mov-panel-quick-grid,.mov-panel-recent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mov-panel-home{padding:16px}}
+@container(max-width:310px){.mov-panel-quick-grid,.mov-panel-recent-grid{grid-template-columns:1fr}}
 .mov-panel-empty{max-width:620px;padding:var(--wb-content-padding)}
 .mov-panel-empty h2{font-size:20px;font-weight:600;margin:6px 0}
 .mov-panel-empty p{margin:0 0 12px}.mov-panel-empty .mov-wb-icon{color:var(--wb-muted)}
@@ -113,6 +146,9 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
       () => sessions?.list?.getSnapshot() || EMPTY_SESSIONS, () => EMPTY_SESSIONS,
     );
     const [selected, setSelected] = React.useState(null);
+    const [view, setView] = React.useState('home');
+    const [ideaType, setIdeaType] = React.useState('');
+    const ideaInput = React.useRef(null);
     const [search, setSearch] = React.useState('');
     const [idea, setIdea] = React.useState('');
     const [attempt, setAttempt] = React.useState(0);
@@ -121,7 +157,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
       sessionScope?.subscribe || NO_SUBSCRIPTION, sessionScope?.getSnapshot || (() => EMPTY_ELIGIBLE), () => EMPTY_ELIGIBLE,
     );
     const rows = workbenchSessions(sessionSnapshot, eligible);
-    const active = rows.find(row => row.id === selected);
+    const active = view === 'project' ? rows.find(row => row.id === selected) : null;
     React.useEffect(() => {
       if (!active || typeof sessions?.retain !== 'function' || typeof conversation?.binding !== 'function') return;
       const controller = new AbortController();
@@ -141,10 +177,17 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     const supported = typeof sessions?.retain === 'function' && typeof conversation?.binding === 'function';
     const visible = rows.filter(row => row.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
     const begin = () => needsSetup ? openSettings?.() : startSession?.(idea.trim());
-    const primary = needsSetup ? t('panelSetupFirst') : t('panelNew');
+    const primary = needsSetup ? t('panelSetupFirst') : t('panelBeginCreation');
     const viewing = loaded?.id === active?.id ? loaded : null;
-    const creating = selected === '';
-    const showCreate = () => { setSearch(''); setSelected(''); };
+    const showCreate = () => { setView('home'); setSelected(null); setSearch(''); setIdea(''); setIdeaType(''); };
+    const selectProject = (id: string) => { setSelected(id); setView('project'); };
+    const showProjects = () => { setSelected(null); setView('projects'); };
+    const selectIdea = (type: string) => {
+      const previous = ideaType ? t('panelIdeaSeed_' + ideaType) : '';
+      setIdeaType(type);
+      if (!idea.trim() || idea === previous) setIdea(t('panelIdeaSeed_' + type));
+      ideaInput.current?.focus();
+    };
     const icon = (name: string) => workbenchIcon(h, name);
     const date = (timestamp: number) => {
       const value = new Date(timestamp);
@@ -160,6 +203,46 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     const openOriginal = active && openSession ? h('button', {
       key:'open', type:'button', className:'mov-wb-button', onClick:() => openSession(active.id),
     }, t('panelOpenConversation')) : null;
+    const home = h('div', { className:'mov-panel-home', 'data-workbench-home':'' }, [
+      h('header', { key:'intro', className:'mov-panel-home-intro' }, [
+        h('h2', { key:'title' }, t('panelHomeHeadline')),
+        h('p', { key:'description' }, t('panelHomeDescription')),
+      ]),
+      h('form', { key:'idea', className:'mov-panel-composer', onSubmit:event => { event.preventDefault(); begin(); } }, [
+        h('textarea', { key:'input', ref:ideaInput, id:'mov-sidebar-idea', value:idea, maxLength:4000, 'aria-label':t('panelIdea'),
+          placeholder:t('panelIdeaPlaceholder'), onChange:event => setIdea(event.target.value) }),
+        h('div', { key:'footer', className:'mov-panel-composer-footer' }, [
+          h('span', { key:'mode' }, t(ideaType ? 'panelQuick_' + ideaType : 'panelDraftMode')),
+          h('button', { key:'submit', type:'submit', className:'mov-wb-button', 'data-primary':'', disabled:typeof (needsSetup ? openSettings : startSession) !== 'function' }, [primary, icon('arrow')]),
+        ]),
+      ]),
+      h('section', { key:'quick' }, [
+        h('h3', { key:'title' }, t('panelQuickCreation')),
+        h('div', { key:'grid', className:'mov-panel-quick-grid' }, IDEAS.map(([type, graphic]) => h('button', {
+          key:type, type:'button', className:'mov-panel-quick', 'aria-pressed':ideaType === type, onClick:() => selectIdea(type),
+        }, [icon(graphic), h('strong', { key:'name' }, t('panelQuick_' + type)), h('small', { key:'hint' }, t('panelQuickHint_' + type))]))),
+      ]),
+      h('section', { key:'recent' }, [
+        h('div', { key:'header', className:'mov-panel-section-head' }, [
+          h('h3', { key:'title' }, t('panelRecentCreations')),
+          rows.length ? h('button', { key:'all', type:'button', className:'mov-wb-button', onClick:showProjects }, t('panelViewAll')) : null,
+        ]),
+        rows.length ? h('div', { key:'cards', className:'mov-panel-recent-grid' }, rows.slice(0, 3).map(row => h('button', {
+          key:row.id, type:'button', className:'mov-panel-recent-card', title:row.title, onClick:() => selectProject(row.id),
+        }, [icon('video'), h('span', { key:'text' }, [
+          h('strong', { key:'title' }, row.title || t('panelUntitled')),
+          h('small', { key:'meta' }, [date(row.updatedAt), row.running ? h('span', { key:'live' }, t('panelProjectRunning')) : null]),
+        ])]))) : h('p', { key:'empty' }, t('panelNoProjects')),
+      ]),
+    ]);
+    const projects = h('div', { className:'mov-panel-home', 'data-workbench-projects':'' }, [
+      h('h2', { key:'title' }, t('panelAllProjects')),
+      visible.length ? h('ul', { key:'list', className:'mov-panel-project-table' }, visible.map(row => h('li', { key:row.id }, [
+        h('button', { key:'open', type:'button', className:'mov-panel-project', onClick:() => selectProject(row.id) },
+          [icon('video'), h('span', { key:'name', className:'mov-panel-project-title' }, row.title || t('panelUntitled'))]),
+        h('span', { key:'date', className:'mov-wb-hint' }, date(row.updatedAt)),
+      ]))) : h('p', { key:'empty' }, t(rows.length ? 'panelNoMatch' : 'panelNoProjects')),
+    ]);
     const page = active
       ? viewing?.connection
         ? h(Preview, { key:active.id, id:active.id, connection:viewing.connection, openSession, title:active.title, updatedAt:active.updatedAt })
@@ -168,25 +251,15 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
             supported && viewing?.error ? h('button', { key:'retry', type:'button', className:'mov-wb-button', onClick:() => setAttempt(attempt + 1) }, t('panelPreviewRetry')) : null,
             openOriginal,
           ])
-      : creating
-        ? empty('plus', t('panelNewProject'), t('workbenchStartHint'), [
-          h('form', { key:'idea', onSubmit:event => { event.preventDefault(); begin(); } }, [
-            h('label', { key:'label', htmlFor:'mov-sidebar-idea' }, t('panelIdea')),
-            h('textarea', { key:'input', id:'mov-sidebar-idea', value:idea, maxLength:4000, placeholder:t('panelIdeaPlaceholder'), onChange:event => setIdea(event.target.value) }),
-            h('button', { key:'submit', type:'submit', className:'mov-wb-button', 'data-primary':'', disabled:typeof (needsSetup ? openSettings : startSession) !== 'function' }, primary),
-          ]),
-        ])
-        : empty('folder', t('panelSelectProject'), t(rows.length ? 'panelSelectProjectHint' : 'panelNoProjects'), [
-          h('button', { key:'new', type:'button', className:'mov-wb-button', onClick:showCreate }, t('panelNewProject')),
-        ]);
+      : view === 'projects' ? projects : home;
 
     return h('section', { className:'mov-panel mov-wb-theme', 'data-metaontic-sidebar-workbench':'' }, [
       h('style', { key:'style' }, WORKBENCH_THEME + css),
       h('header', { key:'header', className:'mov-panel-toolbar' }, [
         h('div', { key:'path', className:'mov-panel-path' }, [
           h('h1', { key:'title' }, t('panelTitle')),
-          active || creating ? h('span', { key:'separator', className:'mov-wb-muted', 'aria-hidden':true }, '/') : null,
-          active || creating ? h('span', { key:'current', className:'mov-wb-muted' }, active ? active.title || t('panelUntitled') : t('panelNewProject')) : null,
+          active ? h('span', { key:'separator', className:'mov-wb-muted', 'aria-hidden':true }, '/') : null,
+          active ? h('span', { key:'current', className:'mov-wb-muted' }, active.title || t('panelUntitled')) : null,
         ]),
         h('div', { key:'actions', className:'mov-panel-actions' }, [
           h('button', { key:'settings', type:'button', className:'mov-wb-button', disabled:typeof openSettings !== 'function', onClick:openSettings }, t('panelSettings')),
@@ -197,9 +270,12 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
       h('div', { key:'workspace', className:'mov-panel-grid' }, [
         h('aside', { key:'rail', className:'mov-panel-rail' }, [
           h('div', { key:'head', className:'mov-panel-rail-head' }, [
-            h('div', { key:'title', className:'mov-panel-rail-title' }, [
-              h('h2', { key:'label' }, t('panelProjects')),
-              h('button', { key:'new', type:'button', className:'mov-wb-button', onClick:showCreate }, [icon('plus'), t('panelNewProject')]),
+            h('button', { key:'new', type:'button', className:'mov-wb-button mov-panel-new', 'data-primary':'', onClick:showCreate }, [icon('plus'), t('panelNewCreation')]),
+            h('nav', { key:'nav', className:'mov-panel-nav', 'aria-label':t('panelProjects') }, [
+              h('button', { key:'home', type:'button', className:'mov-wb-button', 'aria-current':view === 'home' ? 'page' : undefined,
+                onClick:() => { setSelected(null); setView('home'); } }, [icon('home'), t('panelHome')]),
+              h('button', { key:'projects', type:'button', className:'mov-wb-button', 'aria-current':view === 'projects' ? 'page' : undefined,
+                onClick:showProjects }, [icon('folder'), t('panelAllProjects')]),
             ]),
             h('label', { key:'search', className:'mov-panel-search' }, [
               icon('search'),
@@ -212,7 +288,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
               key:row.id, className:'mov-panel-row', 'data-active':active?.id === row.id ? '' : undefined,
             }, [
               h('button', { key:'select', type:'button', className:'mov-panel-project', 'aria-current':active?.id === row.id,
-                title:row.title, onClick:() => setSelected(row.id) }, [
+                title:row.title, onClick:() => selectProject(row.id) }, [
                 icon('video'),
                 h('span', { key:'body', className:'mov-panel-project-body' }, [
                   h('span', { key:'title', className:'mov-panel-project-title' }, row.title || t('panelUntitled')),
