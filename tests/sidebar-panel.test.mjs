@@ -16,7 +16,7 @@ function harness({ locale = 'zh', props = {}, logo = '<svg viewBox="0 0 100 100"
     .replace(/\{(\w+)\}/g, (_, name) => args[name] ?? `{${name}}`);
   const calls = [];
   const panel = context.createSidebarPanel({
-    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value === null && !props.sessions ? '' : value, () => {}], useEffect: () => {}, useRef: () => ({ current: null }) },
+    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value === null && !props.sessions ? '' : value, () => {}], useEffect: () => {}, useRef: () => ({ current: null }), useCallback: callback => callback },
     h: (type, elementProps, children) => ({ type, props: elementProps || {}, children: Array.isArray(children) ? children : children === undefined ? [] : [children] }),
     TOKENS, PAGE_CSS: '.mov-btn{}', t,
     PANEL_ID: 'metaontic-video', GUIDE_URL, LOGO_SVG: logo,
@@ -47,7 +47,7 @@ function find(tree, match) {
 test('面板给出新会话入口，并显示插件 logo', () => {
   const { tree, calls, panel } = harness({});
   const labels = texts(tree);
-  for (const expected of ['视频创作', '工作台首页', '新建创作', '开始创作', '打开插件设置', '使用说明']) {
+  for (const expected of ['SDH Studio', '工作台首页', '新建创作', '开始创作', '打开插件设置', '使用说明']) {
     assert.ok(labels.includes(expected), expected);
   }
   const button = find(tree, (node) => node.type === 'button' && node.children.includes('开始创作'));
@@ -130,10 +130,10 @@ test('注入不到 logo 时退回线稿图标', () => {
 });
 
 test('插件设置按钮在没有宿主导航服务时禁用，有服务时可点击', () => {
-  const disabled = find(harness({}).tree, (node) => node.type === 'button' && node.children.includes('打开插件设置'));
+  const disabled = find(harness({}).tree, (node) => node.type === 'button' && node.props['aria-label'] === '打开插件设置');
   assert.equal(disabled.props.disabled, true);
   const calls = [];
-  const enabled = find(harness({ props: { openSettings: () => calls.push('settings') } }).tree, (node) => node.type === 'button' && node.children.includes('打开插件设置'));
+  const enabled = find(harness({ props: { openSettings: () => calls.push('settings') } }).tree, (node) => node.type === 'button' && node.props['aria-label'] === '打开插件设置');
   assert.equal(enabled.props.disabled, false);
   enabled.props.onClick();
   assert.deepEqual(calls, ['settings']);
@@ -165,7 +165,7 @@ test('左侧栏图标用插件 logo，取不到 logo 时退回线稿图标', () 
 test('英文界面下面板文案全部走字典', () => {
   const { tree, dictionaries } = harness({ locale: 'en' });
   const labels = texts(tree);
-  assert.ok(labels.includes(dictionaries.en.panelTitle));
+  assert.ok(labels.includes('SDH Studio'));
   assert.ok(labels.includes(dictionaries.en.panelBeginCreation));
   assert.equal(dictionaries.zh.panelNew, '新建视频创作会话');
   // 左侧栏那一行的名字比面板标题更完整，两个字典都要有。
@@ -227,7 +227,7 @@ test('未配置密钥时主入口引导设置，不启动付费创作', () => {
   let opened = 0;
   let started = 0;
   const panel = context.createSidebarPanel({
-    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value === null ? '' : value, () => {}], useEffect: () => {}, useRef: () => ({ current: null }) },
+    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value === null ? '' : value, () => {}], useEffect: () => {}, useRef: () => ({ current: null }), useCallback: callback => callback },
     h: (type, props, children) => ({ type, props: props || {}, children: Array.isArray(children) ? children : [children] }),
     TOKENS, PAGE_CSS: '', t: key => key, PANEL_ID: 'video', GUIDE_URL,
   });

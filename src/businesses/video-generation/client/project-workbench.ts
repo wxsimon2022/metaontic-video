@@ -70,6 +70,12 @@ export function collectProjectWorkbench(chat: any) {
             id: result.project_id, title: result.title, revision: result.revision,
             seconds: Number.isFinite(result.duration_ms) && result.duration_ms > 0 ? result.duration_ms / 1000 : null,
             ratio: workbenchText(result.project_spec?.aspect_ratio), workType: workbenchText(result.project_spec?.work_type),
+            tasks: (Array.isArray(result.task_summary || result.tasks) ? result.task_summary || result.tasks : [])
+              .filter(row => STAGES.includes(row?.stage) && ['running', 'completed', 'failed', 'queued', 'pending'].includes(row.status))
+              .slice(-20).reverse().map(row => ({
+                key: workbenchText(row.key || row.task_id), stage: row.stage, status: row.status,
+                error: workbenchText(row.error_code),
+              })),
             productionId: PROJECT_ID.test(result.production?.videoProjectId) && result.production.source_revision === result.revision ? result.production.videoProjectId : '',
             action: FILM_ACTIONS.includes(result.nextTask.action) ? result.nextTask.action : '',
             stage: STAGES.includes(result.nextTask.stage) ? result.nextTask.stage : '',
@@ -236,7 +242,7 @@ const STYLE = `
 const TABS = ['overview', 'creative', 'script', 'storyboard', 'assets', 'video', 'process'];
 
 export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock }: any) {
-  function Workbench({ useChat, useInput, useSession, inputActions, loadEarlier, useVideoExecutions, openSession, previewTitle, updatedAt }: any) {
+  function Workbench({ useChat, useInput, useSession, inputActions, loadEarlier, useVideoExecutions, openSession, previewTitle, updatedAt, saveCover }: any) {
     const chat = useChat(snapshot => snapshot);
     const draft = useInput?.(snapshot => snapshot.draft) || '';
     const phase = useInput?.(snapshot => snapshot.phase);
@@ -275,7 +281,9 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
       }).catch(() => {});
       return () => controller.abort();
     }, [scriptPath]);
-    const storyboard = production?.storyboardPath && localMediaUrl(production.storyboardPath, document.baseURI);
+    const storyboard = (!film || film.productionId === production?.id) && production?.storyboardPath && localMediaUrl(production.storyboardPath, document.baseURI);
+    const cover = storyboard || shots.find(shot => shot.thumbnail)?.thumbnail || '';
+    React.useEffect(() => { saveCover?.(cover); }, [cover, saveCover]);
     const resume = video?.resume && ['reference_review', 'task_pending', 'delivery_pending', 'segment_review', 'segment_approved'].includes(video.phase);
     const material = selectedStage ? previews[selectedStage.stage] : script;
     const copyMaterial = async (text = material) => {
@@ -292,7 +300,7 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
     const steps = workbenchSteps(film, production, video);
     const seconds = film?.seconds || (!film ? production?.seconds : null);
     const type = film?.workType;
-    const specs = [type && /^[A-Z_]+$/.test(type) ? t('workbenchType_' + type) : type,
+    const specs = [type && ['DRAMA', 'COMEDY', 'LIFESTYLE', 'DOCUMENTARY', 'COMMERCIAL', 'PROMOTIONAL'].includes(type) ? t('workbenchType_' + type) : type,
       seconds ? t('workbenchSeconds', { seconds }) : '', film?.ratio].filter(Boolean);
     const productionStatus = !film || film.productionId === production?.id ? production?.status : null;
     const sourceVideo = film ? film.productionId && film.productionId === video?.projectId ? video : null
@@ -375,6 +383,9 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
         h('span', null, stage(item.stage), ' · ', h('small', null, t(item.stale ? 'workbenchStale' : item.approved ? 'workbenchApproved' : 'workbenchRevision', { revision:item.revision }))),
         h('button', { type:'button', className:'mov-wb-button', onClick:() => { setSelected(item.stage); setTab('script'); setFeedback(''); } }, t('workbenchView'))))) : null,
       film?.action ? h('p', { className:'mov-wb-muted' }, t('workbenchAction_' + film.action)) : null,
+      film?.tasks.length ? h('details', null, h('summary', null, t('workbenchExecutionDetails')),
+        h('ul', { className:'mov-wb-rowlist' }, ...film.tasks.map((task, index) => h('li', { key:task.key || index },
+          h('span', null, stage(task.stage)), h('small', null, t('workbenchTask_' + task.status), task.error ? ' · ' + task.error : ''))))) : null,
       !film && !production && !video ? h('p', { className:'mov-wb-muted' }, t('workbenchNoContentHint')) : null);
     const panels = {
       overview,

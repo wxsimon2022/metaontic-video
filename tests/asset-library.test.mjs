@@ -99,6 +99,9 @@ test('project workbench keeps current revisions and only advances the matching a
   artifact('script', 2, { screenplay: '# 剧本\n\n第一场' }),
   artifact('shots', 1, { shots: [{ shot_id: 'old' }] }),
   artifact('shots', 2, { shots: [{ shot_id: 'current', duration_ms: 3500, narrative_purpose: '切到远景' }] })));
+ const steps = c.workbenchSteps(stock.film, null, { phase: 'complete', projectId: 'unrelated' });
+ assert.equal(steps.find(step => step.stage === 'shots').state, 'done');
+ assert.equal(steps.find(step => step.stage === 'video').state, 'waiting');
  assert.deepEqual(Array.from(stock.shots, shot => [shot.id, shot.seconds]), [['current', 3.5]]);
  assert.deepEqual(Array.from(c.workbenchDocument(stock.previews.script), part => [part.heading, part.body]), [['剧本', ''], ['', '第一场']]);
  const match = c.collectProjectWorkbench(chat(video, approval(video.data.root.meta.metaonticWorkbench.resume)));

@@ -46,7 +46,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     ]);
   }
 
-  function Preview({ connection, id, openSession, title, updatedAt }: any) {
+  function Preview({ connection, id, openSession, title, updatedAt, storeCover }: any) {
     const useChat = selector => selector(React.useSyncExternalStore(
       listener => connection.chat.subscribe(listener), () => connection.chat.getSnapshot(), () => undefined,
     ));
@@ -58,8 +58,9 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
       execution.subscribe, execution.getSnapshot, execution.getSnapshot,
     ));
     const session = connection.binding.session;
+    const saveCover = React.useCallback((url: string) => storeCover(id, url), [storeCover, id]);
     return h(ProjectWorkbench, {
-      sessionId: id, useChat, ...(session.subscribe && session.getSnapshot ? { useSession } : {}), useVideoExecutions, previewTitle: title, updatedAt,
+      sessionId: id, useChat, ...(session.subscribe && session.getSnapshot ? { useSession } : {}), useVideoExecutions, previewTitle: title, updatedAt, saveCover,
       openSession: typeof openSession === 'function' ? () => openSession(id) : undefined,
       loadEarlier: typeof session.loadOlder === 'function' && typeof session.consumeOlder === 'function'
         ? async () => { await session.loadOlder({ deferConsumption: true }); await session.consumeOlder(); } : undefined,
@@ -125,7 +126,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-quick small,.mov-panel-recent-card small{font-size:12px;color:var(--wb-muted)}
 .mov-panel-recent-card{grid-template-columns:minmax(0,1fr);align-content:start;gap:8px;padding:0;border-color:transparent;background:transparent}
 .mov-panel-recent-cover{aspect-ratio:16/9;display:grid;place-items:center;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);background:var(--wb-sidebar);color:var(--wb-muted)}
-.mov-panel-recent-cover .mov-wb-icon{width:24px;height:24px}.mov-panel-recent-copy{padding:0 6px 6px}
+.mov-panel-recent-cover img{grid-area:1/1;width:100%;height:100%;object-fit:cover;border-radius:calc(var(--wb-panel-radius) - 1px)}.mov-panel-recent-cover .mov-wb-icon{grid-area:1/1}.mov-panel-recent-cover .mov-wb-icon{width:24px;height:24px}.mov-panel-recent-copy{padding:0 6px 6px}
 .mov-panel-recent-card strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mov-panel-recent-card small{display:flex;align-items:center;gap:5px}
 .mov-panel-nav{display:grid;gap:2px}
@@ -172,6 +173,10 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     const [idea, setIdea] = React.useState('');
     const [attempt, setAttempt] = React.useState(0);
     const [loaded, setLoaded] = React.useState(null);
+    const [covers, setCovers] = React.useState({});
+    const storeCover = React.useCallback((id: string, url: string) => {
+      setCovers(current => (current[id] || '') === url ? current : { ...current, [id]:url });
+    }, []);
     const eligible = React.useSyncExternalStore(
       sessionScope?.subscribe || NO_SUBSCRIPTION, sessionScope?.getSnapshot || (() => EMPTY_ELIGIBLE), () => EMPTY_ELIGIBLE,
     );
@@ -248,7 +253,9 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
         ]),
         rows.length ? h('div', { key:'cards', className:'mov-panel-recent-grid' }, rows.slice(0, 3).map(row => h('button', {
           key:row.id, type:'button', className:'mov-panel-recent-card', title:row.title, onClick:() => selectProject(row.id),
-        }, [h('span', { key:'cover', className:'mov-panel-recent-cover', 'aria-hidden':true }, icon('video')), h('span', { key:'text', className:'mov-panel-recent-copy' }, [
+        }, [h('span', { key:'cover', className:'mov-panel-recent-cover', 'aria-hidden':true }, icon('video'), covers[row.id] ? h('img', {
+          src:covers[row.id], alt:'', loading:'lazy', referrerPolicy:'no-referrer', onError:() => storeCover(row.id, ''),
+        }) : null), h('span', { key:'text', className:'mov-panel-recent-copy' }, [
           h('strong', { key:'title' }, row.title || t('panelUntitled')),
           h('small', { key:'meta' }, [date(row.updatedAt), row.running ? h('span', { key:'live' }, t('panelProjectRunning')) : null]),
         ])]))) : h('p', { key:'empty' }, t('panelNoProjects')),
@@ -264,7 +271,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     ]);
     const page = active
       ? viewing?.connection
-        ? h(Preview, { key:active.id, id:active.id, connection:viewing.connection, openSession, title:active.title, updatedAt:active.updatedAt })
+        ? h(Preview, { key:active.id, id:active.id, connection:viewing.connection, openSession, title:active.title, updatedAt:active.updatedAt, storeCover })
         : empty(viewing?.error || !supported ? 'alert' : 'file', active.title || t('panelUntitled'),
           t(!supported || viewing?.error ? 'panelPreviewUnavailable' : 'panelPreviewLoading'), [
             supported && viewing?.error ? h('button', { key:'retry', type:'button', className:'mov-wb-button', onClick:() => setAttempt(attempt + 1) }, t('panelPreviewRetry')) : null,
