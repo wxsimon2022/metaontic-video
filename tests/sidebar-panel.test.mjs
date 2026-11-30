@@ -47,7 +47,7 @@ function find(tree, match) {
 test('面板给出新会话入口，并显示插件 logo', () => {
   const { tree, calls, panel } = harness({});
   const labels = texts(tree);
-  for (const expected of ['SDH Studio', '创作首页', '新建创作', '开始创作', '打开插件设置', '使用说明']) {
+  for (const expected of ['MetaOnticVideo', '创作首页', '新建创作', '开始创作', '打开插件设置', '使用说明']) {
     assert.ok(labels.includes(expected), expected);
   }
   const button = find(tree, (node) => node.type === 'button' && node.children.includes('开始创作'));
@@ -165,7 +165,7 @@ test('左侧栏图标用插件 logo，取不到 logo 时退回线稿图标', () 
 test('英文界面下面板文案全部走字典', () => {
   const { tree, dictionaries } = harness({ locale: 'en' });
   const labels = texts(tree);
-  assert.ok(labels.includes('SDH Studio'));
+  assert.ok(labels.includes('MetaOnticVideo'));
   assert.ok(labels.includes(dictionaries.en.panelBeginCreation));
   assert.equal(dictionaries.zh.panelNew, '新建视频创作会话');
   // 左侧栏那一行的名字比面板标题更完整，两个字典都要有。
