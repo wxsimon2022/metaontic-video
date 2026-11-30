@@ -61,6 +61,25 @@ test('面板给出新会话入口，并显示插件 logo', () => {
   assert.equal(logo.props.alt, '');
 });
 
+test('工作台输入框回车开始创作，Shift+回车与输入法确认不触发', () => {
+  const { tree, calls } = harness({});
+  const input = find(tree, (node) => node.type === 'textarea');
+  const press = (extra = {}) => {
+    let prevented = false;
+    input.props.onKeyDown({ key: 'Enter', shiftKey: false, preventDefault() { prevented = true; }, ...extra });
+    return prevented;
+  };
+  assert.equal(press(), true, '回车应阻止换行并提交');
+  assert.deepEqual(calls, [{ action: 'startSession', prompt: '' }]);
+  calls.length = 0;
+  assert.equal(press({ shiftKey: true }), false, 'Shift+回车保留换行');
+  assert.equal(calls.length, 0);
+  assert.equal(press({ isComposing: true }), false, '输入法确认候选不提交');
+  assert.equal(calls.length, 0);
+  assert.equal(press({ nativeEvent: { isComposing: true } }), false, '原生组合态不提交');
+  assert.equal(calls.length, 0);
+});
+
 test('侧栏项目列表依宿主预设筛选，未选择时展示选择提示', () => {
   const rows = {
     old: { displayTitle: '已完成的片子', projectionValues: { agentPreset: 'creative-video-designer' } },

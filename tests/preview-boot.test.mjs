@@ -30,7 +30,7 @@ async function boot(form) {
 }
 
 test('流程画布暂隐藏，旧配置及开关变化都不能重新注册入口', async () => {
-  const form = switchForm({ canvasEnabled: false });
+  const form = switchForm({ canvasEnabled: false, sidebarAssistantEnabled: true });
   const off = await boot(form);
   assert.equal(off.components['sidebar.panellist:metaontic-video-canvas'], undefined, '关闭时不该有画布图标');
   assert.equal(off.components['main:metaontic-video-canvas'], undefined, '关闭时不该有画布页');
@@ -44,14 +44,27 @@ test('流程画布暂隐藏，旧配置及开关变化都不能重新注册入�
 });
 
 test('只开「自动创建画布」不开「流程画布」时左侧栏依旧没有画布入口', async () => {
-  const { components } = await boot(switchForm({ canvasEnabled: false, autoCreateCanvas: true }));
+  const { components } = await boot(switchForm({ canvasEnabled: false, autoCreateCanvas: true, sidebarAssistantEnabled: true }));
   assert.equal(components['sidebar.panellist:metaontic-video-canvas'], undefined, '总开关关着就不该有画布图标');
   assert.equal(components['main:metaontic-video-canvas'], undefined, '总开关关着就不该有画布页');
 });
 
+test('左侧视频创作助手默认关闭，显式开启后才注册入口', async () => {
+  const off = await boot(switchForm({}));
+  assert.equal(off.components['sidebar.panellist:metaontic-video'], undefined, '未配置时默认不显示');
+  assert.equal(off.components['main:metaontic-video'], undefined, '未配置时默认不注册面板');
+  const form = switchForm({ sidebarAssistantEnabled: true });
+  const on = await boot(form);
+  assert.equal(typeof on.components['sidebar.panellist:metaontic-video'], 'function', '显式开启后显示');
+  assert.equal(typeof on.components['main:metaontic-video'], 'function', '显式开启后注册面板');
+  form.set('sidebarAssistantEnabled', false);
+  assert.equal(on.components['sidebar.panellist:metaontic-video'], undefined, '关闭后立即隐藏');
+  assert.equal(on.components['main:metaontic-video'], undefined, '关闭后立即卸载面板');
+});
+
 test('standalone preview host mounts the real client and registers settings and progress views', async () => {
   // 把 slot 注册项按 名称:key 存下来，便于分别断言设置页、进度视图与左侧栏面板。
-  const { host, components, dictionaries } = await boot(switchForm({ canvasEnabled: true }));
+  const { host, components, dictionaries } = await boot(switchForm({ canvasEnabled: true, sidebarAssistantEnabled: true }));
   for (const key of ['metaontic-video', 'video_generate', 'video_extend', 'video_status', 'metaontic-video-progress']) {
     assert.equal(typeof components[key], 'function', key);
   }

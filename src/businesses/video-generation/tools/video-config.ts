@@ -36,7 +36,7 @@ export function configView(config) {
     runtime: {version:typeof PLUGIN_VERSION==='string'?PLUGIN_VERSION:'',buildId:typeof PLUGIN_BUILD_ID==='string'?PLUGIN_BUILD_ID:''},
     stored: maskSecrets(stored),
     effective: {
-      sidebarAssistantEnabled: ref(config, 'sidebarAssistantEnabled', true) !== false,
+      sidebarAssistantEnabled: ref(config, 'sidebarAssistantEnabled', false) === true,
       connectionMode: isVolcengine(config) ? 'volcengine' : 'metaontic',
       baseUrl: resolveBaseUrl(config),
       submitPath: resolveSubmitPath(config),

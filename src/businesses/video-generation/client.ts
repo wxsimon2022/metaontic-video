@@ -165,7 +165,7 @@ export function createVideoClient(require) {
             updateBanner: () => h(UpdateHintBanner, { key: 'update-hint' }),
           }),
         }, VideoPanel)),
-        ]), 'metaontic-video: sidebar entry and panel follow saved preference');
+        ], false), 'metaontic-video: sidebar entry and panel follow saved preference');
         void updateHint.refresh(false);
       },
     };

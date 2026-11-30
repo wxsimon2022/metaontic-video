@@ -14,7 +14,7 @@ function setup({rows=[legacy,current], reject=false, restart=false, wrapper=fals
   vm.runInNewContext(readFileSync(new URL('../dist/client.js',import.meta.url),'utf8'),{AbortController,setTimeout:(fn,delay,...args)=>setTimeout(fn,delay===8000?queryTimeoutMs:delay,...args),clearTimeout,window:{__ModuleLoader__:{load(x){entry=x;}}}});
   const react={...React,createElement(type,props,...children){if(type==='button' && props?.['data-migration-action'])actions[props['data-migration-action']]=props.onClick;if(type==='input' && props?.['data-migration-consent'])consent=props.onChange;return React.createElement(type,props,...children);}};
   const plugin=entry.factory(name=>{assert.equal(name,'react');return react;});
-  const host=createPreviewHost({form:{getSnapshot:()=>({status:'ready',value:{connectionMode:'metaontic'},writable:true}),subscribe:()=>()=>{}},components,dictionaries,getLocale:()=> 'zh',onUpdate(){}});
+  const host=createPreviewHost({form:{getSnapshot:()=>({status:'ready',value:{connectionMode:'metaontic',sidebarAssistantEnabled:true},writable:true}),subscribe:()=>()=>{}},components,dictionaries,getLocale:()=> 'zh',onUpdate(){}});
   const manager={
     async listBundles(){if(unavailable)throw Error('unavailable');return wrapper?{ok:true,value:rows}:rows;},
     async setBundleEnabled(name,enabled){calls.push([name,enabled]);if(reject)return {ok:false,error:{message:'rejected'}};rows.find(row=>row.name===name).enabled=enabled;return {ok:true,value:{application:restart?'restart-required':'applied'}};},
