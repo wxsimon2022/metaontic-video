@@ -106,12 +106,16 @@ const STYLE = `
 .mov-wb-doc{max-height:32rem;overflow:auto;white-space:pre-wrap;font:inherit;line-height:1.65;margin:14px 0 0}
 .mov-wb-storyboard img{width:100%;height:auto;display:block;margin:12px 0 4px;border-radius:6px}
 .mov-wb-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:13px;margin-top:12px}
+.mov-workbench[data-workbench-mode=sidebar]{overflow:visible}
+.mov-workbench[data-workbench-mode=sidebar] .mov-wb-shell{grid-template-columns:minmax(0,1fr);gap:12px}
+.mov-workbench[data-workbench-mode=sidebar] .mov-wb-rail{position:static}
+.mov-workbench[data-workbench-mode=sidebar] .mov-wb-nav{display:flex;flex-wrap:wrap}
 .mov-wb-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 @media(max-width:690px){.mov-wb-shell{grid-template-columns:1fr}.mov-wb-rail{position:static;gap:12px}.mov-wb-nav{display:flex;flex-wrap:wrap}}
 `;
 
 export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock }: any) {
-  function Workbench({ useChat, useInput, useSession, inputActions, openView, loadEarlier, useVideoExecutions }: any) {
+  function Workbench({ useChat, useInput, useSession, inputActions, openView, loadEarlier, useVideoExecutions, openSession, previewTitle }: any) {
     const chat = useChat(snapshot => snapshot);
     const draft = useInput?.(snapshot => snapshot.draft) || '';
     const phase = useInput?.(snapshot => snapshot.phase);
@@ -152,38 +156,39 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
     const filmActive = film && film.action !== 'stop';
     const revisionTarget = selectedStage ? stage(selectedStage.stage) : t('workbenchStage_script');
     const editId = film?.id || production?.id;
-    return h('section', { className: 'mov-workbench', 'data-metaontic-workbench': '' },
+    return h('section', { className: 'mov-workbench', 'data-metaontic-workbench': '', 'data-workbench-mode': previewTitle === undefined ? 'conversation' : 'sidebar' },
       h('style', null, STYLE),
       h('div', { className: 'mov-wb-shell' },
-        h('aside', { className: 'mov-wb-rail' },
-          h('h3', null, t('workbenchTitle')),
+        (previewTitle === undefined || film?.artifacts.length) ? h('aside', { className: 'mov-wb-rail' },
+          previewTitle === undefined ? h('h3', null, t('workbenchTitle')) : null,
           film?.artifacts.length ? h('nav', { className: 'mov-wb-nav', 'aria-label': t('workbenchMaterials') },
             ...film.artifacts.map(item => h('button', { key: item.stage, type: 'button', 'aria-current': selectedStage?.stage === item.stage,
               onClick: () => { setSelected(item.stage); setRevisionNote(''); } }, stage(item.stage),
             h('small', null, t(item.stale ? 'workbenchStale' : item.approved ? 'workbenchApproved' : 'workbenchRevision', { revision: item.revision }))))) : null,
-          editId ? h('form', { className: 'mov-wb-revise', onSubmit: event => {
+          editId && canWrite ? h('form', { className: 'mov-wb-revise', onSubmit: event => {
             event.preventDefault();
             if (!revisionNote.trim()) return;
             openDraft(t(film ? 'workbenchReviseFilmDraft' : 'workbenchReviseProductionDraft', { id: editId, target: revisionTarget, note: revisionNote.trim() }));
           } },
             h('label', { htmlFor: 'mov-workbench-revision-note' }, t('workbenchRevise', { target: revisionTarget })),
             h('textarea', { id: 'mov-workbench-revision-note', maxLength: 2000, value: revisionNote, placeholder: t('workbenchRevisePlaceholder'), onChange: event => setRevisionNote(event.target.value) }),
-            h('button', { type: 'submit', disabled: !canWrite || !revisionNote.trim() }, t('assetAddToDraft'))) : null),
+            h('button', { type: 'submit', disabled: !canWrite || !revisionNote.trim() }, t('assetAddToDraft'))) : null) : null,
         h('div', { className: 'mov-wb-page' },
           h('header', { className: 'mov-wb-title' },
-            h('h2', null, film?.title || t(production ? 'workbenchProduction' : video ? 'workbenchVideo' : 'workbenchTitle')),
+            h('h2', null, film?.title || previewTitle || t(production ? 'workbenchProduction' : video ? 'workbenchVideo' : 'workbenchTitle')),
             h('div', { className: 'mov-wb-meta mov-wb-muted' },
               film ? h('span', null, t('workbenchRevision', { revision: film.revision })) : null,
               film?.action ? h('span', null, t('workbenchAction_' + film.action), film.stage ? ' · ' + stage(film.stage) : '') : null,
               production ? h('span', null, t('workbenchProduction_' + production.status)) : null),
             h('div', { className: 'mov-wb-actions' },
-              filmActive ? action('workbenchContinue', t('workbenchFilmDraft', { id: film.id })) : null,
-              production ? action('workbenchContinueProduction', t('workbenchProductionDraft', { id: production.id })) : null)),
+              openSession ? h('button', { type: 'button', onClick: openSession }, t('panelOpenConversation')) : null,
+              canWrite && filmActive ? action('workbenchContinue', t('workbenchFilmDraft', { id: film.id })) : null,
+              canWrite && production ? action('workbenchContinueProduction', t('workbenchProductionDraft', { id: production.id })) : null)),
           h(VideoProgressDock, { useChat, useVideoExecutions }),
           film || production ? h('div', { className: 'mov-wb-materials' },
             h('article', null, h('h3', null, revisionTarget),
               material ? h('pre', { className: 'mov-wb-doc', tabIndex: 0 }, material) : h('p', { className: 'mov-wb-muted' }, t('workbenchMaterialUnavailable')),
-              selectedStage ? h('div', { className: 'mov-wb-actions' }, action('workbenchView', t('workbenchReadDraft', { id: film.id, stage: selectedStage.stage, label: revisionTarget }))) : null),
+              canWrite && selectedStage ? h('div', { className: 'mov-wb-actions' }, action('workbenchView', t('workbenchReadDraft', { id: film.id, stage: selectedStage.stage, label: revisionTarget }))) : null),
             h('article', { className: 'mov-wb-storyboard' },
               h('h3', null, t('workbenchStage_shots')),
               production?.storyboard ? h('small', null, t('workbenchRevision', { revision: production.storyboard })) : null,
@@ -196,7 +201,7 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
               video.completed > 0 ? h('span', null, t('workbenchCompleted', { count: video.completed })) : null,
               video.remaining > 0 ? h('span', null, t('workbenchRemaining', { seconds: video.remaining })) : null),
             video.media.length ? h(MediaPreview, { key: video.resume || video.phase, items: video.media, initialLimit: 2 }) : null,
-            resume ? h('div', { className: 'mov-wb-actions' }, action('workbenchContinueVideo', t('workbenchVideoDraft', { tool: video.tool, resume: JSON.stringify(video.resume) }))) : null) : null,
+            canWrite && resume ? h('div', { className: 'mov-wb-actions' }, action('workbenchContinueVideo', t('workbenchVideoDraft', { tool: video.tool, resume: JSON.stringify(video.resume) }))) : null) : null,
           !film && !production && !video ? h('p', { className: 'mov-wb-muted' }, t('workbenchEmpty')) : null)),
       hasMore && loadEarlier ? h('button', { type: 'button', disabled: loading, onClick: async () => {
         setLoading(true); setError(false);

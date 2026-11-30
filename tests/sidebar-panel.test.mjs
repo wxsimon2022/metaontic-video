@@ -9,20 +9,20 @@ const GUIDE_URL = 'https://video.mybfs.cn';
 
 /** 面板与字典都在 TS 里，按仓库既有做法在隔离上下文里跑纯函数，再用桩 h 收集渲染树。 */
 function harness({ locale = 'zh', props = {}, logo = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40"/></svg>' } = {}) {
-  const context = vm.createContext({});
+  const context = vm.createContext({ AbortController });
   vm.runInContext(sourceOf('businesses/video-generation/client/panel', 'businesses/video-generation/client/locale'), context);
   const dictionaries = context.createDictionaries();
   const t = (key, args = {}) => String(dictionaries[locale][key] ?? key)
     .replace(/\{(\w+)\}/g, (_, name) => args[name] ?? `{${name}}`);
   const calls = [];
   const panel = context.createSidebarPanel({
-    React: { createElement: () => {} },
+    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value, () => {}], useEffect: () => {} },
     h: (type, elementProps, children) => ({ type, props: elementProps || {}, children: Array.isArray(children) ? children : children === undefined ? [] : [children] }),
     TOKENS, PAGE_CSS: '.mov-btn{}', t,
     PANEL_ID: 'metaontic-video', GUIDE_URL, LOGO_SVG: logo,
   });
   const tree = panel.VideoPanel({
-    startSession: () => calls.push({ action: 'startSession' }),
+    startSession: prompt => calls.push({ action: 'startSession', prompt }),
     ...props,
   });
   return { panel, tree, calls, t, dictionaries };
@@ -47,56 +47,47 @@ function find(tree, match) {
 test('面板给出新会话入口，并显示插件 logo', () => {
   const { tree, calls, panel } = harness({});
   const labels = texts(tree);
-  for (const expected of ['视频创作', '开始创作', '新建视频创作会话', '打开插件设置', '使用说明']) {
+  for (const expected of ['视频创作', '视频项目', '新建项目', '新建视频创作会话', '打开插件设置', '使用说明']) {
     assert.ok(labels.includes(expected), expected);
   }
   const button = find(tree, (node) => node.type === 'button' && node.children.includes('新建视频创作会话'));
   assert.equal(button.props.className, 'mov-btn mov-btn-primary');
-  button.props.onClick();
-  assert.deepEqual(calls, [{ action: 'startSession' }]);
+  find(tree, node => node.type === 'form').props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(calls, [{ action: 'startSession', prompt: '' }]);
   assert.equal(typeof panel.PanelIcon, 'function');
-  const logo = find(tree, (node) => node.type === 'img');
+  const logo = panel.PanelIcon({ size: 18 });
   assert.ok(logo, '品牌位应渲染插件 logo');
   assert.match(logo.props.src, /^data:image\/svg\+xml,/);
   assert.equal(logo.props.alt, '');
 });
 
-test('面板写明两个价值点：新手好上手、低成本长视频', () => {
-  const { tree, t } = harness({});
-  const cards = [];
-  walk(tree, (node) => { if (node.props?.className === 'mov-panel-highlight') cards.push(node); });
-  assert.equal(cards.length, 2, '应有两条价值点');
-  const titles = [];
-  walk(tree, (node) => { if (node.props?.className === 'mov-panel-highlight-title') titles.push(node.children[0]); });
-  assert.deepEqual(titles, [t('panelHighlight1Title'), t('panelHighlight2Title')]);
-  assert.ok(texts(tree).includes(t('panelHighlights')), '价值点要有分组标题');
-  const descs = [];
-  walk(tree, (node) => { if (node.props?.className === 'mov-panel-highlight-desc') descs.push(node.children[0]); });
-  assert.match(descs[0], /创意/, '第一条讲怎么开始');
-  assert.match(descs[1], /续拍|合并/, '第二条讲长视频方案');
-  for (const node of cards) {
-    const icons = [];
-    walk(node, (child) => { if (child.type === 'svg') icons.push(child); });
-    assert.equal(icons.length, 1, '每条价值点带一个图标');
-  }
+test('侧栏项目列表依宿主预设筛选，默认选择最近的有效创作会话', () => {
+  const rows = {
+    old: { displayTitle: '已完成的片子', projectionValues: { agentPreset: 'creative-video-designer' } },
+    recent: { displayTitle: '正在制作', projectionValues: { agentPreset: 'video-director' } },
+    unrelated: { displayTitle: '普通对话', projectionValues: { agentPreset: 'default' } },
+    blank: { displayTitle: '空白会话', blank: true, projectionValues: { agentPreset: 'video-director' } },
+  };
+  const { tree } = harness({ props: { sessions: { list: { getSnapshot: () => ({ ids: ['recent', 'old', 'unrelated', 'blank'], byId: rows }) } } } });
+  assert.ok(texts(tree).includes('已完成的片子'));
+  assert.equal(find(tree, node => node.props?.['aria-current'] === true).props.key, 'recent');
+  assert.ok(!texts(tree).some(label => ['普通对话', '空白会话'].includes(label)));
 });
 
-test('面板用四步流程演示使用过程', () => {
-  const { tree, t } = harness({});
-  const steps = [];
-  walk(tree, (node) => { if (node.props?.className === 'mov-panel-step') steps.push(node); });
-  assert.equal(steps.length, 4, '应为四步');
-  assert.deepEqual(steps.map((node) => node.props['data-step']), ['0', '1', '2', '3'], '步号按顺序错开动画延迟');
-  const titles = [];
-  walk(tree, (node) => { if (node.props?.className === 'mov-panel-step-title') titles.push(node.children[0]); });
-  assert.deepEqual(titles, [t('panelStep1Title'), t('panelStep2Title'), t('panelStep3Title'), t('panelStep4Title')]);
-  for (const node of steps) assert.ok(texts(node).some((text) => text.length > 8), '每步都要有说明');
-  const conns = [];
-  walk(tree, (node) => { if (node.props?.className === 'mov-panel-conn') conns.push(node); });
-  assert.equal(conns.length, 3, '四步之间三个箭头');
-  const css = find(tree, (node) => node.type === 'style').children.join('');
-  assert.match(css, /@keyframes mov-flow-card/, '流程要有点亮动效');
-  assert.match(css, /prefers-reduced-motion/, '要尊重系统的减弱动效设置');
+test('项目预览只订阅选中会话，取消或打开失败释放宿主引用', async () => {
+  const context = vm.createContext({ AbortController });
+  vm.runInContext(sourceOf('businesses/video-generation/client/panel'), context);
+  const binding = {}, chat = {};
+  let released = 0;
+  const conversation = { binding(value) { assert.equal(value, binding); return { target(name) { assert.equal(name, 'chat'); return chat; } }; } };
+  const sessions = { retain(id) { assert.equal(id, 'chosen'); return { ready: Promise.resolve(binding), release() { released++; } }; } };
+  const controller = new AbortController();
+  const value = await context.connectWorkbenchSession(sessions, conversation, 'chosen', controller.signal);
+  assert.equal(value.chat, chat);
+  value.release();
+  controller.abort();
+  await assert.rejects(context.connectWorkbenchSession(sessions, conversation, 'chosen', controller.signal));
+  assert.equal(released, 2);
 });
 
 test('面板不再展示当前配置，配置只在设置页看', () => {
@@ -108,7 +99,8 @@ test('面板不再展示当前配置，配置只在设置页看', () => {
 });
 
 test('注入不到 logo 时退回线稿图标', () => {
-  const { tree } = harness({ logo: '' });
+  const { panel } = harness({ logo: '' });
+  const tree = panel.PanelIcon({ size: 18 });
   const img = find(tree, (node) => node.type === 'img');
   assert.equal(img, null, '没有 logo 文本时不该渲染 img');
   const svg = find(tree, (node) => node.type === 'svg');
@@ -209,22 +201,22 @@ test('视频创作面板不再内嵌流程画布，也没有第三方画布安�
 });
 
 test('未配置密钥时主入口引导设置，不启动付费创作', () => {
-  const context = vm.createContext({});
+  const context = vm.createContext({ AbortController });
   vm.runInContext(sourceOf('businesses/video-generation/client/panel'), context);
   let opened = 0;
   let started = 0;
   const panel = context.createSidebarPanel({
-    React: { useSyncExternalStore: (_subscribe, get) => get() },
+    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value, () => {}], useEffect: () => {} },
     h: (type, props, children) => ({ type, props: props || {}, children: Array.isArray(children) ? children : [children] }),
     TOKENS, PAGE_CSS: '', t: key => key, PANEL_ID: 'video', GUIDE_URL,
   });
   const render = value => panel.VideoPanel({ form: { getSnapshot: () => ({ value }), subscribe() {} },
     openSettings: () => opened++, startSession: () => started++ });
   const missing = render({ connectionMode: 'metaontic', metaonticApiKey: '' });
-  find(missing, node => node.props?.className === 'mov-btn mov-btn-primary').props.onClick();
+  find(missing, node => node.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.equal(opened, 1);
   assert.equal(started, 0);
   const ready = render({ connectionMode: 'metaontic', metaonticApiKey: 'configured' });
-  find(ready, node => node.props?.className === 'mov-btn mov-btn-primary').props.onClick();
+  find(ready, node => node.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.equal(started, 1);
 });

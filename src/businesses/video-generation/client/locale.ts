@@ -1,6 +1,19 @@
 /** 浏览器端 locale：由入口注入宿主 React 与共享依赖。 */
 export function createDictionaries() {
 const zh = {
+      panelNewProject: "新建项目",
+      panelProjects: "视频项目",
+      panelSearchProjects: "搜索视频项目",
+      panelUntitled: "未命名项目",
+      panelNoMatch: "没有匹配的项目",
+      panelNoProjects: "暂无视频创作项目",
+      panelIdea: "你想拍什么？",
+      panelIdeaPlaceholder: "写下主题、故事或你想尝试的画面",
+      panelSetupFirst: "打开设置，完成配置",
+      panelPreviewUnavailable: "暂时无法预览此项目，可打开原对话继续。",
+      panelPreviewLoading: "正在读取项目…",
+      panelPreviewRetry: "重试预览",
+      panelOpenConversation: "打开原对话",
       workbenchMaterials: "项目材料",
       workbenchContinueProduction: "继续制作项目",
       workbenchContinueVideo: "处理当前视频任务",
@@ -311,6 +324,19 @@ const zh = {
     };
 
     const en = {
+      panelNewProject: "New project",
+      panelProjects: "Video projects",
+      panelSearchProjects: "Search video projects",
+      panelUntitled: "Untitled project",
+      panelNoMatch: "No matching projects",
+      panelNoProjects: "No video projects yet",
+      panelIdea: "What would you like to make?",
+      panelIdeaPlaceholder: "Describe a subject, story, or shot",
+      panelSetupFirst: "Open settings to finish setup",
+      panelPreviewUnavailable: "Preview is unavailable. Open the original conversation to continue.",
+      panelPreviewLoading: "Loading project…",
+      panelPreviewRetry: "Retry preview",
+      panelOpenConversation: "Open conversation",
       workbenchMaterials: "Project materials",
       workbenchContinueProduction: "Continue production",
       workbenchContinueVideo: "Continue video task",
