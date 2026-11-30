@@ -1,28 +1,37 @@
 /** Visual tokens scoped to the two video workbench surfaces. */
 export const WORKBENCH_TOKENS = `
 .mov-wb-theme {
-  --wb-bg:#fff; --wb-surface:#fff; --wb-sidebar:#f8f8fa; --wb-inspector:#fafafb; --wb-hover:#efeff1; --wb-active:#e7e7ec;
-  --wb-text:#18181b; --wb-muted:#71717a; --wb-faint:#a1a1aa; --wb-line:#e4e4e7;
-  --wb-primary:#18181b; --wb-on-primary:#fff; --wb-accent:#2563eb;
+  --wb-bg:var(--dsw-alias-bg-base,#fff); --wb-surface:var(--dsw-alias-bg-layer-2,#fff);
+  --wb-sidebar:color-mix(in srgb,var(--wb-bg) 84%,var(--wb-hover) 16%);
+  --wb-inspector:color-mix(in srgb,var(--wb-bg) 88%,var(--wb-hover) 12%);
+  --wb-hover:var(--dsw-alias-interactive-bg-hover,#f3f3f5); --wb-active:var(--dsw-alias-interactive-bg-active,#e9e9ed);
+  --wb-text:var(--dsw-alias-label-primary,#18181b); --wb-muted:var(--dsw-alias-label-secondary,#71717a); --wb-faint:var(--dsw-alias-label-caption,#a1a1aa);
+  --wb-line:var(--dsw-alias-border-l2,#e4e4e7); --wb-line-strong:var(--dsw-alias-border-l4,#d4d4d8);
+  --wb-primary:var(--dsw-alias-button-primary-fill,#18181b); --wb-on-primary:var(--dsw-alias-label-primary-inverted,#fff); --wb-accent:var(--dsw-alias-link,#2563eb);
   --wb-success:#16a34a; --wb-warning:#d97706; --wb-error:#dc2626;
-  --wb-sidebar-width:224px; --wb-project-width:200px; --wb-inspector-width:320px; --wb-sidebar-padding:12px; --wb-toolbar-height:48px;
-  --wb-control-height:32px; --wb-primary-height:36px; --wb-nav-height:36px; --wb-row-height:48px; --wb-radius:6px; --wb-panel-radius:8px;
-  --wb-content-padding:32px; --wb-collapse-width:56px; --wb-composer-radius:12px; --wb-motion:150ms; --wb-icon-size:16px; --wb-border-width:1px;
+  --wb-card-shadow:var(--dsw-elevation-soft,0 1px 2px rgb(15 23 42 / .04),0 18px 42px -26px rgb(15 23 42 / .24));
+  --wb-control-shadow:0 1px 2px rgb(15 23 42 / .035);
+  --wb-sidebar-width:232px; --wb-project-width:208px; --wb-inspector-width:320px; --wb-sidebar-padding:12px; --wb-toolbar-height:56px;
+  --wb-control-height:36px; --wb-primary-height:40px; --wb-nav-height:32px; --wb-row-height:54px; --wb-radius:10px; --wb-panel-radius:16px;
+  --wb-content-padding:30px; --wb-collapse-width:56px; --wb-composer-radius:22px; --wb-motion:180ms; --wb-icon-size:16px; --wb-border-width:.5px;
   color:var(--wb-text); background:var(--wb-bg);
-  font:400 14px/1.5 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font:400 14px/1.55 var(--dsw-font-family,system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif);
+  -webkit-font-smoothing:antialiased;
 }
 .mov-wb-theme * { box-sizing:border-box }
 .mov-wb-theme button,.mov-wb-theme input,.mov-wb-theme textarea { font:inherit }
 .mov-wb-theme :focus-visible { outline:2px solid var(--wb-accent); outline-offset:2px }
 .mov-wb-theme .mov-wb-button {
   display:inline-flex; align-items:center; justify-content:center; gap:6px;
-  min-height:var(--wb-control-height); padding:0 10px; border:var(--wb-border-width) solid var(--wb-line);
-  border-radius:var(--wb-radius); background:var(--wb-bg); color:var(--wb-text);
-  font-size:12px; text-decoration:none; cursor:pointer; white-space:nowrap; transition:background-color var(--wb-motion),border-color var(--wb-motion);
+  min-height:var(--wb-control-height); padding:0 12px; border:var(--wb-border-width) solid var(--wb-line-strong);
+  border-radius:var(--wb-radius); background:var(--wb-surface); color:var(--wb-text); box-shadow:var(--wb-control-shadow);
+  font-size:13px; text-decoration:none; cursor:pointer; white-space:nowrap;
+  transition:background-color var(--wb-motion),border-color var(--wb-motion),box-shadow var(--wb-motion),transform var(--wb-motion);
 }
-.mov-wb-theme .mov-wb-button:hover { background:var(--wb-hover) }
-.mov-wb-theme .mov-wb-button[data-primary] { min-height:var(--wb-primary-height); color:var(--wb-on-primary); background:var(--wb-primary); border-color:var(--wb-primary) }
-.mov-wb-theme .mov-wb-button[data-primary]:hover { opacity:.88 }
+.mov-wb-theme .mov-wb-button:hover { background:var(--wb-hover); box-shadow:var(--wb-card-shadow) }
+.mov-wb-theme .mov-wb-button:active { transform:translateY(1px) }
+.mov-wb-theme .mov-wb-button[data-primary] { min-height:var(--wb-primary-height); color:var(--wb-on-primary); background:var(--wb-primary); border-color:transparent; box-shadow:0 9px 22px -14px color-mix(in srgb,var(--wb-primary) 65%,transparent) }
+.mov-wb-theme .mov-wb-button[data-primary]:hover { background:color-mix(in srgb,var(--wb-primary) 88%,var(--wb-text) 12%); opacity:1 }
 .mov-wb-theme .mov-wb-button:disabled { opacity:.5; cursor:default }
 .mov-wb-theme .mov-wb-icon { width:var(--wb-icon-size); height:var(--wb-icon-size); flex:none; vertical-align:middle }
 .mov-wb-theme .mov-wb-muted { color:var(--wb-muted) }
@@ -30,9 +39,16 @@ export const WORKBENCH_TOKENS = `
 `;
 
 const DARK = `
-  --wb-bg:#141416; --wb-sidebar:#18181b; --wb-inspector:#1c1c20; --wb-surface:#1f1f23; --wb-hover:#27272a; --wb-active:#303036;
-  --wb-text:#f4f4f5; --wb-muted:#a1a1aa; --wb-faint:#71717a; --wb-line:#303036;
-  --wb-primary:#f4f4f5; --wb-on-primary:#18181b; --wb-accent:#83aaff; --wb-success:#4ade80; --wb-warning:#fbbf24; --wb-error:#f87171;
+  --wb-bg:var(--dsw-alias-bg-base,#141416); --wb-surface:var(--dsw-alias-bg-layer-2,#1f1f23);
+  --wb-sidebar:color-mix(in srgb,var(--wb-bg) 84%,var(--wb-hover) 16%);
+  --wb-inspector:color-mix(in srgb,var(--wb-bg) 88%,var(--wb-hover) 12%);
+  --wb-hover:var(--dsw-alias-interactive-bg-hover,#27272a); --wb-active:var(--dsw-alias-interactive-bg-active,#303036);
+  --wb-text:var(--dsw-alias-label-primary,#f4f4f5); --wb-muted:var(--dsw-alias-label-secondary,#a1a1aa); --wb-faint:var(--dsw-alias-label-caption,#71717a);
+  --wb-line:var(--dsw-alias-border-l2,#303036); --wb-line-strong:var(--dsw-alias-border-l4,#3f3f46);
+  --wb-primary:var(--dsw-alias-button-primary-fill,#f4f4f5); --wb-on-primary:var(--dsw-alias-label-primary-inverted,#18181b); --wb-accent:var(--dsw-alias-link,#83aaff);
+  --wb-success:#4ade80; --wb-warning:#fbbf24; --wb-error:#f87171;
+  --wb-card-shadow:var(--dsw-elevation-soft,0 1px 2px rgb(0 0 0 / .3),0 20px 48px -28px rgb(0 0 0 / .72));
+  --wb-control-shadow:0 1px 2px rgb(0 0 0 / .22);
 `;
 
 export const WORKBENCH_THEME = WORKBENCH_TOKENS + `
