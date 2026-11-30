@@ -258,7 +258,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
         h('textarea', { key:'input', ref:ideaInput, id:'mov-sidebar-idea', value:idea, maxLength:4000,
           placeholder:t('panelIdeaPlaceholder'), onChange:event => setIdea(event.target.value),
           onKeyDown:event => {
-            if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.nativeEvent?.isComposing) return;
+            if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229 || event.nativeEvent?.isComposing) return;
             event.preventDefault();
             begin();
           } }),

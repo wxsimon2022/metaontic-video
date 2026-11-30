@@ -78,6 +78,8 @@ test('工作台输入框回车开始创作，Shift+回车与输入法确认不�
   assert.equal(calls.length, 0);
   assert.equal(press({ nativeEvent: { isComposing: true } }), false, '原生组合态不提交');
   assert.equal(calls.length, 0);
+  assert.equal(press({ keyCode: 229 }), false, '输入法 229 键不提交');
+  assert.equal(calls.length, 0);
 });
 
 test('侧栏项目列表依宿主预设筛选，未选择时展示选择提示', () => {
