@@ -32,6 +32,7 @@ export function withMediaPreview(tool) {
       const state = videoResultState(value);
       return { ...base, metaonticWorkbench: {
         version: 1,
+        ...(typeof args?.projectId === 'string' ? { projectId: args.projectId } : {}),
         phase: value.status === 'submission_unknown' ? 'submission_unknown' : state.phase,
         completed: Math.max(state.completedCount, Number.isInteger(value.completedSegments) ? value.completedSegments : 0),
         remaining: value.remainingSeconds,
