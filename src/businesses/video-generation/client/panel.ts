@@ -32,7 +32,7 @@ export async function connectWorkbenchSession(sessions: any, conversation: any, 
 }
 
 /** Sidebar workbench uses the Host session catalog. Projects still live in their original sessions. */
-export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG, ProjectWorkbench, videoExecutionSource }: any) {
+export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG, ProjectWorkbench, videoExecutionSource, templateCovers = {} }: any) {
   const logo = LOGO_SVG ? `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}` : '';
 
   function PanelIcon({ size = 18 }: any) {
@@ -127,6 +127,9 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-template{display:grid;align-content:start;min-width:0;text-align:left;padding:0;overflow:hidden;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);color:var(--wb-text);background:var(--wb-surface);cursor:pointer}
 .mov-panel-template:hover{background:var(--wb-hover)}.mov-panel-template[aria-pressed=true]{border-color:var(--wb-accent)}
 .mov-panel-template-media{display:grid;place-items:center;aspect-ratio:16/9;background:var(--wb-sidebar);color:var(--wb-muted)}
+.mov-panel-template-media{overflow:hidden}.mov-panel-template-media>*{grid-area:1/1}
+.mov-panel-template-media img{display:block;width:100%;height:100%;object-fit:cover;min-height:0}
+.mov-panel-template-media img[hidden]{display:none}
 .mov-panel-template-media .mov-wb-icon{width:24px;height:24px}
 .mov-panel-template-label{padding:8px;display:grid;gap:2px}.mov-panel-template-label strong{font-size:14px;font-weight:500}
 .mov-panel-template-label small{font-size:12px;color:var(--wb-muted)}
@@ -251,7 +254,9 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
         ]),
         h('div', { key:'templates', className:'mov-panel-template-grid' }, IDEAS.slice(0, templateListOpen ? IDEAS.length : 3).map(([type, graphic]) => h('button', {
           key:type, type:'button', className:'mov-panel-template', 'aria-pressed':ideaType === type, onClick:() => selectIdea(type),
-        }, [h('span', { key:'media', className:'mov-panel-template-media', 'aria-hidden':true }, icon(graphic)),
+        }, [h('span', { key:'media', className:'mov-panel-template-media', 'aria-hidden':true }, icon(graphic),
+          templateCovers[type] ? h('img', { src:templateCovers[type], alt:'', loading:'lazy', decoding:'async',
+            onError:event => { event.currentTarget.hidden = true; } }) : null),
           h('span', { key:'copy', className:'mov-panel-template-label' }, [
             h('strong', { key:'name' }, t('panelQuick_' + type)), h('small', { key:'hint' }, t('panelQuickHint_' + type)),
           ])]))),
