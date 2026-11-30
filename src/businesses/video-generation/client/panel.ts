@@ -150,13 +150,13 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-template-label small{font-size:12px;color:var(--wb-muted)}
 @container(max-width:440px){.mov-panel-template-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mov-panel-home{padding:16px}}
 @container(max-width:290px){.mov-panel-template-grid{grid-template-columns:1fr}}
-.mov-panel-nav{display:flex;gap:2px;padding:4px;border-radius:12px;background:var(--wb-hover)}
-.mov-panel-nav button{flex:1;min-width:0;min-height:var(--wb-nav-height)!important;font-size:12px;font-weight:500;justify-content:center!important;border-color:transparent!important;background:transparent!important;width:auto;padding:0 7px;box-shadow:none!important}
-.mov-panel-nav button[aria-current=page]{background:var(--wb-primary)!important;color:var(--wb-on-primary);box-shadow:0 6px 14px -10px color-mix(in srgb,var(--wb-primary) 70%,transparent)!important}
-.mov-panel-new{width:100%;justify-content:flex-start!important;min-height:40px!important;border-radius:12px!important;font-size:13px!important}
-.mov-panel-project-table{list-style:none;display:grid;gap:8px;margin:12px 0;padding:0}
-.mov-panel-project-table li{display:flex;align-items:center;min-height:56px;padding:0 12px;border:0;border-radius:14px;background:var(--wb-surface);box-shadow:var(--wb-card-shadow)}
-.mov-panel-project-table li:hover{box-shadow:0 0 0 var(--wb-border-width) var(--wb-line-strong),var(--wb-card-shadow)}
+.mov-panel-nav{display:flex;gap:2px;padding:3px;border-radius:7px;background:var(--wb-hover)}
+.mov-panel-nav button{flex:1;min-width:0;min-height:var(--wb-nav-height)!important;font-size:13px;font-weight:500;justify-content:center!important;border-color:transparent!important;background:transparent!important;width:auto;padding:0 7px;box-shadow:none!important}
+.mov-panel-nav button[aria-current=page]{background:var(--wb-active)!important;color:var(--wb-text);box-shadow:inset 0 0 0 var(--wb-border-width) var(--wb-line-strong)!important}
+.mov-panel-new{width:100%;justify-content:flex-start!important;min-height:var(--wb-primary-height)!important;border-radius:7px!important;font-size:13px!important}
+.mov-panel-project-table{list-style:none;display:grid;gap:0;margin:8px 0 16px;padding:0;border-top:var(--wb-border-width) solid var(--wb-line)}
+.mov-panel-project-table li{display:flex;align-items:center;min-height:44px;padding:0 2px;border:0;border-bottom:var(--wb-border-width) solid var(--wb-line);border-radius:0;background:transparent;transition:background-color var(--wb-motion) ease}
+.mov-panel-project-table li:hover{background:var(--wb-hover)}
 .mov-panel-project-table li button{display:flex;flex:1;min-width:0;align-items:center;gap:8px;text-align:left}
 .mov-panel-empty{max-width:620px;padding:var(--wb-content-padding)}
 .mov-panel-empty h2{font-size:20px;font-weight:600;margin:6px 0}
