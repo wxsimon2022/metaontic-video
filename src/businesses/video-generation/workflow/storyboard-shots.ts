@@ -1,40 +1,112 @@
-/** workflow/storyboard-shots：从脚本正文里解析真实分镜表。
+/** workflow/storyboard-shots：从脚本正文里解析并校验真实分镜表。
  *  只认表头里同时有「镜号/镜头」与「画面」的 Markdown 表；没有就返回空，不编造镜头或秒数。
- *  渲染分镜示意图使用这一份解析。 */
-/** 提取真实剧本分镜表；没有明确的镜头/画面列时不编造镜头或秒数。 */
-export function scriptStoryboardShots(script: string) {
-  const lines = script.split(/\r?\n/), shots = [];
-  const cells = line => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(s => s.trim().replace(/\\\|/g, '|'));
+ *  渲染使用宽松解析；脚本审核和分镜生成使用严格校验，行数、逐行时长和总时长必须与同一份生成计划一致。 */
+
+const cells = (line: string) => line.trim().replace(/^\|/, '').replace(/\|$/, '')
+  .split(/(?<!\\)\|/).map(value => value.trim().replace(/\\\|/g, '|'));
+
+function durationOf(value: string) {
+  const range = value.match(/(\d+(?:\.\d+)?)\s*(?:秒|s)?\s*[–—~～至-]\s*(\d+(?:\.\d+)?)/i);
+  if (range) return Number(range[2]) - Number(range[1]);
+  const explicit = value.match(/^(\d+(?:\.\d+)?)\s*(?:秒|s)$/i);
+  return explicit ? Number(explicit[1]) : null;
+}
+
+/** 解析第一张合格分镜表；保留坏行用于严格校验，渲染时只使用 valid 行。 */
+export function inspectStoryboardTable(script: string) {
+  const lines = script.split(/\r?\n/);
+  const errors: string[] = [];
   let fenced = false;
   for (let i = 0; i < lines.length - 1; i++) {
     if (/^\s*(```|~~~)/.test(lines[i])) { fenced = !fenced; continue; }
     if (fenced || !lines[i].includes('|')) continue;
     const header = cells(lines[i]), separator = cells(lines[i + 1]);
-    if (separator.length !== header.length || !separator.every(x => /^:?-{3,}:?$/.test(x))) continue;
-    const titleAt = header.findIndex(x => /镜号|镜头|shot/i.test(x));
-    const visualAt = header.findIndex(x => /画面|visual|详情|描述/i.test(x));
+    if (separator.length !== header.length || !separator.every(value => /^:?-{3,}:?$/.test(value))) continue;
+    const titleAt = header.findIndex(value => /镜号|镜头|shot/i.test(value));
+    const visualAt = header.findIndex(value => /画面|visual|详情|描述/i.test(value));
     if (titleAt < 0 || visualAt < 0 || titleAt === visualAt) continue;
-    const timeAt = header.findIndex(x => /时间|时长|time|duration/i.test(x));
-    // 镜别、视角与运镜分成多列时都要保留，按表头顺序拼成一段镜头说明；
-    // 一列里若同时写了景别与运镜（如「景别及运镜」），同一列只算一次，不重复拼。
-    const framingAt = header.findIndex(x => /景别|镜别|shot\s*size/i.test(x));
-    const viewAt = header.findIndex(x => /视角|机位角度|view\s*angle|angle|perspective/i.test(x));
-    const moveAt = header.findIndex(x => /运镜|camera|movement/i.test(x));
-    const cameraAt = [...new Set([framingAt, viewAt, moveAt].filter(j => j >= 0))].sort((a, b) => a - b);
-    const soundAt = header.findIndex(x => /声音|音效|sound|sfx/i.test(x));
-    const dialogueAt = header.findIndex(x => /台词|对白|dialogue/i.test(x));
+    const timeAt = header.findIndex(value => /时间|时长|time|duration/i.test(value));
+    const framingAt = header.findIndex(value => /景别|镜别|shot\s*size/i.test(value));
+    const viewAt = header.findIndex(value => /视角|机位角度|view\s*angle|angle|perspective/i.test(value));
+    const moveAt = header.findIndex(value => /运镜|camera|movement/i.test(value));
+    const cameraAt = [...new Set([framingAt, viewAt, moveAt].filter(index => index >= 0))].sort((a, b) => a - b);
+    const soundAt = header.findIndex(value => /声音|音效|sound|sfx/i.test(value));
+    const dialogueAt = header.findIndex(value => /台词|对白|dialogue/i.test(value));
+    const rows: any[] = [];
     for (i += 2; i < lines.length && lines[i].includes('|') && lines[i].trim(); i++) {
       const row = cells(lines[i]);
-      if (row.length !== header.length || !row[visualAt]) continue;
-      const time = row[timeAt] || '', range = time.match(/(\d+(?:\.\d+)?)\s*(?:秒|s)?\s*[–—~～至-]\s*(\d+(?:\.\d+)?)/i);
-      const explicit = time.match(/^(\d+(?:\.\d+)?)\s*(?:秒|s)$/i);
-      const duration = range ? Number(range[2]) - Number(range[1]) : explicit ? Number(explicit[1]) : null;
-      shots.push({ title: row[titleAt], visual: header.map((h, j) => `${h}：${row[j]}`).join('\n'),
-        camera: cameraAt.map(j => row[j]).filter(Boolean).join(' · '), sfx: row[soundAt] || '',
-        dialogue: row[dialogueAt] ? [{ role: '剧本对白', line: row[dialogueAt] }] : [],
-        ...(duration > 0 ? { duration } : {}), metaonticTime: time });
+      const rowNumber = i + 1;
+      if (row.length !== header.length) {
+        errors.push(`第${rowNumber}行列数为${row.length}，表头需要${header.length}列`);
+        rows.push({ rowNumber, valid: false, raw: row, visual: row[visualAt] || '', title: row[titleAt] || '', duration: null, metaonticTime: '' });
+        continue;
+      }
+      const visual = String(row[visualAt] || '').trim();
+      const duration = timeAt >= 0 ? durationOf(String(row[timeAt] || '')) : null;
+      if (!visual) errors.push(`第${rowNumber}行缺少画面描述`);
+      rows.push({
+        rowNumber,
+        valid: Boolean(visual),
+        raw: row,
+        title: row[titleAt],
+        visual,
+        camera: cameraAt.map(index => row[index]).filter(Boolean).join(' · '),
+        sfx: soundAt >= 0 ? row[soundAt] || '' : '',
+        dialogue: dialogueAt >= 0 && row[dialogueAt] ? [{ role: '剧本对白', line: row[dialogueAt] }] : [],
+        ...(duration != null && duration > 0 ? { duration } : {}),
+        metaonticTime: timeAt >= 0 ? row[timeAt] || '' : '',
+        header,
+      });
     }
-    i--;
+    return { found: true, header, rows, errors };
   }
-  return shots;
+  return { found: false, header: [] as string[], rows: [] as any[], errors: ['没有找到带「镜号」和「画面」列的分镜表'] };
+}
+
+/** 宽松解析：分镜示意图只画能解析到的有效行，不编造。 */
+export function scriptStoryboardShots(script: string) {
+  return inspectStoryboardTable(script).rows.filter(row => row.valid).map(row => ({
+    title: row.title,
+    visual: row.header.map((heading: string, index: number) => `${heading}：${row.raw[index]}`).join('\n'),
+    camera: row.camera,
+    sfx: row.sfx,
+    dialogue: row.dialogue,
+    ...(row.duration > 0 ? { duration: row.duration } : {}),
+    metaonticTime: row.metaonticTime,
+  }));
+}
+
+/** 审核前必须闭合的结构契约；错误一次列清楚，避免用户批准一个执行不了的脚本。 */
+export function validateStoryboardPlan(script: string, plan: Array<{ kind?: string; seconds: number }>, totalSeconds?: number) {
+  const table = inspectStoryboardTable(script);
+  const errors = [...table.errors];
+  const expectedRows = Array.isArray(plan) ? plan : [];
+  if (table.rows.length !== expectedRows.length) {
+    errors.push(`分镜表有${table.rows.length}行，生成计划需要${expectedRows.length}行`);
+  }
+  table.rows.forEach((row, index) => {
+    const expected = expectedRows[index];
+    if (!expected) return;
+    if (!(Number(row.duration) > 0)) errors.push(`第${index + 1}行缺少可识别的秒数`);
+    else if (Number(row.duration) !== Number(expected.seconds)) errors.push(`第${index + 1}行是${row.duration}秒，计划要求${expected.seconds}秒`);
+  });
+  const actualTotal = table.rows.reduce((sum, row) => sum + (Number(row.duration) || 0), 0);
+  const expectedTotal = totalSeconds == null ? expectedRows.reduce((sum, step) => sum + Number(step.seconds || 0), 0) : Number(totalSeconds);
+  if (Math.abs(actualTotal - expectedTotal) > 1e-6) errors.push(`分镜表合计${actualTotal}秒，计划合计${expectedTotal}秒`);
+  if (errors.length) throw new Error(`分镜表未通过执行校验：${[...new Set(errors)].slice(0, 8).join('；')}。请按固定分段计划修订后重新展示。`);
+  return { rows: table.rows, totalSeconds: actualTotal };
+}
+
+/** 专业编译项目的分镜按镜头拆分，不强求与生成段一一对应；仍要求结构完整、逐行有时长且总时长闭合。 */
+export function validateStoryboardTimeline(script: string, totalSeconds: number) {
+  const table = inspectStoryboardTable(script);
+  const errors = [...table.errors];
+  if (!table.rows.length) errors.push('分镜表没有有效行');
+  table.rows.forEach((row, index) => {
+    if (!(Number(row.duration) > 0)) errors.push(`第${index + 1}行缺少可识别的秒数`);
+  });
+  const actualTotal = table.rows.reduce((sum, row) => sum + (Number(row.duration) || 0), 0);
+  if (Math.abs(actualTotal - Number(totalSeconds)) > 1e-6) errors.push(`分镜表合计${actualTotal}秒，项目时长${Number(totalSeconds)}秒`);
+  if (errors.length) throw new Error(`分镜表未通过执行校验：${[...new Set(errors)].slice(0, 8).join('；')}。请按项目时长和真实镜头补全后重新展示。`);
+  return { rows: table.rows, totalSeconds: actualTotal };
 }

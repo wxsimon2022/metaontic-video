@@ -3,7 +3,6 @@ import { assertCompiledProduction } from '../../film-production/production.bindi
 import { validateExtensionDuration } from '../workflow/planning.js';
 import { ensureProjectDuration } from '../workflow/duration-choice.js';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
-import { estimatePlan } from '../workflow/costs.js';
 import { resolveSegmentPrompts } from '../workflow/planning.js';
 import path from 'node:path';
 import { createProject, readProject, writeProject, lockProject, productionFingerprint, normalizeProductionSpec, matchesProductionApproval, scriptDigest, hasProjectImages } from '../workflow/project.js';
@@ -13,10 +12,33 @@ import { approvalPolicy } from '../workflow/approval.js';
 import { pendingScriptQuestions, syncScriptQuestions, recordQuestionAnswers } from '../workflow/script-questions.js';
 import { captureScriptBody } from '../workflow/script-capture.js';
 import { scriptVersion } from '../workflow/script-tracking.js';
-import { scriptStoryboardShots } from '../workflow/storyboard-shots.js';
+import { scriptStoryboardShots, validateStoryboardPlan, validateStoryboardTimeline } from '../workflow/storyboard-shots.js';
 import { nextStoryboardVersion, renderStoryboardSvg, storyboardFileName } from '../workflow/storyboard-image.js';
 import { closePendingStage } from './video-stage.js';
 import { appendRequestLog } from '../../../shared/utils/logging.js';
+import { buildProjectPlanning, normalizeProjectRatio, planningFromCompiledSource, replaceProjectPlanning } from '../workflow/project-spec.js';
+
+/** 专业项目兼容旧记录：缺少 planning 时从编译源惰性推导，之后随项目一起保存。 */
+async function resolveProjectPlanning(project: any) {
+  if (project.planning) return project.planning;
+  if (!project.filmSource?.path) return null;
+  try {
+    return planningFromCompiledSource(JSON.parse(await readFile(project.filmSource.path, 'utf8')));
+  } catch {
+    return null;
+  }
+}
+
+function planningSummary(planning: any) {
+  return planning ? {
+    duration: planning.duration,
+    ratio: planning.ratio,
+    resolution: planning.resolution,
+    segmentSeconds: planning.segmentSeconds,
+    model: planning.model,
+    steps: planning.steps,
+  } : null;
+}
 
 /** 脚本落盘：正文是唯一来源，插件代写 script.md，并把脚本设计阶段计时就地收口。
  *  助手不再用写文件工具把同一段脚本写第二遍（实测省 10–25 秒和等量 token）；老路子（助手自己写文件）仍照常工作。 */
@@ -41,7 +63,11 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
       resume: { type: 'string', description: 'review_segment审核已完成分段，传原resumeDir；先正文展示视频，再调用本动作弹结果确认窗。' },
       action: { type: 'string', enum: ['prepare', 'review', 'storyboard', 'status', 'review_segment'] }, projectId: { type: 'string' },
       captureScript: { type: 'boolean', description: '传true时插件把本轮用户可见正文里的完整脚本落成script.md：脚本只需在正文生成一次，不要再用写文件工具写一遍。首次storyboard时使用；review复用已保存稿件，不重复捕获。改稿后重新storyboard并展示新版。' },
-      duration: { type: 'integer', description: 'prepare时仅传用户已明确指定或回答确认的目标总秒数（4–3600）；原始需求未写但已在完善创意中回答也必须传值；同项目沿用已保存值，只有从未确认才省略。续拍指本次新增的总秒数，不是每段时长。' },
+      duration: { type: 'integer', description: 'prepare时仅传用户已明确指定或回答确认的目标总秒数；普通短片4–60秒，更长内容走专业film_project。原始需求未写但已在完善创意中回答也必须传值；同项目沿用已保存值，只有从未确认才省略。续拍指本次新增的总秒数，不是每段时长。' },
+      ratio: { type: 'string', enum: ['16:9', '9:16'], description: 'prepare时传用户已确认的画幅；普通项目会持久化为脚本、分镜、审核和生成的唯一画幅。' },
+      resolution: { type: 'string', enum: ['480p', '720p'], description: 'prepare时传用户已确认的清晰度；后续脚本、估价、审核与生成共用该值。' },
+      segmentSeconds: { type: 'integer', description: '可选；按当前模型真实单段上限归一，用于唯一生成计划，不会另建一套脚本计划。' },
+      workType: { type: 'string', description: '可选；已解析的作品类型/创作profile标识，随制作计划保存。' },
       subjectType: { type: 'string', enum: ['fixed_subject', 'scenery', 'provided_images'] },
       resetCharacterChoice: { type: 'boolean', description: '仅用户明确改变角色图路线时传true' },
       toolName: { type: 'string', enum: ['video_generate', 'video_extend'] },
@@ -65,7 +91,8 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         }
         const current = sourceCurrent && data.approved && await scriptDigest(data.approved.scriptPath).catch(() => '') === data.approved.scriptHash
           && matchesProductionApproval(config,data.approved,data.approved.name,data.approved.specification);
-        return { projectId: data.id, subjectType: data.subjectType, choice: data.choice, duration: data.duration, status: current ? 'approved' : 'draft',...(staleReason?{approval_stale:true,reason:staleReason}:{}) };
+        const planning = await resolveProjectPlanning(data);
+        return { projectId: data.id, subjectType: data.subjectType, choice: data.choice, duration: data.duration, planning: planningSummary(planning), status: current ? 'approved' : 'draft',...(staleReason?{approval_stale:true,reason:staleReason}:{}) };
       }
       if (args.action === 'storyboard') {
         // 分镜示意图改由插件按脚本分镜表本地渲染：秒级、确定性，不再让模型手写绘图程序或 SVG。
@@ -80,15 +107,20 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         }
         const script = await readFile(scriptPath, 'utf8').catch(() => '');
         if (!String(script).trim()) throw new Error('还没读到脚本文件：先在正文贴出完整脚本并传captureScript，或先把脚本写到scriptPath。');
+        const planning = await resolveProjectPlanning(project);
+        if (!planning) throw new Error('项目缺少已确认的制作计划，请先调用video_project(action:prepare)确认时长、画幅和清晰度。');
+        if (project.filmSource || args.toolName === 'video_extend') validateStoryboardTimeline(script, project.duration);
+        else validateStoryboardPlan(script, planning.steps, planning.duration);
+        if (!project.planning) project.planning = planning;
         const version = nextStoryboardVersion(await readdir(path.dirname(scriptPath)).catch(() => []));
-        const svg = renderStoryboardSvg(script, { version, ratio: args.specification?.ratio });
+        const svg = renderStoryboardSvg(script, { version, ratio: planning.ratio });
         const target = path.join(path.dirname(scriptPath), storyboardFileName(version));
         await writeFile(target, svg, { mode: 0o600,flag:'wx' });
         project.storyboard={projectId:project.id,path:target,scriptPath,scriptHash:await scriptDigest(scriptPath),imageHash:await scriptDigest(target),version};
         syncScriptQuestions(project,pendingScriptQuestions(script),project.storyboard.scriptHash);
         project.approved=null;
         await writeProject(project);
-        return { projectId: project.id, status: 'draft', path: target, scriptPath, version, shots: scriptStoryboardShots(script).length, bytes: Buffer.byteLength(svg, 'utf8'),
+        return { projectId: project.id, status: 'draft', path: target, scriptPath, version, shots: scriptStoryboardShots(script).length, bytes: Buffer.byteLength(svg, 'utf8'), planning: planningSummary(planning),
           markdown: `![分镜示意图](<${target}>)`, link: `[打开原图](<${target}>)`,
           hint: '脚本已保存，后续review只传scriptPath，不传captureScript，也不重复展示同版脚本。把 markdown 与 link 原样放进用户可见正文一次，再调用review；不要预判SVG无法显示，不自行转PNG、截图或运行浏览器/系统转换命令，自行转换图不能替代审核绑定原图。补展示只贴presentation.markdown，不追加已经展示的图片或其他格式副本。示意图为本地符号草图，只辅助理解主体类别，不代表精确构图、真实文物外观或生成效果；未知主体会标注待细化。不要自己写绘图代码或 SVG，也不要调用付费出图模型。' };
         });
@@ -105,15 +137,34 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
           if (args.subjectType && args.subjectType !== data.subjectType) throw new Error('新主体方案请创建新项目，不覆盖原项目。');
           const length = await ensureProjectDuration(ctx, exec, data, args.duration, writeProject);
           if (length.status !== 'confirmed') return { projectId: data.id, status: 'pending', nextAction: length.reason };
-          if (args.resetCharacterChoice) { data.choice = ''; data.approved = null; await writeProject(data); }
+          if (args.resetCharacterChoice) { data.choice = ''; data.approved = null; }
+          if (data.filmSource) {
+            const compiled = await resolveProjectPlanning(data);
+            if (!compiled) throw new Error('专业项目缺少可读取的编译制作计划，请回到film_project重新编译并审核。');
+            data.planning = compiled;
+          } else {
+            const previous = data.planning;
+            const plan = buildProjectPlanning(config, {
+              duration: data.duration,
+              ratio: args.ratio ?? previous?.ratio ?? data.approved?.specification?.ratio,
+              resolution: args.resolution ?? previous?.resolution ?? data.approved?.specification?.resolution,
+              ...((args.segmentSeconds ?? previous?.segmentSeconds) == null ? {} : { segmentSeconds: args.segmentSeconds ?? previous.segmentSeconds }),
+              workType: args.workType ?? previous?.workType,
+            });
+            replaceProjectPlanning(data, plan);
+          }
+          const planning = data.planning;
           if (data.subjectType === 'scenery' || data.subjectType === 'provided_images') {
             data.choice = data.subjectType === 'scenery' ? 'not_needed' : 'provided_images'; await writeProject(data);
-            return { projectId: data.id, status: 'prepared', duration: data.duration, choice: data.choice, nextAction: data.filmSource ? '沿用编译方案，展示本版完整材料后review。' : '调用video_script准备完整脚本与分镜，补齐估价后在正文展示一次；storyboard返回绑定图片后展示，再review一次。无需另建film_project或单独批准创意、剧本；审核通过后由视频工具确认费用。' };
+            return { projectId: data.id, status: 'prepared', duration: data.duration, ratio: planning.ratio, resolution: planning.resolution, planning: planningSummary(planning), choice: data.choice, nextAction: data.filmSource ? '沿用编译方案，展示本版完整材料后review。' : '调用video_script(projectId, idea)准备完整脚本；脚本严格使用本项目的固定分段、画幅和清晰度。补齐估价后在正文展示一次；storyboard返回绑定图片后展示，再review一次。无需另建film_project或单独批准创意、剧本；审核通过后由视频工具确认费用。' };
           }
+          await writeProject(data);
           const gate = await characterChoiceGate(ctx, config, { ...exec, name: 'video_generate' }, { projectId: data.id, preparation: true, resetCharacterChoice: args.resetCharacterChoice });
           const saved = await readProject(data.id, exec);
-          return { projectId: data.id, duration: data.duration, choice: saved.choice, status: saved.choice ? 'prepared' : 'pending', nextAction: gate?.reason || '编写脚本与分镜，完成后review。' };
+          return { projectId: data.id, duration: data.duration, ratio: planning.ratio, resolution: planning.resolution, planning: planningSummary(saved.planning), choice: saved.choice, status: saved.choice ? 'prepared' : 'pending', nextAction: gate?.reason || '调用video_script(projectId, idea)编写固定分段脚本，再storyboard展示分镜并review。' };
         }
+        const planning = await resolveProjectPlanning(data);
+        if (planning && !data.planning) data.planning = planning;
         const spec = args.specification ? normalizeProductionSpec(config,args.toolName||'video_generate',args.specification) : null;
         if(data.filmSource) {
           if(args.toolName && args.toolName!=='video_generate')throw Error('COMPILED_TOOL_MISMATCH');
@@ -131,6 +182,12 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         if (name === 'video_extend') validateExtensionDuration(config, spec);
         const requestedTotal = name === 'video_extend' ? Number(spec.duration) * Number(spec.segments || 1) : Number(spec.duration);
         if (requestedTotal !== data.duration && !spec.resume) throw new Error('脚本时长与用户确认的总时长不一致，请先用prepare确认变更，再重新审核。');
+        if (name === 'video_generate' && !spec.resume) {
+          if (!planning) throw new Error('项目缺少已确认的制作计划，请先调用video_project(action:prepare)。');
+          if (Number(spec.duration) !== Number(planning.duration)) throw new Error(`生成时长${spec.duration}秒与项目计划${planning.duration}秒不一致，请重新prepare并审核。`);
+          if (normalizeProjectRatio(spec.ratio) !== planning.ratio) throw new Error(`生成画幅${spec.ratio}与项目计划${planning.ratio}不一致，请重新prepare并审核。`);
+          if (String(spec.resolution) !== String(planning.resolution)) throw new Error(`生成清晰度${spec.resolution}与项目计划${planning.resolution}不一致，请重新prepare并审核。`);
+        }
         const scriptPath = path.resolve(exec.agent.session.header?.cwd || process.cwd(), String(args.scriptPath || ''));
         if (!/\.md$/i.test(scriptPath)) throw new Error('scriptPath需为Markdown脚本文件。');
         if (args.captureScript === true && !await readFile(scriptPath, 'utf8').catch(() => '') && !await captureScriptFile(scriptPath, reviewGuard.visibleText?.(exec.agent.session) || '')) {
@@ -139,6 +196,11 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         const scriptHash = await scriptDigest(scriptPath);
         const scriptBody = (await readFile(scriptPath, 'utf8')).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim();
         if (!scriptBody) throw new Error('脚本正文不能为空。');
+        if (name === 'video_generate' && !spec.resume) {
+          if (!planning) throw new Error('项目缺少已确认的制作计划，请先调用video_project(action:prepare)。');
+          if (data.filmSource) validateStoryboardTimeline(scriptBody, planning.duration);
+          else validateStoryboardPlan(scriptBody, planning.steps, planning.duration);
+        }
         const unresolved=syncScriptQuestions(data,pendingScriptQuestions(scriptBody),scriptHash);
         await writeProject(data);
         if(unresolved.length) {
@@ -155,7 +217,10 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
             reason:'待确认事项尚未全部落实。未回答的问题须明确答复；已回答问题无需重复询问，按保存答复修改脚本、移出待确认清单，再展示新版分镜并review。删除问题不能代替答复，答复也不等于脚本批准。'};
         }
 
-        if (name === 'video_generate' && !spec.resume) resolveSegmentPrompts(spec.segmentPrompts, estimatePlan(config, name, spec).length);
+        if (name === 'video_generate' && !spec.resume) {
+          if (!planning) throw new Error('项目缺少已确认的制作计划，请先调用video_project(action:prepare)。');
+          resolveSegmentPrompts(spec.segmentPrompts, planning.steps.length);
+        }
         const fingerprint = productionFingerprint(config, name, spec);
         const gate = await reviewGuard.gate({ ...exec, name: 'ask_user_question', arguments: { requireStoryboard: true, requiredProjectId:data.id,requiredScriptPath:scriptPath,requiredScriptHash:scriptHash,requiredStoryboard:data.storyboard,requiredScriptText: scriptBody, questions: [{ id: 'script_review', question: '审核当前脚本' }] } });
         if (gate) {
