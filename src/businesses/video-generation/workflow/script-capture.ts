@@ -6,6 +6,37 @@ const IMAGE_OR_LINK = /^!?\[[^\]]*\]\([^)]*\)$/;
 const ONLY_TARGET = /^<[^>]+>$/;
 const RULE = /^([-*_]\s*){3,}$/;
 
+/** 统一脚本入口格式：第一个一级标题就是片名；可选的待确认章节由生成入口补齐。 */
+export function normalizeScriptContract(text: any, options: any = {}) {
+  let body = String(text ?? '').replace(/\r\n?/g, '\n').trim();
+  const fenced = body.match(/^```[a-zA-Z]*\n([\s\S]*?)\n?```$/);
+  if (fenced) body = fenced[1].trim();
+  if (body.startsWith('---\n')) {
+    const end = body.indexOf('\n---', 4);
+    if (end >= 0) body = body.slice(end + 4).replace(/^\n+/, '').trim();
+  }
+  let lines = body.split('\n');
+  let titleAt = lines.findIndex(line => /^#\s+\S/.test(line.trim()));
+  if (titleAt < 0) {
+    const first = lines.findIndex(line => line.trim());
+    if (first < 0) return '';
+    const raw = lines[first].trim()
+      .replace(/^#+\s*/, '')
+      .replace(/^\*\*(.*?)\*\*.*$/, '$1')
+      .replace(/^(?:片名|标题|title)\s*[:：]\s*/i, '')
+      .trim();
+    lines.splice(first, 1, `# ${raw || '视频脚本'}`);
+    titleAt = first;
+  } else {
+    lines = lines.slice(titleAt);
+  }
+  body = lines.join('\n').trim();
+  if (options.ensurePendingSection === true && !/^##\s+.*(?:待确认|确认事项)/m.test(body)) {
+    body = `${body}\n\n## 待确认事项\n无`;
+  }
+  return body.trim();
+}
+
 /** 只截脚本本体：从第一个「# 」标题起，到末尾；结尾的图片、链接、分隔线与空行丢掉，寒暄不会写进脚本。 */
 export function captureScriptBody(text: any) {
   const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');

@@ -166,9 +166,9 @@ Windows解压目录安装在更新时出现空目录/locale缺失：先核对成
 
 结构维护：生成与续拍共用workflow/segment-executor.ts的executeSegmentPlan，仅请求构造、时长规划和方向游标保留在各工具；每次成功、查询不明、原始请求及onCreated仍先落盘，暂停不在工具内部弹审核。结果文案、媒体元信息与交付守卫统一读取workflow/result-state.ts；断点由validatePauseRecord验证，兼容无version及旧可选字段，损坏时保留文件并停止。进度只负责运行中的视频，tool-result独立切换成果预览。设置保存/重置/控件由settings-actions复用；测试用module-test-api导入源码，不按打包函数名或缩进截取代码，成品入口另有整包烟测。
 
-需求时长不得默认15秒。video_project.prepare只在用户已明确时传duration，否则由duration-choice弹15/30/45/60秒和自定义，选自定义后用无选项问题输入4–120整数秒。取消/未答/保存失败保持pending，不进入角色图、脚本或视频。时长绑定项目，已有审核时长兼容沿用，修改后重审；review核对完整目标时长，续拍为本次新增总时长。
+需求时长不得默认15秒。video_project.prepare只在用户已明确时传duration，否则由duration-choice弹15/30/45/60秒和自定义；普通短片自定义范围为4–60秒，更长内容走专业film_project。prepare同时要求用户已确认的ratio和resolution并保存唯一分段计划。取消/未答/保存失败保持pending，不进入角色图、脚本或视频。时长、画幅或清晰度绑定项目，修改后清旧分镜与旧审核；review和生成均核对同一计划，续拍为本次新增总时长。
 
-时长与完善创意同轮询问：先用一次ask_user_question分别列出完善/方向、时长、画幅、清晰度的缺失项；时长15/30/45/60秒及自定义，等回答后prepare传确认duration。prepare内询问仅作遗漏兜底，不能让“先prepare”把时长拆到创意之后。
+时长与完善创意同轮询问：先用一次ask_user_question分别列出完善/方向、时长、画幅、清晰度的缺失项；时长15/30/45/60秒及自定义，等回答后prepare同时传确认的duration、ratio和resolution。prepare内询问仅作遗漏兜底，不能让“先prepare”把规格拆到创意之后，也不能只保存时长而等到生成时再换画幅。
 
 创意完整也要确认是否完善：与缺失规格同轮询问，已明确选择不重复问。完善只补原意细节，不改主题、人物关系、核心情节或结尾；实质改动须另获同意。
 

@@ -48,7 +48,7 @@ test('an existing prompt registration reads current configuration on each reques
   assert.equal(section.text(other),before,'会话之间不串阶段');
   await assert.rejects(tools.get('film_project').execute({action:'compile',projectId:created.project_id,expectedRevision:created.revision,ratio:'16:9',resolution:'720p'},current));
   assert.equal(section.text(current),creationPrompt,'失败的编译不切换阶段');
-  await tools.get('video_project').execute({action:'prepare',subjectType:'scenery',duration:30},current);
+  await tools.get('video_project').execute({action:'prepare',subjectType:'scenery',duration:30,ratio:'16:9',resolution:'720p'},current);
   assert.match(section.text(current),/· 续拍估价口径：/,'进入制作后恢复制作规则');
   await tools.get('film_project').execute({action:'read',projectId:created.project_id,responseMode:'compact'},current);
   assert.equal(section.text(current),creationPrompt,'恢复创作项目后重新加载创作规则');

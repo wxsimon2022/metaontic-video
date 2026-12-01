@@ -1,27 +1,31 @@
 import { snapshotConfig, resolveTextApiKey, resolveTextModel } from '../providers/connection.js';
 import { writeScript } from '../providers/text.js';
-import { MAX_TOTAL_SECONDS, MIN_SECONDS } from '../config.js';
-import { clampInteger } from '../../../shared/utils/validation.js';
+import { MIN_SECONDS } from '../config.js';
 import { appendRequestLog } from '../../../shared/utils/logging.js';
 import { diagnosticError } from '../../../shared/utils/timing.js';
+import { readProject } from '../workflow/project.js';
+import { normalizeScriptContract } from '../workflow/script-capture.js';
+import { validateStoryboardPlan } from '../workflow/storyboard-shots.js';
+import { buildProjectPlanning, normalizeProjectRatio } from '../workflow/project-spec.js';
 
 /** 使用插件设置的文本模型生成脚本；文本调用按渠道实际用量计费，不单独弹费用审批。 */
 export function scriptTool(config: any) {
   return {
     name: 'video_script',
-    description: '调用插件设置页选定的文本模型生成视频脚本与分镜草稿，不弹文本调用审批；普通对话仍由当前会话模型处理。按文本模型渠道实际用量计费。只生成草稿，不代表脚本已审核或允许生成视频。',
+    description: '在已prepare的普通短片项目里调用插件设置页选定的文本模型生成完整脚本与分镜，不弹文本调用审批；普通对话仍由当前会话模型处理。按文本模型渠道实际用量计费。脚本严格使用项目保存的时长、画幅、清晰度和真实生成计划，输出前会校验分镜表行数与逐段时长；只生成待审核材料，不代表已批准或允许生成视频。',
     parameters: { type: 'object', properties: {
+      projectId: { type: 'string', description: 'video_project(action:prepare)返回的项目ID；脚本计划绑定该项目，不能用另一份时长或画幅覆盖。' },
       idea: { type: 'string', minLength: 1, maxLength: 4000, description: '用户确认后的创意与约束' },
-      totalSeconds: { type: 'integer', minimum: MIN_SECONDS, maximum: MAX_TOTAL_SECONDS },
-      segmentSeconds: { type: 'integer', minimum: 4, maximum: 30 },
+      totalSeconds: { type: 'integer', minimum: MIN_SECONDS, description: '可选，必须与项目已确认时长一致；以项目保存值为准。' },
+      segmentSeconds: { type: 'integer', minimum: 4, maximum: 30, description: '可选；项目会按当前模型真实单段上限归一，传入值不会另建一套计划。' },
       ratio: { type: 'string', enum: ['16:9', '9:16'] },
       workType: { type: 'string', description: '已解析的作品类型/创作 profile 标识' },
-    }, required: ['idea', 'totalSeconds', 'ratio'] },
+    }, required: ['projectId', 'idea'] },
     output: {
       schema: { type: 'object' },
       render(_args: any, value: any) {
-        const header = [`文本模型：${String(value?.model || '未注明')}`, `目标时长：${Number(value?.totalSeconds) || 0} 秒`];
-        if (value?.truncated === true) header.push('警告：模型输出可能被截断，请先检查并补齐脚本。');
+        const plan = Array.isArray(value?.plan) ? value.plan.map((step: any) => `${step.seconds}秒`).join(' + ') : '';
+        const header = [`文本模型：${String(value?.model || '未注明')}`, `目标时长：${Number(value?.totalSeconds) || 0} 秒`, `生成计划：${plan || '未注明'}`, `画幅/清晰度：${String(value?.ratio || '')} / ${String(value?.resolution || '')}`];
         return [{ type: 'text', text: `${header.join('\n')}\n\n${String(value?.script || '')}` }];
       },
     },
@@ -30,24 +34,56 @@ export function scriptTool(config: any) {
       const live = snapshotConfig(config);
       const model = resolveTextModel(live);
       if (!resolveTextApiKey(live)) throw new Error('插件设置里的文本模型 API密钥未配置，请先到设置页填写并保存。');
-      const totalSeconds = clampInteger(args.totalSeconds, MIN_SECONDS, MAX_TOTAL_SECONDS, 0);
-      if (totalSeconds < MIN_SECONDS) throw new Error(`视频时长须为${MIN_SECONDS}–${MAX_TOTAL_SECONDS}秒整数。`);
-      if (!['16:9', '9:16'].includes(args.ratio)) throw new Error('画幅仅支持16:9或9:16。');
-      const segmentSeconds = clampInteger(args.segmentSeconds, 4, 30, 15);
+      const project = await readProject(args.projectId, exec);
+      if (project.filmSource) throw new Error('专业项目不使用video_script；请按film_project当前角色任务创作并submit。');
+      let planning = project.planning;
+      if (!planning) {
+        const spec = project.approved?.specification;
+        if (!spec || project.duration == null) throw new Error('项目还没有已确认的时长、画幅和清晰度，请先重新调用video_project(action:prepare)。');
+        planning = buildProjectPlanning(live, { ...spec, duration: project.duration });
+      }
+      if (args.totalSeconds != null && Number(args.totalSeconds) !== Number(planning.duration)) {
+        throw new Error(`脚本时长${args.totalSeconds}秒与项目已确认的${planning.duration}秒不一致，请先重新prepare并审核变更。`);
+      }
+      if (args.ratio != null && normalizeProjectRatio(args.ratio) !== planning.ratio) {
+        throw new Error(`脚本画幅${args.ratio}与项目已确认的${planning.ratio}不一致，请先重新prepare并审核变更。`);
+      }
+      const totalSeconds = planning.duration;
+      const ratio = planning.ratio;
+      const resolution = planning.resolution;
+      const workType = String(args.workType || planning.workType || '').trim();
       const startedAt = Date.now();
       try {
         const result = await writeScript(live, {
           idea: args.idea,
           totalSeconds,
-          segmentSeconds,
-          segments: Math.max(1, Math.ceil(totalSeconds / segmentSeconds)),
-          ratio: args.ratio,
-          ...(args.workType ? { work_type: args.workType } : {}),
+          segmentSeconds: planning.segmentSeconds,
+          plan: planning.steps,
+          segments: planning.steps.length,
+          ratio,
+          resolution,
+          ...(workType ? { work_type: workType } : {}),
         }, { signal: exec?.signal });
         await appendRequestLog({ event: 'text_model_done', action: 'conversation_script', model: result.model || model,
           elapsedMs: Date.now() - startedAt, characters: result.characters, truncated: result.truncated === true }).catch(() => {});
-        return { script: result.script, model: result.model || model, usage: result.usage,
-          totalSeconds, segmentSeconds, segments: Math.max(1, Math.ceil(totalSeconds / segmentSeconds)), truncated: result.truncated === true };
+        if (result.truncated) {
+          throw new Error('文本模型输出已被截断，脚本分镜不完整，不能进入分镜或审核。本次未交付半截脚本；请重新生成。更长内容请使用专业 film_project 分章流程。');
+        }
+        const script = normalizeScriptContract(result.script, { ensurePendingSection: true });
+        validateStoryboardPlan(script, planning.steps, totalSeconds);
+        return {
+          projectId: project.id,
+          script,
+          model: result.model || model,
+          usage: result.usage,
+          totalSeconds,
+          segmentSeconds: planning.segmentSeconds,
+          segments: planning.steps.length,
+          plan: planning.steps,
+          ratio,
+          resolution,
+          truncated: false,
+        };
       } catch (error) {
         await appendRequestLog({ event: 'text_model_failed', action: 'conversation_script', model,
           elapsedMs: Date.now() - startedAt, ...diagnosticError(error) }).catch(() => {});

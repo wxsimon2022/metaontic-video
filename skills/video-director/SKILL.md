@@ -10,6 +10,7 @@ description: 用于视频创意、故事剧本、分镜、逐镜提示词及视�
 技能提供做法；film_project管理专业阶段、资产、版本和批准；video_project管理实际制作审核，视频工具管理调用费用与分段执行。它们不是独立模型，工具返回才是保存、批准、调用与完成的证据。
 
 - 新建15–60秒短片默认用video_project直接制作：需求一次确认，video_script生成完整方案，展示脚本、分镜示意图与估价后review一次，再由生成工具确认费用。不要默认创建film_project，不额外弹创意/剧本批准。
+- 普通项目先调用video_project(action:"prepare", subjectType, duration, ratio, resolution)锁定时长、画幅、清晰度和唯一分段计划；后续video_script(projectId, idea)与storyboard都沿用该计划。改时长、画幅或清晰度必须重新prepare，旧分镜与旧审核自动失效。
 - 超过60秒、用户明确要求专业分阶段或独立终审、已有film_project续作：先create或read，再next取得当前角色和输入。保留专业批准与分章，不把旧项目静默切换。
 - 已有项目先read并沿用ID与已确认版本；不自动迁移普通video_project、丢失记录或重做已有视频。
 - 4–14秒或用户明确只要快速草案：可使用普通流程，仍按相同编剧方法写；草案不等于获批剧本或制作授权。
@@ -65,7 +66,7 @@ export返回JSON、可读Markdown和版本清单，包括真实存储引用与SH
 
 ## 制作与诊断补充
 
-- 分镜示意图统一用video_project(action:"storyboard",captureScript:true,scriptPath)免费本地渲染；正文只写一次脚本，不手写绘图程序，展示返回图片再review。
+- 分镜示意图统一用video_project(action:"storyboard",captureScript:true,scriptPath, toolName)免费本地渲染；正文只写一次脚本，不手写绘图程序，展示返回图片再review。普通生成要求分镜表行数、逐行秒数与项目计划严格一致；续拍传toolName:"video_extend"。
 - 编译后的专业提示词、分段及规格已绑定制作项目；不改写后绕过专业审查，冲突返回film_project修订、重审和compile。
 - 默认连续续拍；用户明确选择独立镜头才保存production_strategy="independent_shots"。每镜独立计费、无上一段视频输入，估价传相同productionStrategy/shotDurations；逐镜审核、resume和费用确认不省略。独立镜头不保证人物一致，优先使用获批参考图。全局firstFrameUrl/lastFrameUrl只绑定全片首镜/末镜；逐镜首尾帧通过与shotDurations等长的shotFrames设置，无素材填{}，不能将首镜画面提升为全镜人物参考；改素材重新制作审核。
 - 新项目quality_policy="evidence_v1"：创意提供purpose/visual_evidence，场次提供scene_goal/key_actions/entry_state/exit_state；终审score_evidence逐维提供依据，theme_evidence关联scene_id和可见行动/声音。超时风险由budget_checks记录处理依据，不把估算当绝对口速或艺术判定。

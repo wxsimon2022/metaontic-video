@@ -35,7 +35,8 @@ async function fixture(run) {
   };
   const spec={prompt:'清晨湖面',duration:5,ratio:'16:9',resolution:'480p',merge:false};
   const script=path.join(dir,'script.md');let image=path.join(dir,'storyboard.svg');
-  await writeFile(script,'# 湖面\n清晨的湖面，镜头缓缓推进。\n费用预估：按渠道实际调用。');await writeFile(image,'<svg/>');
+  const storyboard=(rows='| 1 | 0–5秒 | 清晨的湖面，镜头缓缓推进 |')=>`# 湖面\n\n## 分镜表\n\n| 镜号 | 时间 | 画面 |\n| --- | --- | --- |\n${rows}\n\n## 费用预估\n按渠道实际调用。`;
+  await writeFile(script,storyboard());await writeFile(image,'<svg/>');
   async function show(body=true){
     if(body && currentProject){const board=await project.execute({action:'storyboard',projectId:currentProject,scriptPath:script},exec);image=board.path;}
     for(const observer of observers)await observer(exec.agent.session,{type:'tool/call',data:{turn:1,name:'video_project'}});
@@ -44,9 +45,9 @@ async function fixture(run) {
   }
   const say=async text=>{for(const observer of observers)await observer(exec.agent.session,{type:'assistant/message',data:{turn:1,message:{content:[{type:'text',text}]}}});};
   const project=tools.get('video_project');
-  async function prepare(subjectType='scenery'){const result=await project.execute({action:'prepare',subjectType,duration:spec.duration},exec);currentProject=result.projectId;return result;}
+  async function prepare(subjectType='scenery'){const result=await project.execute({action:'prepare',subjectType,duration:spec.duration,ratio:spec.ratio,resolution:spec.resolution},exec);currentProject=result.projectId;return result;}
   async function review(id,extra={}){await show();return project.execute({action:'review',projectId:id,scriptPath:script,toolName:'video_generate',specification:spec,...extra},exec);}
-  try {await run({dir,config,tools,exec,answers,spec,script,image,project,prepare,review,show,say,gate:x=>gate(x,()=>null),get asks(){return asks;},get posts(){return posts;}});}
+  try {await run({dir,config,tools,exec,answers,spec,script,image,storyboard,project,prepare,review,show,say,gate:x=>gate(x,()=>null),get asks(){return asks;},get posts(){return posts;}});}
   finally{dispose();globalThis.fetch=oldFetch;if(oldHome===undefined)delete process.env.DSH_HOME;else process.env.DSH_HOME=oldHome;await rm(dir,{recursive:true,force:true});}
 }
 
@@ -87,11 +88,13 @@ test('review requires full script and inline storyboard, not a summary or file p
 }));
 
 test('脚本只在正文生成一次：storyboard 落盘并渲染示意图，review 直接放行',()=>fixture(async h=>{
+  h.spec.duration=20;
+  h.spec.segmentPrompts=['清晨天台的城市天际线','前台接待与行李特写'];
   const p=await h.prepare();
   // 这一版脚本只出现在用户可见正文里，没有用写文件工具写 script.md。
   const body=['# 青旅晨光','','清晨的天台，镜头缓慢推近。','','## 分镜表','',
     '| 镜号 | 镜别 | 运镜 | 画面 | 时长 | 台词 |','| --- | --- | --- | --- | --- | --- |',
-    '| 1 | 远景 | 缓慢推近 | 清晨天台的城市天际线，薄雾里亮起第一盏灯 | 5秒 | — |',
+    '| 1 | 远景 | 缓慢推近 | 清晨天台的城市天际线，薄雾里亮起第一盏灯 | 15秒 | — |',
     '| 2 | 近景 | 固定 | 前台接待与行李特写 | 5秒 | 欢迎回来 |','','## 费用预估','按渠道账单结算。'].join('\n');
   await h.say(body);
   const board=await h.project.execute({action:'storyboard',projectId:p.projectId,scriptPath:h.script,captureScript:true},h.exec);
@@ -124,7 +127,7 @@ test('changes while waiting for review cannot approve a different script',()=>fi
 test('character route is prepared early, survives edits and differs across projects',()=>fixture(async h=>{
   h.answers.character='直接文生视频';const p=await h.prepare('fixed_subject');assert.equal(p.choice,'text_only');assert.equal(h.asks,1);
   await h.project.execute({action:'prepare',projectId:p.projectId},h.exec);assert.equal(h.asks,1);
-  h.spec.prompt='改提示词';h.spec.resolution='720p';await h.review(p.projectId);assert.equal(h.asks,2,'only review asks again');
+  h.spec.prompt='改提示词';await h.review(p.projectId);assert.equal(h.asks,2,'only review asks again');
   const next=await h.prepare('fixed_subject');assert.notEqual(next.projectId,p.projectId);assert.equal(h.asks,3);
 }));
 
@@ -173,6 +176,7 @@ test('initial generation cannot omit the confirmed duration and fall back to 15 
 
 test('extension review rejects oversize seconds and accepts an explicit equal-length multisegment plan',()=>fixture(async h=>{
  h.config.model='seedance-2.5';h.spec.duration=45;
+ await writeFile(h.script,h.storyboard('| 1 | 0–30秒 | 湖面远景 |\n| 2 | 0–15秒 | 湖面近景 |'));
  const p=await h.prepare();
  await assert.rejects(h.review(p.projectId,{toolName:'video_extend'}),/不会自动缩短/);
  h.spec.duration=15;h.spec.segments=3;
@@ -182,7 +186,7 @@ test('extension review rejects oversize seconds and accepts an explicit equal-le
 
  test('待确认事项必须先答复并落实到新版，不能以脚本通过代替',()=>fixture(async h=>{
   const p=await h.prepare();
-  await writeFile(h.script,'# 湖面\n## 待确认事项\n1. 是否使用真实人物姓名？\n## 费用预估\n按实际账单。');
+  await writeFile(h.script,'# 湖面\n\n## 分镜表\n\n| 镜号 | 时间 | 画面 |\n| --- | --- | --- |\n| 1 | 0–5秒 | 清晨的湖面 |\n\n## 待确认事项\n1. 是否使用真实人物姓名？\n## 费用预估\n按实际账单。');
   const result=await h.review(p.projectId);
   assert.equal(result.status,'blocked');
   assert.deepEqual(result.pendingQuestions,['是否使用真实人物姓名？']);
@@ -194,7 +198,7 @@ test('extension review rejects oversize seconds and accepts an explicit equal-le
 test('review复用已保存脚本，不从累计旧正文覆盖修订内容',()=>fixture(async h=>{
   const p=await h.prepare();
   await h.say('# 旧稿\n'+ '旧内容。'.repeat(60));
-  const revised='# 当前稿\n'+ '晨光照亮湖面。'.repeat(60);
+  const revised=h.storyboard('| 1 | 0–5秒 | 晨光照亮湖面 |')+'\n'+'晨光照亮湖面。'.repeat(60);
   await writeFile(h.script,revised);
   await h.show();
   await h.project.execute({action:'review',projectId:p.projectId,scriptPath:h.script,specification:h.spec,captureScript:true},h.exec);
@@ -204,7 +208,7 @@ test('review复用已保存脚本，不从累计旧正文覆盖修订内容',()=
 test('多版正文只捕获最新完整稿，示意图消息不拼入脚本',()=>fixture(async h=>{
   const p=await h.prepare();
   await h.say('# 第一版\n'+'旧稿。'.repeat(80));
-  const latest='# 第二版\n'+'新稿湖面晨光。'.repeat(60);
+  const latest='# 第二版\n\n## 分镜表\n\n| 镜号 | 时间 | 画面 |\n| --- | --- | --- |\n| 1 | 0–5秒 | 新稿湖面晨光 |\n\n'+'新稿湖面晨光。'.repeat(60);
   await h.say(latest);
   await h.say('正在准备分镜。');
   await h.project.execute({action:'storyboard',projectId:p.projectId,scriptPath:h.script,captureScript:true},h.exec);

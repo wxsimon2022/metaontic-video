@@ -240,7 +240,7 @@ test('video project status reports stale source or model despite unchanged local
  try {
   const exec={agent:{session:{id:'stale-source'}}},config={model};
   const video=await api.createProject(exec,'scenery');
-  const sourcePath=path.join(home,'film.json'),scriptPath=path.join(home,'script.md');await writeFile(scriptPath,'批准的完整剧本');
+  const sourcePath=path.join(home,'film.json'),scriptPath=path.join(home,'script.md');await writeFile(scriptPath,'# 批准的完整剧本\n\n| 镜号 | 时间 | 画面 |\n| --- | --- | --- |\n| 1 | 0–15秒 | 杯子沿桌面移动 |');
   const source={revision:7,production:{source_revision:7,videoProjectId:video.id,specification:spec}};
   await writeFile(sourcePath,JSON.stringify(source));
   video.filmSource={path:sourcePath,revision:7,plan_digest:api.productionDigest(spec),model_name:model};

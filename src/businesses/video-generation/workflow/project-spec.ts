@@ -1,0 +1,135 @@
+/** 项目制作规格与真实生成计划：脚本、估价、审核和执行共用这一份快照。 */
+import { MAX_ORDINARY_SECONDS, normalizeResolution } from '../config.js';
+import { resolveModel } from '../providers/connection.js';
+import { resolveTargetPlan } from './planning.js';
+
+export type ProductionStep = { kind: 'generate' | 'extend'; seconds: number };
+export type ProjectPlanning = {
+  version: 1;
+  duration: number;
+  ratio: '16:9' | '9:16';
+  resolution: '480p' | '720p';
+  workType?: string;
+  segmentSeconds: number;
+  model: string;
+  steps: ProductionStep[];
+  createdAt: string;
+};
+
+export function normalizeProjectRatio(value: any): '16:9' | '9:16' | '' {
+  const text = String(value ?? '').trim().toLowerCase().replace(/\s+/g, '');
+  if (['16:9', '16：9', '横屏', '横版', 'landscape'].includes(text)) return '16:9';
+  if (['9:16', '9：16', '竖屏', '竖版', 'portrait'].includes(text)) return '9:16';
+  return '';
+}
+
+export function assertOrdinaryDuration(duration: number) {
+  if (duration > MAX_ORDINARY_SECONDS) {
+    throw new Error(`普通短片最长${MAX_ORDINARY_SECONDS}秒；更长的视频请使用专业 film_project 流程按章节/场次制作。`);
+  }
+}
+
+export function sameProductionPlan(left: any[] = [], right: any[] = []) {
+  return left.length === right.length && left.every((step, index) => step?.kind === right[index]?.kind && Number(step?.seconds) === Number(right[index]?.seconds));
+}
+
+/** 由已确认规格生成唯一计划；超过单段上限时与真实生成同样拆成直出+续拍。 */
+export function buildProjectPlanning(config: any, input: any): ProjectPlanning {
+  const duration = Number(input?.duration);
+  if (!Number.isSafeInteger(duration) || duration < 4) throw new Error('视频时长须为已确认的整数秒。');
+  const ratio = normalizeProjectRatio(input?.ratio);
+  if (!ratio) throw new Error('请先由用户确认16:9或9:16画幅，再创建制作计划。');
+  const resolution = normalizeResolution(input?.resolution) as '480p' | '720p' | '';
+  if (!resolution) throw new Error('请先由用户确认480P或720P清晰度，再创建制作计划。');
+  const target = resolveTargetPlan(config, {
+    duration,
+    ...(input?.segmentSeconds == null ? {} : { segmentSeconds: input.segmentSeconds }),
+  });
+  if (target.total !== duration) throw new Error(`当前模型无法按已确认时长排满计划：目标${duration}秒，实际${target.total}秒。`);
+  const workType = String(input?.workType ?? '').trim();
+  return {
+    version: 1,
+    duration,
+    ratio,
+    resolution,
+    ...(workType ? { workType } : {}),
+    segmentSeconds: target.segmentSeconds,
+    model: resolveModel(config),
+    steps: target.plan.map((step: any) => ({ kind: step.kind as ProductionStep['kind'], seconds: Number(step.seconds) })),
+    createdAt: new Date().toISOString(),
+  };
+}
+
+/** 计划变化就清掉旧审核和分镜，避免旧材料继续对应新时长或画幅。 */
+export function replaceProjectPlanning(project: any, planning: ProjectPlanning) {
+  const previous = project.planning;
+  project.planning = planning;
+  if (previous && previous.duration === planning.duration && previous.ratio === planning.ratio
+    && previous.resolution === planning.resolution && previous.workType === planning.workType
+    && previous.model === planning.model && sameProductionPlan(previous.steps, planning.steps)) return false;
+  project.approved = null;
+  project.storyboard = null;
+  return true;
+}
+
+/** 专业编译项目没有普通 planning；从编译源推导同一套段边界，供分镜和审核校验。 */
+export function planningFromCompiledSource(source: any): ProjectPlanning | null {
+  const production = source?.production;
+  const spec = production?.specification;
+  if (!production || !spec) return null;
+  let steps: ProductionStep[] = [];
+  if (Array.isArray(spec.shotDurations) && spec.productionStrategy === 'independent_shots') {
+    steps = spec.shotDurations.map(seconds => ({ kind: 'generate' as const, seconds: Number(seconds) }));
+  } else if (Array.isArray(production.segments)) {
+    steps = production.segments.map((segment: any) => ({
+      kind: Number(segment?.index) > 1 ? 'extend' as const : 'generate' as const,
+      seconds: (Number(segment?.end_ms) - Number(segment?.start_ms)) / 1000,
+    }));
+  } else if (Array.isArray(spec.segmentPrompts)) {
+    const total = Number(spec.duration);
+    steps = spec.segmentPrompts.length === 1 ? [{ kind: 'generate', seconds: total }] : [];
+  }
+  if (!steps.length || steps.some(step => !Number.isFinite(step.seconds) || step.seconds <= 0)) return null;
+  return {
+    version: 1,
+    duration: steps.reduce((sum, step) => sum + step.seconds, 0),
+    ratio: normalizeProjectRatio(spec.ratio) as '16:9' | '9:16',
+    resolution: normalizeResolution(spec.resolution) as '480p' | '720p',
+    ...(source?.project_spec?.work_type ? { workType: String(source.project_spec.work_type) } : {}),
+    segmentSeconds: Math.max(...steps.map(step => step.seconds)),
+    model: String(spec.model || ''),
+    steps,
+    createdAt: String(production.createdAt || new Date().toISOString()),
+  };
+}
+
+/** 编译结果本身就是已审核的生成计划；绑定项目时直接落盘，避免后续再推一套脚本计划。 */
+export function planningFromCompiledPlan(plan: any, source: any = null): ProjectPlanning | null {
+  const spec = plan?.specification;
+  if (!spec) return planningFromCompiledSource(source);
+  const independent = (spec.productionStrategy ?? plan?.strategy) === 'independent_shots';
+  let steps: ProductionStep[] = [];
+  if (independent && Array.isArray(spec.shotDurations)) {
+    steps = spec.shotDurations.map((seconds: any) => ({ kind: 'generate' as const, seconds: Number(seconds) }));
+  } else if (Array.isArray(plan?.segments)) {
+    steps = plan.segments.map((segment: any, index: number) => ({
+      kind: index === 0 ? 'generate' as const : 'extend' as const,
+      seconds: (Number(segment?.end_ms) - Number(segment?.start_ms)) / 1000,
+    }));
+  }
+  if (!steps.length || steps.some(step => !Number.isFinite(step.seconds) || step.seconds <= 0)) return planningFromCompiledSource(source);
+  const ratio = normalizeProjectRatio(spec.ratio);
+  const resolution = normalizeResolution(spec.resolution) as '480p' | '720p' | '';
+  if (!ratio || !resolution) return planningFromCompiledSource(source);
+  return {
+    version: 1,
+    duration: steps.reduce((sum, step) => sum + step.seconds, 0),
+    ratio,
+    resolution,
+    ...(source?.project_spec?.work_type ? { workType: String(source.project_spec.work_type) } : {}),
+    segmentSeconds: Math.max(...steps.map(step => step.seconds)),
+    model: String(plan?.model_name || spec.model || ''),
+    steps,
+    createdAt: new Date().toISOString(),
+  };
+}

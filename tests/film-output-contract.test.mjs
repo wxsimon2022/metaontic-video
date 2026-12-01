@@ -28,7 +28,9 @@ test('review blockage supplies canonical saved text and original bound image; re
  const home=await mkdtemp(path.join(tmpdir(),'review repair ')),old=process.env.DSH_HOME;process.env.DSH_HOME=home;
  try{
   const exec={agent:{session:{id:'repair',header:{cwd:home}}}};
-  const project=await workflow.createProject(exec,'scenery');project.duration=15;project.choice='not_needed';await workflow.writeProject(project);
+  const project=await workflow.createProject(exec,'scenery');project.duration=15;project.choice='not_needed';
+  project.planning={version:1,duration:15,ratio:'16:9',resolution:'720p',segmentSeconds:15,model:'',steps:[{kind:'generate',seconds:15}],createdAt:new Date().toISOString()};
+  await workflow.writeProject(project);
   const guard=workflow.createStoryboardReviewGuard({log:async()=>{}});
   const spec={prompt:'河边',duration:15,ratio:'16:9',resolution:'720p'};
   let asks=0;const tool=workflow.projectTool({},{get:()=>({ask:async()=>{asks++;return {answers:[{id:'script_review',selected:['脚本通过']}]};}})},guard,Object.fromEntries(Object.keys(spec).map(k=>[k,{}])),{});

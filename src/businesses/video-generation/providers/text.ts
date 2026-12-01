@@ -1,5 +1,6 @@
 import { writingProfileInstructions } from '../../film-production/profiles/index.js';
 import { SCRIPT_GENERATION_GUIDANCE } from '../prompts/script-generation.js';
+import { normalizeScriptContract } from '../workflow/script-capture.js';
 /** providers/text：写脚本用的文本模型。走与视频同一个中转站的 OpenAI 兼容 /v1/chat/completions，
  *  同一把 API密钥；只负责把一段想法写成剧本与分镜表，不参与视频/图片生成，也不代替分镜解析。 */
 import { assertConfigured, resolveApiKey, resolveBaseUrl, resolveTextModel, textConfig } from './connection.js';
@@ -20,8 +21,12 @@ export function stripFence(text: any) {
 
 /** 按作品时长组装专用写作规则，避免重复加载整套多角色指导。 */
 export function scriptPrompt(brief: any) {
-  const total = Number(brief?.totalSeconds) || 15, segments = Math.max(1, Number(brief?.segments) || 1);
-  const segmentSeconds = Number(brief?.segmentSeconds) || 15;
+  const planned = Array.isArray(brief?.plan) && brief.plan.length
+    ? brief.plan.map(step => ({ kind: step?.kind === 'extend' ? 'extend' : 'generate', seconds: Number(step?.seconds) }))
+    : Array.from({ length: Math.max(1, Number(brief?.segments) || 1) }, () => ({ kind: 'extend', seconds: Number(brief?.segmentSeconds) || 15 }));
+  if (planned.some(step => !Number.isFinite(step.seconds) || step.seconds <= 0)) throw new Error('脚本分段计划包含无效秒数。');
+  const segments = planned.length;
+  const total = Number(brief?.totalSeconds) || planned.reduce((sum, step) => sum + step.seconds, 0);
   const ratio = String(brief?.ratio || '16:9');
   const idea = String(brief?.idea ?? '').trim().slice(0, MAX_BRIEF_CHARS);
   if (!idea) throw new Error('请先写下想拍什么，再让文本模型写脚本。');
@@ -37,14 +42,16 @@ export function scriptPrompt(brief: any) {
     '本入口只输出完整 Markdown 剧本与制作分镜；不调用 film_project，不输出 JSON、任务信封或“文件已保存”等声明。',
     `【想法】${idea}`,
     `【画幅】${ratio}`,
-    `【时长】${seconds} 秒；${segments} 段，每段约 ${segmentSeconds} 秒。${durationPlan}`,
+    `【时长】${seconds} 秒；固定 ${segments} 个生成段。${durationPlan}`,
+    `【固定分段计划】${planned.map((step, index) => `第${index + 1}段 ${step.seconds} 秒`).join('；')}。脚本分镜表必须严格按这份计划逐段对应，不得自行合并或拆分。`,
     '',
-    '先简要列出片名、核心表达、内容主线、结尾变化和整体基调，不展示内部推演。随后输出「## 故事与场景剧本」，按场次写地点/时间、人物行动、反馈、反应、结果、对白和必要停顿。观察或知识内容须注明事实依据或待核实项。',
-    `随后输出固定表头的 Markdown 分镜表：| 镜号 | 镜别 | 视角 | 运镜 | 画面 | 时长 | 台词 |。分隔行为 | --- | --- | --- | --- | --- | --- | --- |。必须恰好 ${segments} 行，每行对应一个生成段；镜号从1递增，时长合计 ${seconds} 秒。段内可有多个叙事镜头，不因切镜增加生成段。`,
+    '输出契约：正文第一行必须是唯一的一级标题「# 片名」，不得用 front matter、粗体片名、开场寒暄或“以下是脚本”代替。先简要列出核心表达、内容主线、结尾变化和整体基调，不展示内部推演。随后输出「## 故事与场景剧本」，按场次写地点/时间、人物行动、反馈、反应、结果、对白和必要停顿。观察或知识内容须注明事实依据或待核实项。',
+    `随后输出固定表头的 Markdown 分镜表：| 镜号 | 镜别 | 视角 | 运镜 | 画面 | 时长 | 台词 |。分隔行为 | --- | --- | --- | --- | --- | --- | --- |。必须恰好 ${segments} 行，每行对应一个生成段，按上面的固定计划从上到下对应；镜号从1递增，每行时长必须依次为 ${planned.map(step => `${step.seconds}秒`).join('、')}，合计 ${planned.reduce((sum, step) => sum + step.seconds, 0)} 秒。段内可有多个叙事镜头，不因切镜增加生成段。`,
     `景别每格只选远景、全景、中景、近景、特写或大特写之一；视角只选平视、俯视、仰视、主观、过肩、窥视、低角度、高角度、荷兰角、纵深、跟随、环绕、穿越、镜像、微观或广角贴近之一。默认平视和固定机位，仅在有表达理由时变化；不组合互斥视角或添加不存在的机位条件。`,
     '画面写清主体与必要稳定特征、位置/朝向/持物、动作起点→过程→环境或道具反馈→结束状态，以及必要的光线、构图和声音。用“先、随后、最后”说明段内推进；不写“同上”，不堆形容词，不重复展示同一信息。',
     '台词写原话并标明说话人；无对白写“—”。对白自然、完整，不解释画面。预算包括发声、停顿、动作与反应；音画并行不重复计时。环境声、动作声和音乐按需安排，不默认铺满配乐。',
     '开头尽快建立具体动作、问题或观察；结尾以结果、反应或前文细节回收。表后写「## 制作说明」，用2–4条短句交代段间衔接、声音连续性和主要制作风险。',
+    '再写「## 待确认事项」。没有待确认内容时只写“无”；确有问题时逐条列出，不能把问题藏在普通正文段落里。',
     '交稿前检查主题是否能从事件看出、每段是否有新内容、动作和对白是否放得进时长、剧本与分镜是否一致、总时长是否闭合。若长度超出本次输出能力，保持故事完整并提示分章续写，不用重复内容填充。',
     '只输出 Markdown，不解释过程、不寒暄、不用代码块包裹。',
   ].join('\n');
@@ -155,7 +162,7 @@ export async function writeScript(config: any, brief: any, options: any = {}) {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({ model, temperature: 0.6, ...textGenerationPolicy(model), max_tokens: (() => {
-        const requested = options.taskMaxTokens ? Math.min(16000, Math.max(1000, options.taskMaxTokens)) : textMaxTokens(brief?.segments);
+        const requested = options.taskMaxTokens ? Math.min(16000, Math.max(1000, options.taskMaxTokens)) : textMaxTokens(brief?.plan?.length ?? brief?.segments);
         const modelLimit = Number(options.modelProfile?.max_output_tokens ?? options.modelProfile?.maxOutputTokens);
         return Number.isFinite(modelLimit) && modelLimit > 0 ? Math.min(requested, Math.floor(modelLimit)) : requested;
       })(),
@@ -195,7 +202,7 @@ export async function writeScript(config: any, brief: any, options: any = {}) {
     const message = String(error?.message || '请求失败');
     throw new Error(message.startsWith('文本模型') ? message : `文本模型写脚本失败：${message.slice(0, 160)}`);
   } finally { stop(); }
-  const script = stripFence(content);
+  const script = options.taskMessages ? stripFence(content) : normalizeScriptContract(stripFence(content));
   if (!script) {
     const reason = finishReason === 'content_filter' ? '正文被上游内容策略拦截'
       : truncated ? '已达到输出上限，但尚未返回正文'

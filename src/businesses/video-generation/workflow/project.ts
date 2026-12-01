@@ -9,6 +9,7 @@ import { DATA_DIR } from '../../../shared/constants/plugin.js';
 import { ref, resolveResolution } from '../config.js';
 import { resolveBaseUrl, resolveModel, resolveSubmitPath } from '../providers/connection.js';
 import { resumeDirOf, readPauseFile } from './resume.js';
+import { buildProjectPlanning, sameProductionPlan } from './project-spec.js';
 
 const locks = new Set<string>();
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -46,7 +47,7 @@ export async function lockProject(id, fn) {
   try { return await fn(); } finally { locks.delete(id); }
 }
 export async function createProject(exec, subjectType) {
-  const data = { version: 1, id: randomUUID(), owner: sessionOwner(exec), subjectType, choice: '', approved: null };
+  const data = { version: 1, id: randomUUID(), owner: sessionOwner(exec), subjectType, choice: '', approved: null, planning: null, storyboard: null };
   await writeProject(data);
   return data;
 }
@@ -107,6 +108,18 @@ export async function assertProjectApproved(config, exec, args) {
   // 续做时沿用完整审核参数，只覆盖用户本次明确传入的字段。
   const parameters = args.resume ? { ...data.approved.specification, ...args } : candidate;
   if (!matchesProductionApproval(config,data.approved,exec.name,parameters)) throw new Error('制作参数或接入配置已变化，请重新审核脚本和本次完整 specification。');
+  if (!args.resume && exec.name === 'video_generate' && !data.filmSource && data.planning) {
+    const actual = buildProjectPlanning(config, {
+      duration: parameters.duration,
+      ratio: parameters.ratio,
+      resolution: parameters.resolution,
+      segmentSeconds: parameters.segmentSeconds,
+      workType: data.planning.workType,
+    });
+    if (!sameProductionPlan(actual.steps, data.planning.steps)) {
+      throw new Error('实际生成计划与项目脚本计划不一致，请回到video_project重新prepare、展示新分镜并审核。');
+    }
+  }
   if (data.choice === 'generate_first' && !hasProjectImages(parameters)) throw new Error('请先生成或提供角色图、展示审核后再制作。');
 }
 export async function projectCharacterGate(_config, exec, args) {

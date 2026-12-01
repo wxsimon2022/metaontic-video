@@ -179,9 +179,9 @@ for (const mode of ['metaontic', 'volcengine']) test(`${mode}: bundled tools sub
     const exec = { callId: 'test-call', agent: {session:{id:'integration',header:{cwd:directory}}} };
     async function reviewed(name, supplied) {
       const spec = {ratio:'9:16',resolution:'720p',...supplied};
-      const project = await host.tools.get('video_project').execute({action:'prepare',subjectType:'scenery',duration:spec.duration*(name==='video_extend'?(spec.segments||1):1)},exec);
+      const project = await host.tools.get('video_project').execute({action:'prepare',subjectType:'scenery',duration:spec.duration*(name==='video_extend'?(spec.segments||1):1),ratio:spec.ratio,resolution:spec.resolution},exec);
       const scriptPath=path.join(directory,project.projectId+'.md');
-      const body='Script '+spec.prompt+'\n| 镜头 | 时间 | 画面 |\n| --- | --- | --- |\n| 1 | 0–5秒 | 海边 |';
+      const body=['Script '+spec.prompt,'','| 镜号 | 时间 | 画面 |','| --- | --- | --- |',...project.planning.steps.map((step,index)=>`| ${index+1} | 0–${step.seconds}秒 | 海边第${index+1}段 |`)].join('\n');
       await writeFile(scriptPath,body);
       const board=await host.tools.get('video_project').execute({action:'storyboard',projectId:project.projectId,scriptPath},exec);
       const image=board.path;
@@ -310,7 +310,7 @@ test('removed canvas ignores legacy config and ordinary projects work without it
   assert.equal(host.tools.has('video_canvas'),false);
   const view=await host.tools.get('video_config').execute({action:'get'});
   assert.equal(view.stored.canvasEnabled,undefined);assert.equal(view.effective.canvasEnabled,undefined);assert.equal(view.effective.autoCreateCanvas,undefined);
-  const result=await host.tools.get('video_project').execute({action:'prepare',subjectType:'scenery',duration:15},{agent:{session:{id:'hidden-canvas',header:{cwd:home}}}});
+  const result=await host.tools.get('video_project').execute({action:'prepare',subjectType:'scenery',duration:15,ratio:'9:16',resolution:'720p'},{agent:{session:{id:'hidden-canvas',header:{cwd:home}}}});
   assert.equal(result.status,'prepared');assert.equal(result.canvasProject,undefined);
   assert.equal(host.tools.get('video_generate').parameters.properties.canvas,undefined);
   assert.equal(config.canvasEnabled,true);assert.equal(config.autoCreateCanvas,true);
