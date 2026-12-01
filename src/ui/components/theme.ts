@@ -24,11 +24,12 @@ const TOKENS = {
       /* 仅收紧包含本插件设置的宿主详情区，不依赖宿主生成的 CSS 类名。 */
       div:has(> section[data-plugin-config] .mov-page) { margin-top: 12px; gap: 16px; }
       /* 整页纵向排布：块与块之间统一 16px，比一整片表单好扫 */
-      .mov-page { display: flex; flex-direction: column; gap: 24px; padding: 0; color: ${TOKENS.text}; }
+      .mov-page { display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: 960px; margin: 0 auto; padding: 0; color: ${TOKENS.text}; }
       /* 分组靠留白和分割线组织，不再把每组内容装进一张卡片 */
       .mov-section { display: flex; flex-direction: column; gap: 16px; padding: 20px 0; border: 0; border-bottom: 1px solid ${TOKENS.border}; border-radius: 0; background: transparent; }
       .mov-section:first-of-type { padding-top: 0; }
-      .mov-interface .mov-grid { grid-template-columns: minmax(0, 1fr); }
+      .mov-interface { border-bottom: 0; padding-bottom: 0; }
+      .mov-interface .mov-grid { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
       .mov-model-card { background: ${TOKENS.cardFill}; }
       .mov-advanced { display: block; }
       .mov-advanced-toggle { cursor: pointer; font-size: 14px; font-weight: 600; color: ${TOKENS.text}; }
@@ -46,6 +47,10 @@ const TOKENS = {
 
       @container (max-width: 480px) { .mov-advanced-body .mov-grid { grid-template-columns: minmax(0, 1fr); } .mov-advanced-group .mov-label { min-height: 0; } }
       .mov-advanced { container-type: inline-size; }
+      .mov-section-head { display: flex; align-items: center; gap: 16px; min-width: 0; }
+      .mov-section-head::after { content: ""; flex: 1 1 auto; height: 1px; background: ${TOKENS.border}; }
+      .mov-section-head > .mov-section-title { flex: 0 0 auto; }
+      .mov-section-head > .mov-section-title::after { display: none; }
       .mov-section-title { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; line-height: 1.4; color: ${TOKENS.text}; }
       .mov-section-title::after { content: ""; flex: 1 1 auto; height: 1px; background: ${TOKENS.border}; }
       /* 两列自适应：单列至少 240px，窄面板自动落成一列 */
@@ -56,10 +61,12 @@ const TOKENS = {
       @container (max-width: 480px) { .mov-parameter-group .mov-grid { grid-template-columns: minmax(0, 1fr); } }
       .mov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px 20px; }
       .mov-field { display: flex; flex-direction: column; min-width: 0; }
-      .mov-model-settings { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+      .mov-model-settings { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 16px; border: 1px solid ${TOKENS.border}; border-radius: 10px; background: var(--dsw-alias-settings-card-fill, transparent); }
       .mov-model-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
       .mov-model-grid-single { grid-template-columns: minmax(0, 1fr); }
-      .mov-model-card { display: flex; flex-direction: column; gap: 12px; padding: 16px 0 0; border: 0; border-top: 1px solid ${TOKENS.border}; border-radius: 0; background: transparent; min-width: 0; }
+      .mov-model-settings > .mov-model-grid { padding-top: 16px; border-top: 1px solid ${TOKENS.border}; }
+      .mov-model-settings > .mov-model-card { padding-top: 16px; border-top: 1px solid ${TOKENS.border}; }
+      .mov-model-card { display: flex; flex-direction: column; gap: 12px; padding: 0; border: 0; border-radius: 0; background: transparent; min-width: 0; }
       .mov-parameter-group > .mov-card { border: 0; padding: 0; background: transparent; }
       @container (max-width: 600px) { .mov-model-grid { grid-template-columns: minmax(0, 1fr); } }
 

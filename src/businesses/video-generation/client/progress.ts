@@ -3,6 +3,12 @@ export function estimatedVideoWait(duration) {
     // 5 秒视频约 120 秒，15 秒视频约 150 秒；其他时长按同一斜率估算。
     return Number.isFinite(seconds) && seconds > 0 ? 105 + seconds * 3 : 180;
 }
+/** 参考进度：按预估耗时平滑推进，最高停在 96%，不冒充上游完成度。 */
+export function estimatedVideoProgress(elapsed, duration) {
+    const seconds = Math.max(0, Number(elapsed) || 0);
+    const wait = estimatedVideoWait(duration);
+    return Math.min(96, Math.max(4, Math.floor(seconds / wait * 100)));
+}
 /** Read active video calls from the current session, including nested dispatch calls. */
 export function activeVideoCalls(chat) {
     const calls = [];
@@ -88,6 +94,7 @@ export function createVideoProgress({ React, h, TOKENS }: any) {
         const status = '正在生成 · 等待结果';
         const duration = block.args?.duration;
         const estimatedWait = estimatedVideoWait(duration);
+        const progress = estimatedVideoProgress(elapsed, duration);
         const overdue = elapsed > estimatedWait;
         const waitingDots = '.'.repeat((elapsed % 3) + 1);
         const title = toolName === 'video_extend' ? '视频续拍' : '视频生成';
@@ -103,8 +110,8 @@ export function createVideoProgress({ React, h, TOKENS }: any) {
           .mov-task-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px; }
           .mov-task-spinner { width:14px; height:14px; border:2px solid ${TOKENS.border}; border-top-color:${TOKENS.primaryFill}; border-radius:50%; animation:mov-task-spin .9s linear infinite; }
           .mov-task-note { font-size:12px; color:${TOKENS.muted}; margin-top:8px; }
-          .mov-task-rail { position:relative; margin-top:20px; }
-          .mov-task-track { height:5px; border-radius:999px; overflow:hidden; background:${TOKENS.border}; }
+          .mov-task-rail { position:relative; margin-top:22px; }
+          .mov-task-track { height:7px; border-radius:999px; overflow:hidden; background:${TOKENS.border}; }
           .mov-task-turtle { position:absolute; top:-14px; transform:translateX(-50%) scaleX(-1); font-size:12px; line-height:1; transition:left 1s ease; }
           .mov-task-fill { height:100%; border-radius:999px; background:${TOKENS.primaryFill}; transition:width 1s ease; position:relative; overflow:hidden; }
           .mov-task-active .mov-task-fill { background-image:repeating-linear-gradient(110deg,transparent 0px,transparent 12px,rgba(255,255,255,.22) 12px,rgba(255,255,255,.22) 22px,transparent 22px,transparent 32px); background-size:32px 100%; animation:mov-task-flow 1s linear infinite; }
@@ -120,11 +127,12 @@ export function createVideoProgress({ React, h, TOKENS }: any) {
                 h('span', { key: 'elapsed', style: { marginLeft: 'auto', fontVariantNumeric: 'tabular-nums' } }, `已等待 ${Math.floor(elapsed / 60)}分${String(elapsed % 60).padStart(2, '0')}秒`),
             ]),
             h('div', { key: 'progress', className: 'mov-task-rail' }, [
-                h('div', { className: 'mov-task-track mov-task-active', role: 'progressbar', 'aria-label': '等待上游生成结果', 'aria-valuetext': '处理中，上游未提供完成百分比' }, h('div', { className: 'mov-task-fill', style: { width: '100%' } })),
+                h('div', { className: 'mov-task-track mov-task-active', role: 'progressbar', 'aria-label': '生成参考进度', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': progress, 'aria-valuetext': `参考进度 ${progress}%，实际以上游生成为准` }, h('div', { className: 'mov-task-fill', style: { width: `${progress}%` } })),
+                h('span', { key: 'turtle', className: 'mov-task-turtle', style: { left: `clamp(12px, ${progress}%, calc(100% - 12px))` }, 'aria-hidden': true }, '🐢'),
             ]),
             h('div', { key: 'note', className: 'mov-task-note' }, [
                 h('span', { key: 'live', className: 'mov-task-live', 'aria-hidden': true }),
-                `${duration ? `本次请求时长 ${duration} 秒 · ` : ''}${overdue ? '等待已超过参考时间，上游状态仍待确认，不代表生成失败。' : '正在等待上游返回；下载与合并将在生成成功后进行。'}请勿重复提交。`,
+                `参考进度 ${progress}% · ${duration ? `本次请求时长 ${duration} 秒 · ` : ''}${overdue ? '等待已超过参考时间，上游状态仍待确认，不代表生成失败。' : '正在等待上游返回；下载与合并将在生成成功后进行。'}请勿重复提交。`,
             ]),
         ]);
     }

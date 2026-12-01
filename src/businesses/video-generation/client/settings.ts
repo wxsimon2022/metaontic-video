@@ -177,10 +177,6 @@ function makePage({ form, t, manager }) {
 
         // 配置区分成几节，每节一个标题 + 一个自适应网格。
         const renderGrid = (section) => {
-          if (section.key === 'sectionConnection') return h('a', {
-            key: 'apply-key', href: RELAY.signupUrl, target: '_blank', rel: 'noopener noreferrer',
-            className: 'mov-apply-key',
-          }, [t('connectionMetaonticRegister'), h('span', { key: 'arrow', 'aria-hidden': true }, ' ↗')]);
           if (section.key === 'sectionModels') {
             const shared = (draft.imageUseVideoKey ?? value.imageUseVideoKey ?? true) !== false;
             const common = !directMode
@@ -244,10 +240,16 @@ function makePage({ form, t, manager }) {
         }
         const settingsRows = () => [
           h('div', { key: 'generation', className: 'mov-section' }, [
-            h('div', { key: 'title', className: 'mov-section-title' }, t('sectionGeneration')),
-            ...SECTIONS.filter(section => !['sectionInterface', 'sectionVideo'].includes(section.key)).map(section =>
+            h('div', { key: 'title', className: 'mov-section-head' }, [
+              h('span', { key: 'text', className: 'mov-section-title' }, t('sectionGeneration')),
+              h('a', {
+                key: 'apply-key', href: RELAY.signupUrl, target: '_blank', rel: 'noopener noreferrer',
+                className: 'mov-apply-key',
+              }, [t('connectionMetaonticRegister'), h('span', { key: 'arrow', 'aria-hidden': true }, ' ↗')]),
+            ]),
+            ...SECTIONS.filter(section => !['sectionConnection', 'sectionInterface', 'sectionVideo'].includes(section.key)).map(section =>
               h('div', { key: section.key, className: 'mov-parameter-group' }, [
-                section.key !== 'sectionConnection' ? h('div', { key: 'heading', className: 'mov-parameter-heading' }, t(section.key)) : null,
+                h('div', { key: 'heading', className: 'mov-parameter-heading' }, t(section.key)),
                 renderGrid(section),
               ])),
           ]),

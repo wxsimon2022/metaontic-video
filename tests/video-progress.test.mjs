@@ -42,8 +42,10 @@ test('progress renders only for active video generation and disappears on comple
   assert.equal(context.VideoTaskProgress({ block: { phase: 'preparing', name: 'video_generate' }, callId: 'a' }), null);
   assert.equal(context.VideoTaskProgress({ block: { phase: 'start', name: 'video_generate' }, callId: 'a' }), null, 'native start is recorded before approval');
   const runningJson = JSON.stringify(running);
-  assert.doesNotMatch(runningJson, /aria-valuenow/);
-  assert.match(runningJson, /上游未提供完成百分比/);
+  assert.match(runningJson, /aria-valuenow/);
+  assert.match(runningJson, /参考进度 20%/);
+  assert.match(runningJson, /"width":"20%"/);
+  assert.match(runningJson, /mov-task-turtle/);
   assert.match(runningJson, /下载与合并将在生成成功后进行/);
   assert.match(runningJson, /"className":"mov-task mov-task-running"/, '执行中给卡片加上呼吸灯类');
   assert.match(runningJson, /@keyframes mov-task-breath/, '外边框呼吸灯动画');
