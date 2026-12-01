@@ -8,13 +8,14 @@ export function createPreviewHost({ form, components, dictionaries, getLocale, o
   const calls = [];
   const noopSubscribe = () => () => {};
   const previewSession = 'preview-video-session';
+  const sessionListSnapshot = {
+    phase: 'ready',
+    ids: [previewSession],
+    byId: { [previewSession]: { id: previewSession, blank: true, projectionValues: { agentPreset: 'video-director' } } },
+  };
   const sessions = {
     list: {
-      getSnapshot: () => ({
-        phase: 'ready',
-        ids: [previewSession],
-        byId: { [previewSession]: { id: previewSession, blank: true, projectionValues: { agentPreset: 'video-director' } } },
-      }),
+      getSnapshot: () => sessionListSnapshot,
       subscribe: noopSubscribe,
     },
     binding: () => undefined,
@@ -79,7 +80,6 @@ export function createPreviewHost({ form, components, dictionaries, getLocale, o
         return { selectPanel: (id) => calls.push({ action: 'selectPanel', id }) };
       }
       if (name === 'remote.pluginManager') return {
-        listBundles: async () => [],
         installBundle: async () => { onUpdate(); return {}; },
       };
       return { installBundle: async () => { onUpdate(); return {}; } };

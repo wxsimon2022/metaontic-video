@@ -164,7 +164,23 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-empty form{display:grid;gap:8px}.mov-panel-empty label{font-weight:600}
 .mov-panel-empty textarea{min-height:90px;resize:vertical;box-sizing:border-box;width:100%;padding:10px 12px;border:var(--wb-border-width) solid var(--wb-line);border-radius:var(--wb-panel-radius);color:var(--wb-text);background:var(--wb-bg)}
 .mov-panel-empty .mov-wb-button{justify-self:start}
-.mov-panel-banner:empty{display:none}.mov-panel-banner{padding:0 var(--wb-sidebar-padding);font-size:12px}
+.mov-panel-banner:empty{display:none}.mov-panel-banner{padding:0;font-size:12px;container-type:inline-size}
+.mov-panel-banner>aside{margin:10px 12px}
+.mov-panel-update{border-bottom:var(--wb-border-width) solid var(--wb-line);background:var(--wb-surface-secondary)}
+.mov-panel-update>.mov-notice{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-auto-rows:min-content;align-items:start;gap:2px 20px;margin:0;padding:10px 16px;color:var(--wb-muted);font-size:12px;line-height:1.5}
+.mov-panel-update>.mov-notice>strong{min-width:0;color:var(--wb-text);font-size:13px;font-weight:600;line-height:1.4}
+.mov-panel-update>.mov-notice>p{grid-column:1;margin:0}
+.mov-panel-update>.mov-notice>.mov-cmd-row{grid-column:2;grid-row:1/span 3;align-self:center;justify-self:end;display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+.mov-panel-update .mov-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:28px;min-height:28px;padding:0 10px;border:var(--wb-border-width) solid var(--wb-line-strong);border-radius:6px;background:transparent;color:var(--wb-text);font:inherit;font-size:12px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color var(--wb-motion) ease,border-color var(--wb-motion) ease,color var(--wb-motion) ease,opacity var(--wb-motion) ease}
+.mov-panel-update .mov-btn:hover:not(:disabled){background:var(--wb-hover);border-color:var(--wb-line-strong);color:var(--wb-text)}
+.mov-panel-update .mov-btn:active:not(:disabled){background:var(--wb-active)}
+.mov-panel-update .mov-btn:focus-visible{outline:2px solid var(--wb-accent);outline-offset:2px}
+.mov-panel-update .mov-btn:disabled{opacity:.45;cursor:default;pointer-events:none}
+.mov-panel-update .mov-btn-primary{border-color:var(--wb-primary);background:var(--wb-primary);color:var(--wb-on-primary)}
+.mov-panel-update .mov-btn-primary:hover:not(:disabled){border-color:transparent;background:color-mix(in srgb,var(--wb-primary) 88%,var(--wb-text) 12%);color:var(--wb-on-primary);opacity:1}
+.mov-panel-update .mov-btn-primary:active:not(:disabled){background:color-mix(in srgb,var(--wb-primary) 82%,var(--wb-text) 18%)}
+.mov-panel-update-line{margin:0;padding:0 16px 10px;color:var(--wb-muted);font-size:12px;line-height:1.5}
+@container(max-width:620px){.mov-panel-update>.mov-notice{grid-template-columns:1fr;gap:6px}.mov-panel-update>.mov-notice>.mov-cmd-row{grid-column:1;grid-row:auto;justify-self:start}}
 @media(max-width:1023px){
 .mov-panel[data-layout=workspace]:not([data-rail=expanded]) .mov-panel-grid{grid-template-columns:var(--wb-collapse-width) minmax(0,1fr)}
 .mov-panel[data-layout=workspace]:not([data-rail=expanded]) :is(.mov-panel-session-scroll,.mov-panel-recent,.mov-panel-search,.mov-panel-nav-text){display:none}

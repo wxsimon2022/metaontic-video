@@ -224,6 +224,16 @@ test('面板文案不再出现裸露的 Key 字样，样式随组件注入', () 
   assert.match(style.children.join(''), /\.mov-panel \{/);
 });
 
+test('工作台更新条自带布局与按钮样式，不依赖设置页样式', () => {
+  const { tree } = harness({});
+  const style = find(tree, (node) => node.type === 'style').children.join('');
+  assert.match(style, /\.mov-panel-update>\.mov-notice\{display:grid/);
+  assert.match(style, /\.mov-panel-update>\.mov-notice>\.mov-cmd-row\{/);
+  assert.match(style, /\.mov-panel-update \.mov-btn\{/);
+  assert.match(style, /\.mov-panel-update \.mov-btn-primary\{/);
+  assert.match(style, /@container\(max-width:620px\)/, '窄面板时按钮换到文字下方');
+});
+
 test('入口用同一个 id 注册左侧栏图标与 main 面板', () => {
   const source = readFileSync(new URL('../src/businesses/video-generation/client.ts', import.meta.url), 'utf8');
   // id 与会话/配置命名空间同源，统一写在 src/shared/constants/plugin.ts。

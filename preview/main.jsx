@@ -10,13 +10,14 @@ const secretFields = ['apiKey', 'metaonticApiKey', 'volcengineApiKey', 'deviceSe
 const emit = () => { revision++; for (const listener of listeners) listener(); };
 function preset(mode) {
   scenario = mode;
-  value = { connectionMode: ['empty', 'error'].includes(mode) ? 'service' : mode, model: 'doubao-seedance-2-0-mini-260615', ratio: '9:16', mode: 'continuous', generateAudio: true, watermark: false, duration: 15, canvasEnabled: true, autoCreateCanvas: true };
+  value = { connectionMode: ['empty', 'error'].includes(mode) ? 'service' : mode, model: 'doubao-seedance-2-0-mini-260615', ratio: '9:16', mode: 'continuous', generateAudio: true, watermark: false, duration: 15, canvasEnabled: true, autoCreateCanvas: true, sidebarAssistantEnabled: true };
   if (mode === 'service' || mode === 'error') Object.assign(value, { apiKey: 'preview-service-key', keyOrigin: 'register', registerEmail: 'preview@example.com', deviceId: 'preview-device', deviceSecret: 'preview-device-secret' });
   if (mode === 'metaontic') value.metaonticApiKey = 'preview-metaontic-key';
   // ?noshare：预览「不共用密钥」时的三张模型卡片（视频 / 图片 / 文本各自一把密钥）。
   if (new URLSearchParams(location.search).has('noshare')) Object.assign(value, { imageUseVideoKey: false, imageApiKey: 'preview-image-key', textApiKey: 'preview-text-key' });
   if (mode === 'volcengine') value.volcengineApiKey = 'preview-volcano-key';
   localStorage.removeItem('metaontic-video.update-check-v2');
+  localStorage.removeItem('metaontic-video.update-check-v3');
   if (mode === 'empty') localStorage.setItem('metaontic-video.logged-out', '1');
   else localStorage.removeItem('metaontic-video.logged-out');
   user = { ...value }; emit();
@@ -50,7 +51,11 @@ window.fetch = async (input) => {
     else data = { api_key: 'preview-service-key', email: 'preview@example.com', base_url: 'https://preview.invalid', model: value.model };
     return new Response(JSON.stringify({ code: 0, data }), { status: 200 });
   }
-  if (url.includes('/releases')) return new Response(JSON.stringify([{tag_name:'v3.10.0'},{tag_name:'v3.9.0'},{tag_name:'v3.8.2'},{tag_name:'v3.11.0-beta.1',prerelease:true}]));
+  if (url.includes('/releases')) {
+    // ?update=9.9.9 只用预览里核对更新提示，不影响真实版本检查。
+    const remote = new URLSearchParams(location.search).get('update') || '3.10.0';
+    return new Response(JSON.stringify([{tag_name:`v${remote}`},{tag_name:'v3.9.0'},{tag_name:'v3.8.2'},{tag_name:'v3.11.0-beta.1',prerelease:true}]));
+  }
   if (url.includes('package.json')) return new Response(JSON.stringify(pkg));
   if (/commits|refs|tags|jsdelivr/.test(url)) return new Response(JSON.stringify([]));
   throw new Error(`预览已拦截请求：${url}`);
@@ -70,7 +75,8 @@ function App() {
   const calls = host.calls;
   const [, render] = useState(0);
   React.useEffect(() => form.subscribe(() => render(n => n + 1)), []);
-  const Page = components['plugins.bundle.config:metaontic-video'];
+  const pluginKey = pkg.name;
+  const Page = components[`plugins.bundle.config:${pluginKey}`];
   const Panel = components['main:metaontic-video'];
   const PanelIcon = components['sidebar.panellist:metaontic-video'];
   const PanelLabel = host.labels['sidebar.panellist:metaontic-video'];

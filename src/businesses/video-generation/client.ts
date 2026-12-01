@@ -133,7 +133,7 @@ export function createVideoClient(require) {
           cacheKey: UPDATE_CACHE_KEY, maxAge: UPDATE_MAX_AGE_MS,
         });
         const railIcon = (props: any) => h('span', { className: 'mov-rail-hint' },
-          [h(PanelIcon, props), h(UpdateHintDot, { key: 'dot' })]);
+          [h(PanelIcon, { key: 'icon', ...props }), h(UpdateHintDot, { key: 'dot' })]);
         // 左侧栏入口与面板本体是宿主 root 作用域的两个 slot，用同一个 id 关联：
         // sidebar.panellist 只放一行图标（收到 {size, active}），点它切到 main 里同 id 的面板。
         // 老版本宿主没有这两个 slot 时 inject 不会触发，其余界面与工具不受影响。
