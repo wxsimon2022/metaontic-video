@@ -433,9 +433,9 @@ function makePage({ form, t, manager }) {
         return h('div', { className: 'mov-page' }, [
           // hover / focus 这类效果内联样式写不出来，集中在这张样式表里（class 都带 mov- 前缀）。
           h('style', { key: 'styles' }, PAGE_CSS + `
-.mov-apply-key { display:inline-flex; align-items:center; gap:4px; width:fit-content; color:${TOKENS.primaryFill}; font-size:13px; line-height:1.6; text-decoration:none; border-radius:4px; padding:3px 0; }
+.mov-apply-key { display:inline-flex; align-items:center; gap:4px; width:fit-content; color:${TOKENS.accent || TOKENS.primaryFill}; font-size:13px; line-height:1.6; text-decoration:none; border-radius:4px; padding:3px 0; }
 .mov-apply-key:hover { text-decoration:underline; text-underline-offset:3px; }
-.mov-apply-key:focus-visible { outline:2px solid ${TOKENS.primaryFill}; outline-offset:4px; }
+.mov-apply-key:focus-visible { outline:2px solid ${TOKENS.accent || TOKENS.primaryFill}; outline-offset:4px; }
 `),
           !notice || snapshot.value ? renderUpdateNotice({
             h, t, available: updateAvailable, latest: updateLatest, deferred: updateDeferred,
