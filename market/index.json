@@ -76,12 +76,12 @@
         "sortKeys": {}
       },
       "dist-tags": {
-        "latest": "4.3.2"
+        "latest": "4.4.5"
       },
       "versions": [
         {
-          "version": "4.3.2",
-          "publishTimestamp": 1795681555,
+          "version": "4.4.5",
+          "publishTimestamp": 1796103683,
           "source": {
             "type": "npm"
           },
@@ -90,8 +90,8 @@
           }
         },
         {
-          "version": "4.3.1",
-          "publishTimestamp": 1795671020,
+          "version": "4.4.4",
+          "publishTimestamp": 1796100571,
           "source": {
             "type": "npm"
           },
@@ -100,8 +100,8 @@
           }
         },
         {
-          "version": "4.3.0",
-          "publishTimestamp": 1795619663,
+          "version": "4.4.3",
+          "publishTimestamp": 1796049324,
           "source": {
             "type": "npm"
           },
@@ -110,8 +110,8 @@
           }
         },
         {
-          "version": "4.2.7",
-          "publishTimestamp": 1795605135,
+          "version": "4.4.2",
+          "publishTimestamp": 1795793691,
           "source": {
             "type": "npm"
           },
@@ -120,8 +120,8 @@
           }
         },
         {
-          "version": "4.2.6",
-          "publishTimestamp": 1795584346,
+          "version": "4.4.1",
+          "publishTimestamp": 1795688668,
           "source": {
             "type": "npm"
           },
