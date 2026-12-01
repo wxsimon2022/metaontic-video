@@ -1,0 +1,161 @@
+import './no-network-analytics.mjs';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { api } from './module-test-api.mjs';
+
+const baseConfig = {
+  connectionMode: 'metaontic',
+  metaonticApiKey: 'test-secret',
+  baseUrl: 'https://mock.invalid',
+  model: 'doubao-seedance-2-0-mini-260615',
+};
+
+async function withHome(run) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'metaontic-planning-'));
+  const previous = process.env.DSH_HOME;
+  process.env.DSH_HOME = dir;
+  try {
+    await run(dir);
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previous;
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+function projectFixture(dir, config = baseConfig) {
+  const exec = { callId: 'planning-test', agent: { session: { id: `planning-${Date.now()}`, header: { cwd: dir } } } };
+  const ctx = { get() { return undefined; } };
+  const tool = api.projectTool(config, ctx, {}, {}, {});
+  return { exec, tool };
+}
+
+function scriptTable(rows) {
+  return `# 测试片\n\n## 分镜表\n\n| 镜号 | 画面 | 时长 |\n| --- | --- | --- |\n${rows}`;
+}
+
+test('真实制作计划按模型单段上限拆段，普通短片限制为 60 秒', () => {
+  const mini = api.buildProjectPlanning(baseConfig, { duration: 45, ratio: '16:9', resolution: '480p' });
+  assert.deepEqual(mini.steps, [
+    { kind: 'generate', seconds: 15 },
+    { kind: 'extend', seconds: 15 },
+    { kind: 'extend', seconds: 15 },
+  ]);
+  assert.equal(mini.segmentSeconds, 15);
+
+  const omniConfig = { ...baseConfig, model: 'doubao-seedance-2-5' };
+  const omni = api.buildProjectPlanning(omniConfig, { duration: 45, ratio: '9:16', resolution: '720p' });
+  assert.deepEqual(omni.steps, [
+    { kind: 'generate', seconds: 30 },
+    { kind: 'extend', seconds: 15 },
+  ]);
+  assert.equal(omni.ratio, '9:16');
+  assert.equal(omni.resolution, '720p');
+
+  const single = api.buildProjectPlanning(baseConfig, { duration: 15, ratio: '横屏', resolution: '480P' });
+  assert.deepEqual(single.steps, [{ kind: 'generate', seconds: 15 }]);
+  assert.equal(single.ratio, '16:9');
+  assert.throws(() => api.assertOrdinaryDuration(61), /普通短片最长60秒/);
+});
+
+test('计划变更会清掉旧审核和分镜，规格相同则保留', () => {
+  const previous = api.buildProjectPlanning(baseConfig, { duration: 15, ratio: '16:9', resolution: '480p' });
+  const project = { planning: previous, approved: { scriptHash: 'old' }, storyboard: { path: 'old.svg' } };
+  assert.equal(api.replaceProjectPlanning(project, { ...previous, createdAt: 'later' }), false);
+  assert.deepEqual(project.approved, { scriptHash: 'old' });
+  assert.deepEqual(project.storyboard, { path: 'old.svg' });
+
+  assert.equal(api.replaceProjectPlanning(project, { ...previous, ratio: '9:16' }), true);
+  assert.equal(project.approved, null);
+  assert.equal(project.storyboard, null);
+});
+
+test('普通项目分镜表必须逐行对应生成计划并闭合总时长', () => {
+  const plan = [{ kind: 'generate', seconds: 15 }, { kind: 'extend', seconds: 15 }];
+  const valid = scriptTable('| 1 | 清晨的湖面 | 15秒 |\n| 2 | 岸边的人物 | 15秒 |');
+  assert.equal(api.validateStoryboardPlan(valid, plan, 30).totalSeconds, 30);
+
+  assert.throws(() => api.validateStoryboardPlan(scriptTable('| 1 | 清晨的湖面 | 15秒 |'), plan, 30), /需要2行/);
+  assert.throws(() => api.validateStoryboardPlan(scriptTable('| 1 | 清晨的湖面 | 10秒 |\n| 2 | 岸边的人物 | 20秒 |'), plan, 30), /第1行是10秒/);
+  assert.throws(() => api.validateStoryboardPlan(scriptTable('| 1 |  | 15秒 |\n| 2 | 岸边的人物 | 15秒 |'), plan, 30), /缺少画面描述/);
+  assert.throws(() => api.validateStoryboardPlan(valid, plan, 31), /合计30秒，计划合计31秒/);
+});
+
+test('脚本入口统一片名、移除包装并补齐待确认事项', () => {
+  assert.equal(api.normalizeScriptContract('**清晨的湖面**\n\n正文'), '# 清晨的湖面\n\n正文');
+  assert.equal(api.normalizeScriptContract('片名：夜路\n正文'), '# 夜路\n正文');
+  assert.equal(api.normalizeScriptContract('---\ntitle: 旧稿\n---\n# 新稿\n正文'), '# 新稿\n正文');
+  assert.equal(api.normalizeScriptContract('```markdown\n# 围栏稿\n正文\n```'), '# 围栏稿\n正文');
+  assert.match(api.normalizeScriptContract('# 新稿\n正文', { ensurePendingSection: true }), /## 待确认事项\n无$/);
+});
+
+test('prepare 持久化画幅与清晰度，分镜使用项目画幅而不是脚本或默认值', () => withHome(async (dir) => {
+  const { exec, tool } = projectFixture(dir);
+  const prepared = await tool.execute({ action: 'prepare', subjectType: 'scenery', duration: 10, ratio: '9:16', resolution: '480p' }, exec);
+  assert.equal(prepared.ratio, '9:16');
+  assert.equal(prepared.resolution, '480p');
+  assert.deepEqual(prepared.planning.steps, [{ kind: 'generate', seconds: 10 }]);
+
+  const status = await tool.execute({ action: 'status', projectId: prepared.projectId }, exec);
+  assert.equal(status.planning.ratio, '9:16');
+  assert.equal(status.planning.resolution, '480p');
+
+  const scriptPath = path.join(dir, 'script.md');
+  await writeFile(scriptPath, scriptTable('| 1 | 夜色里的街道 | 10秒 |'));
+  const storyboard = await tool.execute({ action: 'storyboard', projectId: prepared.projectId, scriptPath }, exec);
+  assert.equal(storyboard.planning.ratio, '9:16');
+  const svg = await readFile(storyboard.path, 'utf8');
+  assert.match(svg, /9:16/);
+  assert.match(svg, /全片约 10 秒/);
+}));
+
+test('普通项目拒绝超过 60 秒的 prepare', () => withHome(async (dir) => {
+  const { exec, tool } = projectFixture(dir);
+  await assert.rejects(() => tool.execute({ action: 'prepare', subjectType: 'scenery', duration: 61, ratio: '16:9', resolution: '480p' }, exec), /普通短片最长60秒/);
+}));
+
+test('video_script 使用项目计划并在上游截断时拒绝交付半截脚本', async () => withHome(async (dir) => {
+  const config = { ...baseConfig, textModel: 'mock-text' };
+  const { exec, tool } = projectFixture(dir, config);
+  const prepared = await tool.execute({ action: 'prepare', subjectType: 'scenery', duration: 10, ratio: '9:16', resolution: '480p' }, exec);
+  const oldFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json({
+      model: 'mock-text',
+      choices: [{ message: { content: scriptTable('| 1 | 夜色里的街道 | 10秒 |') }, finish_reason: 'length' }],
+    });
+    await assert.rejects(() => api.scriptTool(config).execute({ projectId: prepared.projectId, idea: '夜色里的街道' }, exec), /截断/);
+  } finally {
+    globalThis.fetch = oldFetch;
+  }
+}));
+
+test('video_script 按项目 9:16 计划生成并通过分镜契约', () => withHome(async (dir) => {
+  const config = { ...baseConfig, textModel: 'mock-text' };
+  const { exec, tool } = projectFixture(dir, config);
+  const prepared = await tool.execute({ action: 'prepare', subjectType: 'scenery', duration: 10, ratio: '9:16', resolution: '480p' }, exec);
+  const oldFetch = globalThis.fetch;
+  let request;
+  try {
+    globalThis.fetch = async (_url, options) => {
+      request = JSON.parse(options.body);
+      return Response.json({
+        model: 'mock-text',
+        choices: [{ message: { content: scriptTable('| 1 | 夜色里的街道 | 10秒 |') }, finish_reason: 'stop' }],
+      });
+    };
+    const result = await api.scriptTool(config).execute({ projectId: prepared.projectId, idea: '夜色里的街道' }, exec);
+    assert.equal(result.ratio, '9:16');
+    assert.equal(result.resolution, '480p');
+    assert.deepEqual(result.plan, [{ kind: 'generate', seconds: 10 }]);
+    assert.equal(result.truncated, false);
+    assert.match(result.script, /## 待确认事项\n无$/);
+    assert.match(request.messages[1].content, /9:16/);
+    assert.match(request.messages[1].content, /10秒/);
+  } finally {
+    globalThis.fetch = oldFetch;
+  }
+}));

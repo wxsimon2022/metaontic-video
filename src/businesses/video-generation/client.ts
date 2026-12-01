@@ -7,6 +7,7 @@ import { createSupportAction } from '../../ui/components/support-action.js';
 import { registerAuthNotice } from '../../ui/components/auth-notice.js';
 import { createToolResultView } from './client/tool-result.js';
 import { createMediaPreview } from './client/media-preview.js';
+import { VIDEO_RESULT_NODE_KIND, createVideoResultDefinition, createVideoResultNode } from './client/conversation-media.js';
 import { createComposerMedia } from './client/composer-media.js';
 /** Harness 浏览器入口：装配设置页、进度视图和宿主服务。 */
 import { createTheme } from '../../ui/components/theme.js';
@@ -34,6 +35,7 @@ export function createVideoClient(require) {
     const h = React.createElement;
     const { TOKENS, inputStyle, PAGE_CSS } = createTheme();
     const { MediaPreview } = createMediaPreview({ React, h });
+    const VideoResultNode = createVideoResultNode({ h, MediaPreview });
     const { videoExecutionSource, VideoTaskProgress, VideoProgressDock } = createVideoProgress({ React, h, TOKENS });
     const { ToolResultView } = createToolResultView({ h, MediaPreview, VideoTaskProgress });
     const { PLUGIN_OWNED_KEYS, SELECTS, optionLabel, FIELD_BY_KEY, SECTIONS, formatMoney, NS, NAMESPACE } = createClientConfig();
@@ -72,6 +74,16 @@ export function createVideoClient(require) {
           sessions,
           isEligible: (id: string) => isVideoWorkbenchSession(sessions?.list?.getSnapshot?.()?.byId?.[id]),
         }), 'metaontic-video: session-scoped asset library');
+        const mountPromotedVideo = (owner: any) => {
+          const conversation = owner?.get?.('uiConversation') ?? ctx.get?.('uiConversation');
+          if (typeof conversation?.events?.register !== 'function' || typeof owner?.slots?.inject !== 'function') return;
+          owner.effect(() => conversation.events.register(createVideoResultDefinition()), 'metaontic-video: promoted video result node');
+          owner.slots.inject('conversation.chat.node', () => owner.slots.register({
+            name: 'conversation.chat.node', key: VIDEO_RESULT_NODE_KIND,
+          }, VideoResultNode));
+        };
+        if (typeof ctx.inject === 'function') ctx.inject(['uiConversation'], mountPromotedVideo);
+        else mountPromotedVideo(ctx);
         const ProjectWorkbench = createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock });
         const ComposerMedia = createComposerMedia({ React, h, t });
         ctx.effect(() => ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
