@@ -2,7 +2,7 @@
 
 ## 当前入口与运行机制
 
-[客户端入口](../src/businesses/video-generation/client.ts) 注册宿主 main 与 conversation.view 素材库槽位；项目工作台只在左侧栏进入，不在对话顶部重复注册标签。 [侧栏页面](../src/businesses/video-generation/client/panel.ts) 从宿主会话目录取得列表，仅订阅选中的会话。 [详情组件](../src/businesses/video-generation/client/project-workbench.ts) 当前从已加载的工具结果和受控展示元数据投影到界面。 [工作台会话资格](../src/businesses/video-generation/client/workbench-sessions.ts) 存在浏览器本地。列表现在实际列出会话；分页缺失、工具输出预算限制或旧记录缺元数据，都可能让实际已有成果的项目看起来为空。
+[客户端入口](../src/businesses/video-generation/client.ts) 注册宿主 main，并只在当前视频创作会话注册 conversation.view 素材库槽位；普通会话不显示资产库，项目工作台只在左侧栏进入，不在对话顶部重复注册标签。 [侧栏页面](../src/businesses/video-generation/client/panel.ts) 从宿主会话目录取得列表，仅订阅选中的会话。 [详情组件](../src/businesses/video-generation/client/project-workbench.ts) 当前从已加载的工具结果和受控展示元数据投影到界面。 [工作台会话资格](../src/businesses/video-generation/client/workbench-sessions.ts) 存在浏览器本地。列表现在实际列出会话；分页缺失、工具输出预算限制或旧记录缺元数据，都可能让实际已有成果的项目看起来为空。
 
 [视频业务](../src/businesses/video-generation/generation.service.ts) 注册生成、续拍、审核、查询、恢复及费用保护。 [专业创作服务](../src/businesses/film-production/production.service.ts) 通过 film_project 接收结构化动作，落盘后返回版本和 nextTask。 [视频导演预设](../src/agents/presets/video-director.ts) 与 [专业创作预设](../src/agents/presets/creative-video-designer.ts) 提供对应指引。阶段角色可以复用；当前交互式执行链不等同于通用后台队列。
 

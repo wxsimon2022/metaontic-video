@@ -116,6 +116,24 @@ test('工作台在会话目录就绪后识别历史边界，新会话刷新后�
   assert.deepEqual([...restored.getSnapshot()], ['blank', 'new']);
 });
 
+test('工作台集合会清理已确认的普通模式会话，缺投影的旧记录先保留', () => {
+  const context = vm.createContext({});
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-sessions'), context);
+  let saved = JSON.stringify(['standard', 'unknown', 'video']);
+  const storage = { getItem: () => saved, setItem: (_key, value) => { saved = value; } };
+  const state = context.createWorkbenchSessions(storage);
+  state.observe({
+    phase: 'ready',
+    ids: ['standard', 'video'],
+    byId: {
+      standard: { projectionValues: { agentPreset: 'standard' } },
+      video: { projectionValues: { agentPreset: 'video-director' } },
+    },
+  });
+  assert.deepEqual([...state.getSnapshot()].sort(), ['unknown', 'video']);
+  assert.deepEqual(JSON.parse(saved).sort(), ['unknown', 'video']);
+});
+
 test('项目预览只订阅选中会话，取消或打开失败释放宿主引用', async () => {
   const context = vm.createContext({ AbortController });
   vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/panel'), context);

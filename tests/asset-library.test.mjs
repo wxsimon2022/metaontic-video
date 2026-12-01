@@ -63,6 +63,63 @@ test('host slot uses session-scoped attachment cache and explicit older-history 
  assert.equal(typeof dispose, 'function');
 });
 
+test('asset library registers only while the current session is a video workbench session', () => {
+ let currentId = 'ordinary';
+ let projectionsReady = false;
+ let registrations = 0;
+ const currentListeners = new Set();
+ const listListeners = new Set();
+ const current = {
+  getSnapshot: () => ({ key: currentId }),
+  subscribe(listener) { currentListeners.add(listener); return () => currentListeners.delete(listener); },
+ };
+ const ctx = {
+  get(name) {
+   if (name === 'sessions') return { binding: () => ({ session: {} }) };
+   if (name === 'uiConversation') return {};
+  },
+  slots: {
+   register() { registrations++; return () => { registrations--; }; },
+   inject(_name, callback) { return callback(); },
+  },
+ };
+ const dispose = c.registerSessionAssetLibrary(ctx, () => {}, key => key, {
+  current,
+  sessions: { list: { subscribe(listener) { listListeners.add(listener); return () => listListeners.delete(listener); } } },
+  isEligible: id => id === 'video' && projectionsReady,
+ });
+ const switchTo = id => { currentId = id; for (const listener of currentListeners) listener(); };
+ const projectionsLanded = () => { projectionsReady = true; for (const listener of listListeners) listener(); };
+ assert.equal(registrations, 0, '普通会话不注册资产库');
+ switchTo('video');
+ assert.equal(registrations, 0, '会话投影未就绪时保持等待');
+ projectionsLanded();
+ assert.equal(registrations, 1, '视频会话投影就绪后注册');
+ switchTo('ordinary');
+ assert.equal(registrations, 0, '切回普通会话立即注销');
+ switchTo('video');
+ assert.equal(registrations, 1, '切回视频会话重新注册');
+ dispose();
+ assert.equal(registrations, 0, '插件释放后注销');
+});
+
+test('asset library never falls back to a global entry without a current-session source', () => {
+ let registrations = 0;
+ const ctx = {
+  slots: {
+   register() { registrations++; return () => { registrations--; }; },
+   inject(_name, callback) { return callback(); },
+  },
+ };
+ const dispose = c.registerSessionAssetLibrary(ctx, () => {}, key => key, {
+  current: null,
+  sessions: {},
+  isEligible: () => true,
+ });
+ assert.equal(registrations, 0, '拿不到当前会话时不注册全局资产库');
+ dispose();
+});
+
 test('project workbench keeps current revisions and only advances the matching approved video checkpoint', () => {
  const id = '12345678-1234-1234-1234-123456789abc';
  const output = (name, value) => ({ kind: 'tool-call', data: { root: {

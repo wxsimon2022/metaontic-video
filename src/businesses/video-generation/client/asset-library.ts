@@ -162,3 +162,39 @@ export function registerAssetLibrary(ctx: any, Component: any, t: any, view = { 
   }, Component);
 }
 
+/**
+ * 只在视频创作会话注册资产库标签。宿主的 conversation.view 是全局列表，
+ * 直接注册会让普通会话也出现「资产库」入口；跟随 uiSession 当前会话切换注册。
+ * current 缺失时不注册，绝不退回全局入口。
+ */
+export function registerSessionAssetLibrary(ctx: any, Component: any, t: any, { current, sessions, isEligible }: any) {
+  const register = () => ctx.slots.inject('conversation.view', () => registerAssetLibrary(ctx, Component, t));
+  if (!current || typeof current.getSnapshot !== 'function' || typeof current.subscribe !== 'function') return () => {};
+  let dispose: (() => void) | undefined;
+  let disposed = false;
+  const sync = () => {
+    if (disposed) return;
+    const id = current.getSnapshot?.()?.key;
+    if (typeof id === 'string' && id && isEligible?.(id) === true) {
+      if (!dispose) dispose = register();
+      return;
+    }
+    if (!dispose) return;
+    const off = dispose;
+    dispose = undefined;
+    off();
+  };
+  const unsubscribeCurrent = current.subscribe(sync);
+  const unsubscribeList = sessions?.list?.subscribe?.(sync);
+  sync();
+  return () => {
+    disposed = true;
+    try { unsubscribeCurrent?.(); } catch { /* 宿主可能已释放订阅。 */ }
+    try { unsubscribeList?.(); } catch { /* 宿主可能已释放订阅。 */ }
+    if (!dispose) return;
+    const off = dispose;
+    dispose = undefined;
+    off();
+  };
+}
+

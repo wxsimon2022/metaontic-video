@@ -22,7 +22,12 @@ export function createWorkbenchSessions(storage?: Pick<Storage, 'getItem' | 'set
       }
       initialized = true;
     }
-    const next = new Set(eligible);
+    const next = new Set<string>();
+    for (const id of eligible) {
+      const row = snapshot.byId?.[id];
+      // 已确认是普通模式的旧记录不再沿用；缺行或投影未到时先保留。
+      if (row?.projectionValues?.agentPreset === undefined || isVideoWorkbenchSession(row)) next.add(id);
+    }
     for (const id of snapshot.ids) {
       const row = snapshot.byId[id];
       if (isVideoWorkbenchSession(row) && (!historical.has(id) || row.blank === true)) next.add(id);

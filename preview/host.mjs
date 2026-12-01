@@ -6,6 +6,19 @@
  */
 export function createPreviewHost({ form, components, dictionaries, getLocale, onUpdate }) {
   const calls = [];
+  const noopSubscribe = () => () => {};
+  const previewSession = 'preview-video-session';
+  const sessions = {
+    list: {
+      getSnapshot: () => ({
+        phase: 'ready',
+        ids: [previewSession],
+        byId: { [previewSession]: { id: previewSession, blank: true, projectionValues: { agentPreset: 'video-director' } } },
+      }),
+      subscribe: noopSubscribe,
+    },
+    binding: () => undefined,
+  };
   // 左侧栏那一行的显示名由注册项的 label 给（宿主要求传函数），预览按同样方式取。
   const labels = {};
   const uuid = (() => { let n = 0; return () => `reg-${++n}`; })();
@@ -22,8 +35,11 @@ export function createPreviewHost({ form, components, dictionaries, getLocale, o
       },
     },
     configForms: { get: () => form },
-    // The preview supplies startedAt directly to progress cards and has no real session.
-    uiSession: { provide() { return () => {}; } },
+    // The preview supplies startedAt directly to progress cards and stands in one video session.
+    uiSession: {
+      provide() { return () => {}; },
+      adapter: { current: { getSnapshot: () => ({ key: previewSession }), subscribe: noopSubscribe } },
+    },
     effect(fn) { return fn(); },
     slots: {
       register(spec, component) {
@@ -52,6 +68,7 @@ export function createPreviewHost({ form, components, dictionaries, getLocale, o
       },
     },
     get(name) {
+      if (name === 'sessions') return sessions;
       if (name === 'uiWorkspace') {
         return { startSession: (workspaceId, options) => calls.push({ action: 'startSession', workspaceId, options }) };
       }

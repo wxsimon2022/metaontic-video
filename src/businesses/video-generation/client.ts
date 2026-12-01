@@ -1,6 +1,6 @@
-import { createWorkbenchSessions } from './client/workbench-sessions.js';
+import { createWorkbenchSessions, isVideoWorkbenchSession } from './client/workbench-sessions.js';
 import { createProjectWorkbench } from './client/project-workbench.js';
-import { createAssetLibrary, registerAssetLibrary } from './client/asset-library.js';
+import { createAssetLibrary, registerSessionAssetLibrary } from './client/asset-library.js';
 import { createNotificationBanner } from '../../ui/components/notifications.js';
 import { followConfiguredEntries } from '../../ui/components/configured-entries.js';
 import { createSupportAction } from '../../ui/components/support-action.js';
@@ -55,8 +55,6 @@ export function createVideoClient(require) {
         }), 'metaontic-video: actual video execution');
         const t = ctx.locale.bind(NS);
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'metaontic-video: dictionaries');
-        const AssetLibrary = createAssetLibrary({ React, h, MediaPreview, t });
-        ctx.effect(() => ctx.slots.inject('conversation.view', () => registerAssetLibrary(ctx, AssetLibrary, t)), 'metaontic-video: session asset library');
         const sessions = ctx.get?.('sessions');
         let storage;
         try { storage = window.localStorage; } catch { /* Desktop policies can disable storage. */ }
@@ -68,6 +66,12 @@ export function createVideoClient(require) {
           observe();
           return unsubscribe;
         }, 'metaontic-video: new workbench sessions');
+        const AssetLibrary = createAssetLibrary({ React, h, MediaPreview, t });
+        ctx.effect(() => registerSessionAssetLibrary(ctx, AssetLibrary, t, {
+          current: ctx.uiSession?.adapter?.current,
+          sessions,
+          isEligible: (id: string) => isVideoWorkbenchSession(sessions?.list?.getSnapshot?.()?.byId?.[id]),
+        }), 'metaontic-video: session-scoped asset library');
         const ProjectWorkbench = createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock });
         const ComposerMedia = createComposerMedia({ React, h, t });
         ctx.effect(() => ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
