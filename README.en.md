@@ -2,7 +2,7 @@
 
 [简体中文](./README.md)
 
-MetaOnticVideo is a DeepSeek Harness (DSH) AI video generation plugin that **helps beginners get started with AI short videos and offers a lower-cost long-video workflow through segment continuation and local merging**.
+MetaOnticVideo is an AI video production assistant for DeepSeek Harness (DSH). It helps solo creators and small teams turn an idea or reference images into a finished video by reviewing the script, storyboard, and cost estimate, then generating, extending, and merging clips.
 
 ## What it does
 
@@ -34,7 +34,7 @@ https://github.com/wxsimon2022/metaontic-video/releases/latest/download/metaonti
 ## Get started
 
 1. Open plugin settings, choose **MetaOntic AI**, enter your API key and save.
-2. Choose **视频创作助手** to make videos, or **Creative Video Designer** to design video prompts independently.
+2. In a conversation, choose **视频创作助手** (Video Creation Assistant) and describe your idea or add reference images.
 3. Confirm requirements, review the complete script, storyboard and estimate, then approve production costs and preview the results.
 
 Example: “Make a 30-second vertical 720P video showing a peaceful lake at dawn.”

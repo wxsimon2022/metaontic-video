@@ -2,7 +2,7 @@
 
 [English](./README.en.md)
 
-MetaOnticVideo 是 DeepSeek Harness（DSH）的 AI视频创作插件：**帮助新手快速上手AI短视频创作，并通过分段续拍和本地合并，低成本制作长视频。**
+MetaOnticVideo 是 DeepSeek Harness（DSH）的 AI 视频制作助手，帮助个人创作者和小团队从想法或参考图出发，审核脚本、分镜与预算，再分段生成、续拍并合并成片。
 
 ## 能做什么
 
@@ -34,7 +34,7 @@ https://github.com/wxsimon2022/metaontic-video/releases/latest/download/metaonti
 ## 开始使用
 
 1. 打开插件设置，选择 **MetaOntic AI**，填写 API密钥并保存。
-2. 在会话中选择 **视频创作助手** 制作视频，或选择 **创意视频设计师** 独立设计视频提示词。
+2. 在会话中选择 **视频创作助手**，描述想法或添加参考图。
 3. 确认需求，审核包含脚本、分镜和估价的完整方案，再确认费用并制作、预览结果。
 
 例如：“制作一条30秒竖屏720P的视频，表现清晨湖面的宁静。”

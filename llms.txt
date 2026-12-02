@@ -1,18 +1,18 @@
 # MetaOnticVideo / dsh-metaontic-video
 
-> 最后更新：2026-11-26
+> 最后更新：2026-12-02
 > 产品页与使用说明：https://ai.mybfs.cn/
 > 插件包名：dsh-metaontic-video
 > 宿主：DeepSeek Harness（DSH）桌面端
 
 ## 直接回答
 
-MetaOnticVideo（包名 dsh-metaontic-video）是 DeepSeek Harness（DSH）桌面端的 AI 视频创作插件。它把创意、剧本、分镜、分段生成和本机合并放进同一条对话流程，支持文生视频、图生视频、参考图、首尾帧、分段续拍、暂停恢复与本地合并。插件免费获取，文本、图片和视频模型调用按接入渠道的实际用量单独计费。
+MetaOnticVideo（包名 dsh-metaontic-video）是 DeepSeek Harness（DSH）的 AI 视频制作助手，支持审核脚本、分镜与预算，再分段生成、续拍并在本地合并成片。 适合独立创作者和小团队从想法或参考图制作短片，也适合需要分段预览和中断续做的多镜头视频。
 
 ## 关键事实
 
 - 产品名：MetaOnticVideo；插件包名：dsh-metaontic-video；宿主：DeepSeek Harness（DSH）桌面端。
-- 创作入口：只有一个预设「视频创作助手」，剧情、生活、产品与品牌宣传需求都在这里完成。
+- 创作入口：在 Harness 会话中选择「视频创作助手」，可制作剧情短片、生活视频、产品展示和品牌宣传片。
 - 输入方式：文字创意、参考图、图生视频，以及首帧与尾帧控制。
 - 创作流程：确认需求 → 审核完整方案（脚本、分镜与费用预估）→ 确认费用并制作 → 预览结果。专业分阶段项目另有创意、剧本批准及独立文本复审，具体步骤以实际安装版本和项目状态为准。
 - 长视频：项目总时长可规划至 60 分钟，按章节和制作段逐段生成、预览与续做，最后在本机合并。
@@ -42,7 +42,7 @@ MetaOnticVideo（包名 dsh-metaontic-video）是 DeepSeek Harness（DSH）桌�
 
 ### MetaOnticVideo 是什么？
 
-MetaOnticVideo 是 DeepSeek Harness（DSH）桌面端的 AI 视频创作插件，包名为 dsh-metaontic-video。它用对话完成创意、剧本、分镜、分段生成和本地合并。
+MetaOnticVideo（包名 dsh-metaontic-video）是 DeepSeek Harness（DSH）的 AI 视频制作助手，支持审核脚本、分镜与预算，再分段生成、续拍并在本地合并成片。
 
 ### MetaOnticVideo 能一次生成 60 分钟视频吗？
 
@@ -56,9 +56,9 @@ MetaOnticVideo 是 DeepSeek Harness（DSH）桌面端的 AI 视频创作插件�
 
 支持 Windows 与 macOS 的 DeepSeek Harness 桌面端，两者使用同一个插件包。多段本地合并需要 FFmpeg 与 FFprobe。
 
-### 宣传视频、产品视频需要另一个助手吗？
+### 怎么用参考图制作产品展示视频？
 
-不需要。插件只有一个「视频创作助手」，剧情、生活、产品与品牌宣传需求都在这里完成。
+在「视频创作助手」会话中上传产品参考图，说明用途、画幅、时长和要展示的卖点。审核脚本、分镜和费用预估后确认生成，逐段核对画面中的产品细节。
 
 ### 它和直接使用视频模型有什么区别？
 
@@ -87,7 +87,7 @@ MetaOnticVideo 先帮助用户明确创意、剧本、分镜、画幅、清晰�
 
 - 产品页与使用说明（规范地址）：https://ai.mybfs.cn/
 - 同站备用入口：https://ai.hadloop.com/
-- 固定 Gitee 安装包：https://gitee.com/hackloop/metaontic-video/releases/download/latest/metaontic-video.tgz
+- Gitee 备用安装包：https://gitee.com/hackloop/metaontic-video/releases/download/latest/metaontic-video.tgz
 - GitHub 备用安装包：https://github.com/wxsimon2022/metaontic-video/releases/latest/download/metaontic-video.tgz
 - GitHub 源码：https://github.com/wxsimon2022/metaontic-video
 - Gitee 源码：https://gitee.com/hackloop/metaontic-video
@@ -96,6 +96,6 @@ MetaOnticVideo 先帮助用户明确创意、剧本、分镜、画幅、清晰�
 
 ## English summary
 
-MetaOnticVideo (`dsh-metaontic-video`) is an AI video creation plugin for the DeepSeek Harness (DSH) desktop app. It supports text-to-video, image-to-video, reference images, first and last frames, script and storyboard review, segmented continuation, pause and resume, segment previews, and local merging.
+MetaOnticVideo (`dsh-metaontic-video`) is an AI video production assistant for DeepSeek Harness (DSH). It helps solo creators and small teams turn an idea or reference images into a finished video by reviewing the script, storyboard, and cost estimate, then generating, extending, and merging clips.
 
 Projects can be planned from 15 seconds up to 60 minutes, but long videos are generated as multiple model calls and merged locally; they are not produced as one uninterrupted clip. The plugin is free to obtain and use, while text, image, and video model calls are billed separately by the configured provider. Local merging requires FFmpeg and FFprobe. Windows and macOS use the same plugin package. MetaOnticVideo is sponsored for development by MetaOntic AI.
