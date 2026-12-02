@@ -1,6 +1,6 @@
 import { operationUuid, readJson } from '../projects/operation.repository.js';
 import { productionDigest } from '../production.binding.js';
-import { writeProject, sessionOwner } from '../../video-generation/workflow/project.js';
+import { writeProject, sessionOwner } from '../../video-generation/workflow/project.repository.js';
 import { planningFromCompiledPlan } from '../../video-generation/workflow/project-spec.js';
 import { dshHome } from '../../video-generation/media/references.js';
 import { DATA_DIR } from '../../../shared/constants/plugin.js';

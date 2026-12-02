@@ -1,3 +1,4 @@
+import { registerWorkbenchReader } from './workbench/project-reader.js';
 import {registerRuntimeVersion} from '../platform/installation/runtime-version.js';
 import { bindAgentRegistry, createAgentRegistry, type AgentDefinition } from './registry/agent.registry.js';
 import { createToolRegistry } from '../platform/dsh/tool.adapter.js';
@@ -52,6 +53,7 @@ export function createPluginRuntime(definitions: { agents: readonly AgentDefinit
     const runtime = { ctx, config, agents, tools, defer };
     try {
       for (const business of businesses.values()) defer(business.apply(runtime));
+      defer(ctx.inject(['connection'], host => registerWorkbenchReader(host, config)));
       defer(ctx.inject(['systemPrompt'], promptCtx => promptCtx.systemPrompt.section({
         name: `plugin:${PLUGIN_ID}`, order: 5200,
         text: context => {

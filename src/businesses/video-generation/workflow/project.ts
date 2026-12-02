@@ -2,10 +2,9 @@ import { assertCompiledProduction } from '../../film-production/production.bindi
 import { assertSegmentReviewed } from './segment-review.js';
 /** 项目身份、真实审核答复与制作参数的持久化。无密钥、无付费调用。 */
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises';
-import path from 'node:path';
-import { dshHome } from '../media/references.js';
-import { DATA_DIR } from '../../../shared/constants/plugin.js';
+import { readFile } from 'node:fs/promises';
+import { readProject, writeProject, sessionOwner } from './project.repository.js';
+export { readProject, writeProject, sessionOwner } from './project.repository.js';
 import { ref, resolveResolution } from '../config.js';
 import { resolveBaseUrl, resolveModel, resolveSubmitPath } from '../providers/connection.js';
 import { resumeDirOf, readPauseFile } from './resume.js';
@@ -17,29 +16,6 @@ function stable(value): any {
   if (Array.isArray(value)) return value.map(stable);
   if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().filter(k => value[k] !== undefined).map(k => [k, stable(value[k])]));
   return value;
-}
-export function sessionOwner(exec) {
-  const session = exec?.agent?.session;
-  const id = session?.id || session?.header?.id;
-  if (typeof id !== 'string' || !id) throw new Error('项目操作需要可识别的会话，尚未提交视频。');
-  return hash(id);
-}
-
-function projectFile(id) {
-  if (!/^[a-f0-9-]{36}$/.test(String(id || ''))) throw new Error('缺少有效 projectId，请先调用 video_project(action:prepare)。');
-  return path.join(dshHome(), DATA_DIR, 'projects', `${id}.json`);
-}
-export async function readProject(id, exec) {
-  const data = JSON.parse(await readFile(projectFile(id), 'utf8'));
-  if (data.version !== 1 || data.owner !== sessionOwner(exec)) throw new Error('此项目不属于当前会话。');
-  return data;
-}
-export async function writeProject(data) {
-  const file = projectFile(data.id);
-  await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
-  const temp = `${file}.${randomUUID()}.tmp`;
-  try { await writeFile(temp, JSON.stringify(data), { mode: 0o600, flag: 'wx' }); await rename(temp, file); }
-  finally { await rm(temp, { force: true }).catch(() => {}); }
 }
 export async function lockProject(id, fn) {
   if (locks.has(id)) throw new Error('此项目有操作正在等待，请先完成当前操作。');

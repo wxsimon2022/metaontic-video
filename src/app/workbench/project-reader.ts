@@ -1,0 +1,186 @@
+import { readFile, readdir, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { DATA_DIR } from '../../shared/constants/plugin.js';
+import { WORKBENCH_PROJECT_ID, WORKBENCH_READ_PATH, WORKBENCH_STAGES } from '../../shared/constants/workbench.js';
+import type { WorkbenchProjectKind, WorkbenchProjectRow } from '../../shared/constants/workbench.js';
+import { dshHome } from '../../shared/paths/index.js';
+import { approvalMaterial } from '../../businesses/film-production/approvals/approval.presenter.js';
+import { nextTask } from '../../businesses/film-production/workflows/workflow.engine.js';
+import { assertCompiledProduction } from '../../businesses/film-production/production.binding.js';
+import { matchesProductionApproval, scriptDigest } from '../../businesses/video-generation/workflow/project.js';
+import { resolveModel } from '../../businesses/video-generation/providers/connection.js';
+import { sessionOwner } from '../../businesses/video-generation/workflow/project.repository.js';
+
+const sessionOwnerFor = (id: string) => sessionOwner({ agent: { session: { id } } });
+
+async function entries(directory: string) {
+  try { return await readdir(directory, { withFileTypes: true }); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+async function readRecord(file: string) {
+  try {
+    const info = await stat(file);
+    if (!info.isFile()) return null;
+    const data = JSON.parse(await readFile(file, 'utf8'));
+    return { data, updatedAt: info.mtimeMs };
+  } catch (error) {
+    if (error instanceof SyntaxError || (error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+function filmFile(root: string, owner: string, id: string) {
+  return path.join(root, 'film-projects', owner, id, 'project.json');
+}
+
+function productionFile(root: string, id: string) {
+  return path.join(root, 'projects', id + '.json');
+}
+
+function filmRecord(record: Awaited<ReturnType<typeof readRecord>>, id: string) {
+  return record?.data?.project_id === id && typeof record.data.title === 'string' &&
+    Number.isSafeInteger(record.data.revision) && record.data.artifacts && record.data.approvals ? record : null;
+}
+
+function productionRecord(record: Awaited<ReturnType<typeof readRecord>>, id: string, owner: string) {
+  return record?.data?.version === 1 && record.data.id === id && record.data.owner === owner ? record : null;
+}
+
+export async function listWorkbenchProjects(root: string, sessionIds: string[], signal?: AbortSignal) {
+  const sessions = new Map(sessionIds.map(id => [sessionOwnerFor(id), id]));
+  const projects: WorkbenchProjectRow[] = [];
+  for (const [owner, sessionId] of sessions) {
+    for (const entry of await entries(path.join(root, 'film-projects', owner))) {
+      signal?.throwIfAborted();
+      if (!entry.isDirectory() || !WORKBENCH_PROJECT_ID.test(entry.name)) continue;
+      const saved = filmRecord(await readRecord(filmFile(root, owner, entry.name)), entry.name);
+      if (saved) projects.push({ id: entry.name, kind: 'film', sessionId, title: saved.data.title, updatedAt: saved.updatedAt });
+    }
+  }
+  for (const entry of await entries(path.join(root, 'projects'))) {
+    signal?.throwIfAborted();
+    const id = entry.name.slice(0, -5);
+    if (!entry.isFile() || !entry.name.endsWith('.json') || !WORKBENCH_PROJECT_ID.test(id)) continue;
+    const saved = await readRecord(productionFile(root, id));
+    const sessionId = sessions.get(saved?.data?.owner);
+    // A compiled production belongs under its source film, including after the film is revised.
+    if (!sessionId || !productionRecord(saved, id, saved.data.owner) || saved.data.filmSource) continue;
+    projects.push({ id, kind: 'production', sessionId, title: '', updatedAt: saved.updatedAt });
+  }
+  return projects.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
+}
+
+async function summarizeProduction(data: any, config: any, source?: any) {
+  const approval = data.approved;
+  const board = data.storyboard;
+  let approved = false;
+  if (approval?.scriptPath && approval.specification) {
+    try {
+      if (data.filmSource) assertCompiledProduction(data, source, approval.specification, resolveModel(config));
+      approved = await scriptDigest(approval.scriptPath) === approval.scriptHash &&
+        matchesProductionApproval(config, approval, approval.name, approval.specification);
+    } catch { /* Missing or changed evidence leaves the project in draft. */ }
+  }
+  return {
+    id: data.id,
+    status: approved ? 'approved' : 'draft',
+    seconds: data.duration,
+    ...(board?.projectId === data.id && Number.isInteger(board.version) ? {
+      storyboard: board.version, storyboardPath: board.path, scriptPath: board.scriptPath,
+    } : {}),
+  };
+}
+
+export async function readWorkbenchProject(root: string, sessionId: string, kind: WorkbenchProjectKind, id: string, config: any) {
+  if (!WORKBENCH_PROJECT_ID.test(id)) return null;
+  const owner = sessionOwnerFor(sessionId);
+  if (kind === 'production') {
+    const saved = productionRecord(await readRecord(productionFile(root, id)), id, owner);
+    if (!saved || saved.data.filmSource) return null;
+    return { film: null, production: await summarizeProduction(saved.data, config) };
+  }
+
+  const file = filmFile(root, owner, id);
+  const saved = filmRecord(await readRecord(file), id);
+  if (!saved) return null;
+  const state = saved.data;
+  const task = nextTask(state);
+  const artifacts = WORKBENCH_STAGES.flatMap(stage => {
+    const artifact = state.artifacts[stage];
+    return Number.isInteger(artifact?.revision) ? [{
+      stage, revision: artifact.revision, stale: artifact.stale === true,
+      approved: state.approvals[stage] === artifact.revision && artifact.stale !== true,
+    }] : [];
+  });
+  const previews = Object.fromEntries(['creative', 'script'].flatMap(stage => {
+    const artifact = state.artifacts[stage];
+    const content = approvalMaterial(stage, artifact).approval_material?.markdown;
+    return content ? [[stage, content]] : [];
+  }));
+  const shotArtifact = state.artifacts.shots;
+  const promptArtifact = state.artifacts.prompts;
+  const matchedPrompts = shotArtifact && !shotArtifact.stale && promptArtifact && !promptArtifact.stale &&
+    promptArtifact.source_revisions?.shots === shotArtifact.revision;
+  const current = state.production;
+  let production = null;
+  if (current?.source_revision === state.revision && WORKBENCH_PROJECT_ID.test(current?.videoProjectId)) {
+    const target = productionRecord(await readRecord(productionFile(root, current.videoProjectId)), current.videoProjectId, owner);
+    if (target?.data.filmSource?.path === file) {
+      try {
+        assertCompiledProduction(target.data, state, current.specification);
+        production = await summarizeProduction(target.data, config, state);
+      } catch { /* A partial or mismatched binding is not a current production. */ }
+    }
+  }
+
+  return {
+    film: {
+      id, title: state.title, revision: state.revision, seconds: state.duration_ms / 1000,
+      ratio: state.project_spec?.aspect_ratio, workType: state.project_spec?.work_type,
+      productionId: production?.id || '', action: task.action, stage: task.stage, artifacts,
+      tasks: (Array.isArray(state.tasks) ? state.tasks : []).slice(-20).reverse()
+        .map(row => ({ key: row.key || row.task_id, stage: row.stage, status: row.status, error: row.error_code })),
+    },
+    production, previews,
+    shots: shotArtifact?.data?.shots,
+    prompts: matchedPrompts ? promptArtifact.data?.prompts : undefined,
+    assets: state.artifacts.assets?.data,
+  };
+}
+
+const validSession = (id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.length <= 256;
+
+/** Exact Connection routes are dispatched only for the authenticated owner peer. */
+export function registerWorkbenchReader(ctx: any, config: any) {
+  const fetchRouter = ctx.get?.('connection')?.fetch;
+  if (typeof fetchRouter?.register !== 'function') return;
+  const root = path.join(dshHome(), DATA_DIR);
+  return fetchRouter.register({
+    path: '/' + WORKBENCH_READ_PATH,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    async fetch(request: Request) {
+      const headers = { 'Cache-Control': 'no-store' };
+      try {
+        const body = await request.text();
+        if (body.length > 262144) return new Response(null, { status: 413, headers });
+        const input = JSON.parse(body);
+        if (input?.action === 'list' && Array.isArray(input.sessionIds) && input.sessionIds.length <= 8192 && input.sessionIds.every(validSession)) {
+          return Response.json(await listWorkbenchProjects(root, input.sessionIds, request.signal), { headers });
+        }
+        if (input?.action === 'read' && validSession(input.sessionId) && typeof input.id === 'string' &&
+            WORKBENCH_PROJECT_ID.test(input.id) && ['film', 'production'].includes(input.kind)) {
+          const project = await readWorkbenchProject(root, input.sessionId, input.kind, input.id, config);
+          return project ? Response.json(project, { headers }) : new Response(null, { status: 404, headers });
+        }
+        return new Response(null, { status: 400, headers });
+      } catch {
+        return new Response(null, { status: 500, headers });
+      }
+    },
+  });
+}

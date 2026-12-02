@@ -1,0 +1,31 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises';
+import path from 'node:path';
+import { dshHome } from '../../../shared/paths/index.js';
+import { DATA_DIR } from '../../../shared/constants/plugin.js';
+
+const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+
+export function sessionOwner(exec) {
+  const session = exec?.agent?.session;
+  const id = session?.id || session?.header?.id;
+  if (typeof id !== 'string' || !id) throw new Error('项目操作需要可识别的会话，尚未提交视频。');
+  return hash(id);
+}
+
+function projectFile(id) {
+  if (!/^[a-f0-9-]{36}$/.test(String(id || ''))) throw new Error('缺少有效 projectId，请先调用 video_project(action:prepare)。');
+  return path.join(dshHome(), DATA_DIR, 'projects', `${id}.json`);
+}
+export async function readProject(id, exec) {
+  const data = JSON.parse(await readFile(projectFile(id), 'utf8'));
+  if (data.version !== 1 || data.owner !== sessionOwner(exec)) throw new Error('此项目不属于当前会话。');
+  return data;
+}
+export async function writeProject(data) {
+  const file = projectFile(data.id);
+  await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+  const temp = `${file}.${randomUUID()}.tmp`;
+  try { await writeFile(temp, JSON.stringify(data), { mode: 0o600, flag: 'wx' }); await rename(temp, file); }
+  finally { await rm(temp, { force: true }).catch(() => {}); }
+}
