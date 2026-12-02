@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {validateRelease} from '../scripts/validate-release.mjs';
+import {validateVersionAdvance} from '../scripts/version.mjs';
 function setup(result = {status:'ready',version:'3.9.0'}) {
   const requested=[];
   const ctx = vm.createContext({
@@ -54,6 +55,16 @@ test('release validation prevents mismatched version and prerelease flags',()=>{
  assert.throws(()=>validateRelease(pkg('3.10.0-beta.1',false)));
  assert.throws(()=>validateRelease(pkg('3.9.0',true)));
  assert.throws(()=>validateRelease(pkg('3.10.0-beta.0',true)));
+});
+test('version progression only advances the third digit until 99',()=>{
+ assert.doesNotThrow(()=>validateVersionAdvance('4.6.2','4.6.1'));
+ assert.throws(()=>validateVersionAdvance('4.6.4','4.6.1'),/第三位/);
+ assert.throws(()=>validateVersionAdvance('4.7.0','4.6.1'),/第三位/);
+ assert.throws(()=>validateVersionAdvance('5.0.0','4.6.1'),/第三位/);
+ assert.doesNotThrow(()=>validateVersionAdvance('4.7.0','4.6.99'));
+ assert.throws(()=>validateVersionAdvance('4.6.99','4.6.99'),/第三位/);
+ assert.throws(()=>validateVersionAdvance('5.0.0','4.6.99'),/第三位已到 99/);
+ assert.doesNotThrow(()=>validateVersionAdvance('5.0.0','4.9.99'));
 });
 test('cache stores recent stable versions without reusing legacy channel cache',()=>{
  const ctx=setup([]);const cache=new Map();

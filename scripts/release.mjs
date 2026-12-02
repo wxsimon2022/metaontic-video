@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, realpa
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { isValidStableVersion } from './version.mjs';
+import { isValidStableVersion, validateVersionAdvance } from './version.mjs';
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -48,7 +48,7 @@ export function releaseVerification(includeGithub, promoLine = '', pipeline = fa
     + promoLine + '- 桌面GUI与付费调用未由发布脚本自动验证。\n';
 }
 const help = `一键发布（准备好完整说明与指南后执行）：
-版本号格式为 X.Y.Z：X、Y 各为 0–9，Z 为 0–99；版本号按改动量选，修复、样式/文案/交互微调等小改只升第三位，成规模的新增或行为变化才升第二位。
+版本号格式为 X.Y.Z：X、Y 各为 0–9，Z 为 0–99。严格按序进位：默认每次只升第三位，第三位到 99 后才升第二位并归零；不得因功能规模或兼容性调整提前升第一、二位。
 说明要求：只写「新增」与「优化」两类（修复并入优化），合计不超过 ${NOTES_LIMIT} 字。
 发版同步使用说明书；宣传页使用固定最新版安装地址，后续发版不修改宣传页。
   node scripts/release.mjs 3.13.4 --notes .local/release-plan.json
@@ -71,7 +71,7 @@ export async function main(argv) {
     const {createInterface}=await import('node:readline/promises');
     const input=createInterface({input:process.stdin,output:process.stdout});
     let entered;
-    try { console.log('正式发布：请先填写 .local/release-plan.json 并同步指南；默认在本机打包并发布 Gitee Release（加 --pipeline 交给流水线）。'); entered=(await input.question('请输入正式版本号（小改升第三位，如3.13.4；留空退出）：')).trim(); } finally { input.close(); }
+    try { console.log('正式发布：请先填写 .local/release-plan.json 并同步指南；默认在本机打包并发布 Gitee Release（加 --pipeline 交给流水线）。'); entered=(await input.question('请输入正式版本号（默认只升第三位，如 3.13.4；第三位到 99 才进第二位）：')).trim(); } finally { input.close(); }
     if(!entered)return;
     return main([entered,...argv.slice(1)]);
   }
@@ -172,7 +172,11 @@ export async function main(argv) {
     ? JSON.parse(gh('release','list','--repo',github.slug,'--exclude-drafts','--exclude-pre-releases','--limit','1','--json','tagName'))[0]?.tagName
     : undefined;
   const latest=[giteeLatest,githubLatest].filter(Boolean).reduce((a,b)=>!a||newer(b.replace(/^v/,''),a.replace(/^v/,''))?b:a,undefined);
-  if(!opts.resume && latest && !newer(version,latest.replace(/^v/,'')))throw Error(`目标必须高于最新正式版${latest}`);
+  if(!opts.resume && latest) {
+    const previous=latest.replace(/^v/,'');
+    if(!newer(version,previous))throw Error(`目标必须高于最新正式版${latest}`);
+    validateVersionAdvance(version,previous);
+  }
   const exists=run('git',['rev-parse','--verify',`refs/tags/${tag}`],{capture:true,optional:true});
   if(opts.resume) {
     // 标签之后还会追加一个“刷新插件市场索引”的提交，所以续跑允许标签之后只有市场索引的净变更。
