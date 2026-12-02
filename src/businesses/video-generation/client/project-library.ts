@@ -8,7 +8,11 @@ export function filterProjectLibrary(rows: any[], search: string, { type, status
   const timestamp = (project: any) => sort === 'created' ? project.createdAt : project.updatedAt;
   return rows.filter(project => (!type || project.workType === type) && (!status || project.status === status) &&
     project.title.toLocaleLowerCase().includes(query))
-    .sort((a, b) => (timestamp(b) || 0) - (timestamp(a) || 0) || a.title.localeCompare(b.title));
+    .sort((a, b) => {
+      const left = timestamp(a) || 0, right = timestamp(b) || 0;
+      if (!left || !right) return right - left || a.title.localeCompare(b.title);
+      return (sort === 'oldest' ? left - right : right - left) || a.title.localeCompare(b.title);
+    });
 }
 
 export function createProjectLibrary({ React, h, t }: any) {
@@ -80,7 +84,7 @@ export function createProjectLibrary({ React, h, t }: any) {
     const canSortCreated = rows.length > 0 && rows.every(row => row.createdAt > 0);
     const effective = {
       ...library,
-      sort:canSortCreated ? library.sort : 'updated',
+      sort:library.sort === 'created' && !canSortCreated ? 'updated' : library.sort,
       type:types.includes(library.type) ? library.type : '',
       status:statuses.includes(library.status) ? library.status : '',
     };
@@ -113,6 +117,7 @@ export function createProjectLibrary({ React, h, t }: any) {
               onChange:event => { setSearch(event.target.value); change({}); } })),
           control(t('projectLibrarySort'), effective.sort, [
             ['updated', t('projectLibraryUpdated')],
+            ['oldest', t('projectLibraryOldest')],
             ...(canSortCreated ? [['created', t('projectLibraryCreated')] as [string, string]] : []),
           ], sort => change({ sort })),
           h('div', { className:'mov-ws-toggle', role:'group', 'aria-label':t('projectLibraryView') },
@@ -140,7 +145,7 @@ export const PROJECT_LIBRARY_CSS = `
 .mov-project-heading p{margin:var(--ws-space-2) 0 0;color:var(--home-secondary);font-size:var(--ws-font-body)}
 .mov-project-toolbar{display:grid;gap:var(--ws-space-3);margin-bottom:var(--ws-space-5)}
 .mov-project-filters,.mov-project-tools{display:flex;align-items:center;gap:var(--ws-space-2);flex-wrap:wrap}
-.mov-project-search,.mov-ws-search{flex:1 1 220px}
+.mov-project-library .mov-ws-search{flex:1 1 220px}
 .mov-project-select{display:flex;align-items:center;gap:var(--ws-space-2);font-size:var(--ws-font-caption);color:var(--home-secondary)}
 .mov-project-select select{max-width:170px}
 .mov-project-results{list-style:none;display:grid;gap:var(--ws-space-4);padding:0;margin:0}
@@ -158,6 +163,7 @@ export const PROJECT_LIBRARY_CSS = `
 .mov-project-copy{min-width:0;display:grid;align-content:start;gap:var(--ws-space-1);padding:var(--ws-space-3) calc(var(--ws-space-3) + var(--ws-small-control)) var(--ws-space-3) var(--ws-space-3)}
 .mov-project-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ws-font-body);font-weight:600}
 .mov-project-meta{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--ws-space-2);row-gap:var(--ws-space-1);font-size:var(--ws-font-caption);color:var(--home-muted)}
+.mov-project-actions:has([aria-expanded=true]){z-index:2}
 .mov-project-actions{position:absolute;right:var(--ws-space-2);bottom:var(--ws-space-2)}
 .mov-project-results[data-mode=list]{gap:0;border:1px solid var(--home-border);border-radius:var(--ws-radius-media);background:var(--home-surface)}
 .mov-project-results[data-mode=list] .mov-project-item{border:0;border-radius:0;background:transparent}

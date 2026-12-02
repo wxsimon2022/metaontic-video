@@ -11,7 +11,7 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
     const chat = useChat(snapshot => snapshot);
     const draft = useInput?.(snapshot => snapshot.draft) || '';
     const phase = useInput?.(snapshot => snapshot.phase);
-    const hasMore = useSession?.(snapshot => snapshot.hasMore);
+    const hasMore = useSession?.(snapshot => snapshot?.hasMore);
     const [loading, setLoading] = React.useState(false);
     const [error, setError] = React.useState(false);
     const [selected, setSelected] = React.useState('');

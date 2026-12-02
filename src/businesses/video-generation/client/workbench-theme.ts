@@ -149,7 +149,7 @@ export function workbenchIcon(h: any, name: string) {
     spark: 'M8 2l1.6 4.4L14 8l-4.4 1.6L8 14l-1.6-4.4L2 8l4.4-1.6z',
     grid: 'M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z',
     list: 'M5 3.5h8M5 8h8M5 12.5h8M2.5 3.5h.1M2.5 8h.1M2.5 12.5h.1',
-    more: 'M3.5 8h.1M8 8h.1M12.5 8h.1',
+    more: 'M3 8h.8M7.6 8h.8M12.2 8h.8',
     folder: 'M2 5h4l1.5 1.5H14v6.5H2z',
     video: 'M3 3.5h7v9H3zM10 6l3.5-2v8L10 10',
     plus: 'M8 3v10M3 8h10',

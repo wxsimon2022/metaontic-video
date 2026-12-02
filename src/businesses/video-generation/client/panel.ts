@@ -82,17 +82,20 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
       connection ? listener => connection.chat.subscribe(listener) : NO_SUBSCRIPTION,
       connection ? () => connection.chat.getSnapshot() : NO_SNAPSHOT, NO_SNAPSHOT,
     ));
+    const session = connection?.binding.session;
+    const canSubscribe = typeof session?.subscribe === 'function' && typeof session.getSnapshot === 'function';
     const useSession = selector => selector(React.useSyncExternalStore(
-      connection ? listener => connection.binding.session.subscribe(listener) : NO_SUBSCRIPTION,
-      connection ? () => connection.binding.session.getSnapshot() : NO_SNAPSHOT, NO_SNAPSHOT,
+      canSubscribe ? listener => session.subscribe(listener) : NO_SUBSCRIPTION,
+      canSubscribe ? () => session.getSnapshot() : NO_SNAPSHOT, NO_SNAPSHOT,
     ));
-    const execution = React.useMemo(() => connection ? videoExecutionSource(connection.binding.eventSource) : null, [connection]);
+    const eventSource = connection?.binding.eventSource;
+    const execution = React.useMemo(() => typeof eventSource?.getSnapshot === 'function' &&
+      typeof eventSource.subscribe === 'function' ? videoExecutionSource(eventSource) : null, [eventSource]);
     const useVideoExecutions = selector => selector(React.useSyncExternalStore(
       execution?.subscribe || NO_SUBSCRIPTION, execution?.getSnapshot || NO_SNAPSHOT, NO_SNAPSHOT,
     ));
-    const session = connection?.binding.session;
     return h(ProjectWorkbench, {
-      sessionId: id, savedProject, useChat, ...(session?.subscribe && session.getSnapshot ? { useSession } : {}), useVideoExecutions, previewTitle: title, updatedAt,
+      sessionId: id, savedProject, useChat, useSession, useVideoExecutions, previewTitle: title, updatedAt,
       openSession: typeof openSession === 'function' ? () => openSession(id) : undefined,
       prepareDraft: connection && typeof stageDraft === 'function' && typeof openSession === 'function' ? (request: string) => {
         if (!stageDraft(connection.binding, request)) return false;
