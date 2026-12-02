@@ -29,6 +29,7 @@ test('workbench reads distinct saved projects from one visible session without c
   for (const [index, id] of ids.entries()) {
     await writeRecord(root, ['film-projects', owner, id, 'project.json'], {
       project_id: id, title: '项目 ' + index, revision: 2, duration_ms: 15000, status: 'STOPPED',
+      project_spec: { work_type: 'DRAMA', references: ['创作方向', '/tmp/reference.png'] },
       artifacts: {
         script: { revision: 2, data: { screenplay: '已保存的剧本 ' + index } },
       },
@@ -41,6 +42,10 @@ test('workbench reads distinct saved projects from one visible session without c
   await writeRecord(root, ['projects', orphan + '.json'], { version: 1, owner, id: orphan, filmSource: { revision: 0 } });
   const rows = await listWorkbenchProjects(root, [sessionId]);
   assert.deepEqual(new Set(rows.map(row => row.id)), new Set([...ids, standalone]));
+  assert.equal(rows.find(row => row.id === ids[0]).workType, 'DRAMA');
+  assert.equal(rows.find(row => row.id === ids[0]).cover, '/tmp/reference.png');
+  assert.equal(rows.find(row => row.id === ids[0]).status, 'stopped');
+  assert.equal(rows.find(row => row.id === standalone).workType, undefined);
   assert.deepEqual(await listWorkbenchProjects(root, ['another-session']), []);
   const project = await readWorkbenchProject(root, sessionId, 'film', ids[0], {});
   assert.equal(project.film.id, ids[0]);

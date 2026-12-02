@@ -96,6 +96,42 @@ export const WORKSPACE_DESIGN = `
 @media(prefers-color-scheme:dark){
   :root:not([data-theme=light]):not([data-color-scheme=light]) .mov-panel[data-layout=workspace]:not(:where(.light,[data-theme=light],[data-color-scheme=light]) *) { ${DARK_WORKSPACE} }
 }
+
+.mov-panel[data-layout=workspace] .mov-ws-primary{min-height:var(--ws-control);background:var(--home-brand);border-color:transparent;color:var(--home-on-brand)}
+.mov-panel[data-layout=workspace] .mov-ws-primary:hover:not(:disabled){background:var(--home-brand-hover)}
+.mov-panel[data-layout=workspace] .mov-ws-secondary{background:var(--home-surface);border-color:var(--home-border-strong)}
+.mov-panel[data-layout=workspace] .mov-ws-secondary:hover:not(:disabled){background:var(--home-hover)}
+.mov-panel[data-layout=workspace] .mov-ws-icon-button{width:var(--ws-small-control);height:var(--ws-small-control);padding:0;border-color:transparent;color:var(--home-secondary)}
+.mov-panel[data-layout=workspace] .mov-ws-icon-button:is([aria-pressed=true],[aria-expanded=true]){background:var(--home-selected);color:var(--home-brand-text)}
+.mov-ws-search,.mov-ws-input,.mov-ws-textarea,.mov-ws-select{min-height:var(--ws-control);padding:0 var(--ws-space-3);border:1px solid var(--home-border);border-radius:var(--ws-radius-control);color:var(--home-text);background:var(--home-surface);font:inherit;font-size:var(--ws-font-control)}
+.mov-ws-input:disabled,.mov-ws-textarea:disabled,.mov-ws-select:disabled{opacity:.5}
+.mov-ws-textarea{padding-block:var(--ws-space-2)}
+.mov-ws-search{display:flex;align-items:center;gap:var(--ws-space-2);min-width:0;color:var(--home-muted)}
+.mov-ws-search input{min-width:0;width:100%;padding:0;border:0;color:var(--home-text);background:transparent;outline:none}
+.mov-ws-search input::placeholder{color:var(--home-muted)}
+.mov-ws-search:focus-within{border-color:var(--home-brand)}
+.mov-ws-search input:focus-visible{outline:none}
+.mov-ws-toggle{display:flex;gap:var(--ws-space-1);padding:2px;border:1px solid var(--home-border);border-radius:var(--ws-radius-control);background:var(--home-surface)}
+.mov-ws-toggle .mov-ws-icon-button{border-radius:6px}
+.mov-ws-dropdown,.mov-ws-dialog{border:1px solid var(--home-border-strong);border-radius:var(--ws-radius-media);color:var(--home-text);background:var(--home-surface);box-shadow:var(--home-shadow)}
+.mov-ws-dropdown{position:absolute;right:0;top:calc(100% + var(--ws-space-1));z-index:3;min-width:max-content;padding:var(--ws-space-1)}
+.mov-ws-dropdown-item{display:flex;align-items:center;gap:var(--ws-space-2);width:100%;min-height:var(--ws-small-control);padding:0 var(--ws-space-3);border:0;border-radius:var(--ws-radius-control);background:transparent;color:var(--home-text);font-size:var(--ws-font-control);cursor:pointer}
+.mov-ws-dropdown-item:hover{background:var(--home-hover)}
+.mov-ws-dialog{padding:var(--ws-space-6)}
+.mov-ws-section-header{display:flex;align-items:flex-start;flex-wrap:wrap;justify-content:space-between;gap:var(--ws-space-3)}
+.mov-ws-empty{display:grid;justify-items:center;gap:var(--ws-space-2);padding:var(--ws-space-8) var(--ws-space-4);color:var(--home-secondary);text-align:center}
+.mov-ws-empty h3{margin:0;font-size:var(--ws-font-heading);color:var(--home-text)}
+.mov-ws-empty p{margin:0 0 var(--ws-space-2);font-size:var(--ws-font-body)}
+.mov-ws-empty .mov-ws-placeholder{display:grid;place-items:center;width:40px;height:40px;border-radius:var(--ws-radius-media);color:var(--home-brand-text)}
+.mov-ws-placeholder{background:var(--home-hover)}
+.mov-ws-status{display:inline-flex;align-items:center;gap:var(--ws-space-1);color:var(--home-secondary)}
+.mov-ws-status::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+.mov-ws-status[data-status=review],.mov-ws-status[data-status=production]{color:var(--home-brand-text)}
+.mov-project-library{color-scheme:light}
+:where(.dark,[data-theme=dark],[data-color-scheme=dark]) .mov-project-library{color-scheme:dark}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme=light]):not([data-color-scheme=light]) .mov-project-library:not(:where(.light,[data-theme=light],[data-color-scheme=light]) *) {color-scheme:dark}
+}
 `;
 
 export function workbenchIcon(h: any, name: string) {

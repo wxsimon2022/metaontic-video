@@ -10,7 +10,7 @@ const GUIDE_URL = 'https://video.mybfs.cn';
 /** 面板与字典都在 TS 里，按仓库既有做法在隔离上下文里跑纯函数，再用桩 h 收集渲染树。 */
 function harness({ locale = 'zh', props = {}, logo = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40"/></svg>' } = {}) {
   const context = vm.createContext({ AbortController });
-  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/panel', 'businesses/video-generation/client/locale'), context);
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/project-library', 'businesses/video-generation/client/panel', 'businesses/video-generation/client/locale'), context);
   const dictionaries = context.createDictionaries();
   const t = (key, args = {}) => String(dictionaries[locale][key] ?? key)
     .replace(/\{(\w+)\}/g, (_, name) => args[name] ?? `{${name}}`);
@@ -136,7 +136,7 @@ test('工作台集合会清理已确认的普通模式会话，缺投影的旧�
 
 test('项目预览只订阅选中会话，取消或打开失败释放宿主引用', async () => {
   const context = vm.createContext({ AbortController });
-  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/panel'), context);
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/project-library', 'businesses/video-generation/client/panel'), context);
   const binding = {}, chat = {};
   let released = 0;
   const conversation = { binding(value) { assert.equal(value, binding); return { target(name) { assert.equal(name, 'chat'); return chat; } }; } };
@@ -272,7 +272,7 @@ test('视频创作面板不再内嵌流程画布，也没有第三方画布安�
 
 test('未配置密钥时主入口引导设置，不启动付费创作', () => {
   const context = vm.createContext({ AbortController });
-  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/panel'), context);
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/project-library', 'businesses/video-generation/client/panel'), context);
   let opened = 0;
   let started = 0;
   const panel = context.createSidebarPanel({
@@ -309,4 +309,18 @@ test('最近项目按本地日期分组，未知日期放在更早', () => {
     ['panelGroupWeek', ['week']],
     ['panelGroupEarlier', ['earlier', 'unknown']],
   ]);
+});
+
+test('项目库以真实字段组合筛选，排序时把未知日期放在已知日期之后', () => {
+  const context = vm.createContext({});
+  vm.runInContext(sourceOf('businesses/video-generation/client/project-library'), context);
+  const rows = [
+    { title: '同名一', updatedAt: 10, workType: 'DRAMA', status: 'review' },
+    { title: '同名二', updatedAt: 20, workType: 'DRAMA', status: 'draft' },
+    { title: '同名三', updatedAt: 0 },
+  ];
+  const list = (query, filters) => Array.from(context.filterProjectLibrary(rows, query, filters), row => row.title);
+  assert.deepEqual(list(' 同名 ', { type: 'DRAMA', status: 'review', sort: 'updated' }), ['同名一']);
+  assert.deepEqual(list('', { sort: 'updated' }), ['同名二', '同名一', '同名三']);
+  assert.deepEqual(list('', { sort: 'oldest' }), ['同名一', '同名二', '同名三']);
 });

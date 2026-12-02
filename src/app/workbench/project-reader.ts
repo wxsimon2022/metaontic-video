@@ -49,6 +49,39 @@ function productionRecord(record: Awaited<ReturnType<typeof readRecord>>, id: st
   return record?.data?.version === 1 && record.data.id === id && record.data.owner === owner ? record : null;
 }
 
+function imageReference(value: unknown, typed = false) {
+  if (typeof value !== 'string' || !value || /[\u0000-\u001f\u007f]/.test(value)) return '';
+  if (/^(?:\/(?!\/)|[a-z]:[/\\])/i.test(value)) return /\.(?:png|jpe?g|webp|gif|avif)$/i.test(value) ? value : '';
+  try {
+    const url = new URL(value);
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return '';
+    return typed || /\.(?:png|jpe?g|webp|gif|avif)$/i.test(url.pathname) ? url.href : '';
+  } catch { return ''; }
+}
+
+function filmCatalogFields(data: any): Pick<WorkbenchProjectRow, 'workType' | 'status' | 'cover'> {
+  const spec = data.project_spec;
+  const shots = data.artifacts.shots;
+  const status = data.status === 'STOPPED' ? 'stopped'
+    : ['WAIT_CREATIVE_APPROVAL', 'WAIT_SCRIPT_APPROVAL'].includes(data.status) ? 'review'
+      : data.production?.source_revision === data.revision && WORKBENCH_PROJECT_ID.test(data.production?.videoProjectId) ? 'production'
+        : ['REQUIREMENT_ANALYSIS', 'SCRIPT_WRITING', 'ASSET_DESIGN', 'ASSETS_READY', 'SHOTS_READY', 'PROMPTS_READY',
+          'CREATIVE_REVISE', 'SCRIPT_REVISE', 'ASSETS_REVISE', 'SHOTS_REVISE', 'PROMPTS_REVISE'].includes(data.status) ? 'draft' : undefined;
+  const references = Array.isArray(spec?.references) ? spec.references : [];
+  const thumbnails = !shots?.stale && Array.isArray(shots?.data?.shots) ? shots.data.shots : [];
+  const cover = thumbnails.map(shot => imageReference(shot?.thumbnail_url || shot?.image_url, true)).find(Boolean) ||
+    references.map(value => imageReference(value)).find(Boolean);
+  return { workType:typeof spec?.work_type === 'string' && spec.work_type || undefined, status, cover };
+}
+
+function productionCatalogCover(data: any) {
+  const spec = data.approved?.specification;
+  if (!spec) return undefined;
+  const references = [spec.firstFrameUrl, spec.lastFrameUrl, ...[spec.referenceImages].flat(),
+    ...(Array.isArray(spec.characterReferenceImages) ? spec.characterReferenceImages : [])];
+  return references.map(value => imageReference(value, true)).find(Boolean);
+}
+
 export async function listWorkbenchProjects(root: string, sessionIds: string[], signal?: AbortSignal) {
   const sessions = new Map(sessionIds.map(id => [sessionOwnerFor(id), id]));
   const projects: WorkbenchProjectRow[] = [];
@@ -57,7 +90,7 @@ export async function listWorkbenchProjects(root: string, sessionIds: string[], 
       signal?.throwIfAborted();
       if (!entry.isDirectory() || !WORKBENCH_PROJECT_ID.test(entry.name)) continue;
       const saved = filmRecord(await readRecord(filmFile(root, owner, entry.name)), entry.name);
-      if (saved) projects.push({ id: entry.name, kind: 'film', sessionId, title: saved.data.title, updatedAt: saved.updatedAt });
+      if (saved) projects.push({ id: entry.name, kind: 'film', sessionId, title: saved.data.title, updatedAt: saved.updatedAt, ...filmCatalogFields(saved.data) });
     }
   }
   for (const entry of await entries(path.join(root, 'projects'))) {
@@ -68,7 +101,7 @@ export async function listWorkbenchProjects(root: string, sessionIds: string[], 
     const sessionId = sessions.get(saved?.data?.owner);
     // A compiled production belongs under its source film, including after the film is revised.
     if (!sessionId || !productionRecord(saved, id, saved.data.owner) || saved.data.filmSource) continue;
-    projects.push({ id, kind: 'production', sessionId, title: '', updatedAt: saved.updatedAt });
+    projects.push({ id, kind: 'production', sessionId, title: '', updatedAt: saved.updatedAt, cover:productionCatalogCover(saved.data), status:saved.data.approved ? undefined : 'draft' });
   }
   return projects.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
 }
