@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { sourceOf } from './source.mjs';
 const c = vm.createContext({ URL });
-vm.runInContext(sourceOf('businesses/video-generation/workflow/result-state', 'businesses/video-generation/client/media-preview', 'businesses/video-generation/workflow/media-preview'), c);
+vm.runInContext(sourceOf('businesses/video-generation/workflow/result-state', 'businesses/video-generation/client/media-preview', 'businesses/video-generation/client/conversation-media', 'businesses/video-generation/workflow/media-preview'), c);
 test('local media uses host route for macOS and Windows paths', () => {
   for (const path of ['/Users/测试/视频 1.mp4', 'C:\\项目\\视频 1.mp4']) {
     const url = new URL(c.localMediaUrl(path, 'https://host/app/'));
@@ -37,4 +37,49 @@ test('image metadata and old Markdown conversation links remain previewable', ()
   assert.equal(items[0].localPath, '/视频 1.mp4');
   assert.equal(items[1].kind, 'image');
   assert.equal(c.previewMediaFromBlock({ ...block, isError: true }, 'video_generate').length, 0);
+});
+test('completed videos become visible conversation result rows', () => {
+  const meta = c.mediaPreviewMeta({ status: 'succeeded', merged: true, videoPath: '/full.mp4', segments: [] }, 'video_generate');
+  const event = { type: 'tool/result', seq: 7, data: { turn: 3, name: 'video_generate', meta: { metaonticMedia: meta } } };
+  assert.equal(c.videoMediaFromEvent(event).length, 1);
+  const definition = c.createVideoResultDefinition();
+  const match = definition.match(event);
+  assert.deepEqual(JSON.parse(JSON.stringify(match)), { id: 'result:7', role: 'start' });
+  const state = definition.start({}, { event });
+  const node = definition.buildViewNode({ key: 'k', id: 'n', state });
+  assert.equal(node.location.kind, 'session');
+  assert.equal(node.visibility, 'visible');
+  assert.equal(node.data.media[0].localPath, '/full.mp4');
+  assert.equal(definition.match({ ...event, data: { ...event.data, turn: undefined } }), null);
+  assert.equal(definition.match({ ...event, data: { ...event.data, name: 'video_script' } }), null);
+});
+test('final result metadata is lossless and the delivered film gets one player', () => {
+  const tool = c.withMediaPreview({ name: 'video_generate', output: {} });
+  const value = {
+    status: 'succeeded', merged: true, videoPath: '/full.mp4',
+    segments: [
+      { index: 1, status: 'succeeded', localPath: '/one.mp4', videoUrl: 'https://cdn/one.mp4' },
+      { index: 2, status: 'succeeded', localPath: '/two.mp4', videoUrl: 'https://cdn/two.mp4' },
+    ],
+  };
+  const meta = tool.output.presentationMeta({ projectId: 'p1' }, value);
+  const hasUndefined = value => Array.isArray(value)
+    ? value.some(hasUndefined)
+    : value && typeof value === 'object' ? Object.values(value).some(hasUndefined) : value === undefined;
+  assert.equal(hasUndefined(meta), false);
+  assert.equal(Object.hasOwn(meta.metaonticWorkbench, 'remaining'), false);
+  assert.equal(meta.metaonticMedia.media[0].localPath, '/full.mp4');
+  const resultEvent = { type: 'tool/result', seq: 7, data: { turn: 3, name: 'video_generate', meta } };
+  assert.deepEqual(JSON.parse(JSON.stringify(c.videoMediaFromEvent(resultEvent).map(item => item.localPath))), ['/one.mp4', '/two.mp4']);
+  const delivered = { type: 'deliverables/presented', seq: 8, data: { turn: 3, files: [
+    { path: '/full.mp4', description: '30秒完整成片' },
+    { path: '/segments/one.mp4', description: '第1段' },
+  ] } };
+  assert.deepEqual(JSON.parse(JSON.stringify(c.deliveredVideoMedia(delivered).map(item => item.localPath))), ['/full.mp4']);
+  const definition = c.createVideoDeliveryDefinition();
+  assert.deepEqual(JSON.parse(JSON.stringify(definition.match(delivered))), { id: 'delivery:8', role: 'start' });
+  const state = definition.start({}, { event: delivered });
+  const node = definition.buildViewNode({ key: 'k', id: 'n', state });
+  assert.equal(node.data.media[0].label, '完整成片 · 30秒完整成片');
+  assert.equal(node.visibility, 'visible');
 });

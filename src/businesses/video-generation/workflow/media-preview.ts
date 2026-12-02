@@ -1,6 +1,15 @@
 import { videoResultState } from './result-state.js';
 /** 仅投影已生成成果的媒体字段，供结果卡片使用；不把请求或完整配置送到客户端。 */
 const PREVIEW_TOOLS = new Set(['video_generate', 'video_extend', 'video_status', 'video_prepare_image']);
+function lossless(value) {
+  if (Array.isArray(value)) return value.map(lossless);
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (item !== undefined) out[key] = lossless(item);
+  }
+  return out;
+}
 export function mediaPreviewMeta(value, toolName) {
   const media: Array<Record<string, string>> = [];
   const seen = new Set();
@@ -30,14 +39,15 @@ export function withMediaPreview(tool) {
       const base = { ...(tool.output.presentationMeta?.(args, value) || {}), metaonticMedia: mediaPreviewMeta(value, tool.name) };
       if (!['video_generate', 'video_extend'].includes(tool.name) || !value) return base;
       const state = videoResultState(value);
-      return { ...base, metaonticWorkbench: {
+      const workbench: Record<string, unknown> = {
         version: 1,
-        ...(typeof args?.projectId === 'string' ? { projectId: args.projectId } : {}),
         phase: value.status === 'submission_unknown' ? 'submission_unknown' : state.phase,
         completed: Math.max(state.completedCount, Number.isInteger(value.completedSegments) ? value.completedSegments : 0),
-        remaining: value.remainingSeconds,
-        resume: value.resumeDir,
-      } };
+      };
+      if (typeof args?.projectId === 'string' && args.projectId) workbench.projectId = args.projectId;
+      if (Number.isFinite(value.remainingSeconds) && value.remainingSeconds >= 0) workbench.remaining = value.remainingSeconds;
+      if (typeof value.resumeDir === 'string' && value.resumeDir) workbench.resume = value.resumeDir;
+      return lossless({ ...base, metaonticWorkbench: workbench });
     },
   } };
 }

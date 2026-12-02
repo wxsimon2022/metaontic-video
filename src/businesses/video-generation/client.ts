@@ -7,7 +7,7 @@ import { createSupportAction } from '../../ui/components/support-action.js';
 import { registerAuthNotice } from '../../ui/components/auth-notice.js';
 import { createToolResultView } from './client/tool-result.js';
 import { createMediaPreview } from './client/media-preview.js';
-import { VIDEO_RESULT_NODE_KIND, createVideoResultDefinition, createVideoResultNode } from './client/conversation-media.js';
+import { VIDEO_DELIVERY_NODE_KIND, VIDEO_RESULT_NODE_KIND, createVideoDeliveryDefinition, createVideoDeliveryNode, createVideoResultDefinition, createVideoResultNode } from './client/conversation-media.js';
 import { createComposerMedia } from './client/composer-media.js';
 /** Harness 浏览器入口：装配设置页、进度视图和宿主服务。 */
 import { createTheme } from '../../ui/components/theme.js';
@@ -77,10 +77,15 @@ export function createVideoClient(require) {
         const mountPromotedVideo = (owner: any) => {
           const conversation = owner?.get?.('uiConversation') ?? ctx.get?.('uiConversation');
           if (typeof conversation?.events?.register !== 'function' || typeof owner?.slots?.inject !== 'function') return;
+          const VideoDeliveryNode = createVideoDeliveryNode({ h, MediaPreview });
           owner.effect(() => conversation.events.register(createVideoResultDefinition()), 'metaontic-video: promoted video result node');
+          owner.effect(() => conversation.events.register(createVideoDeliveryDefinition()), 'metaontic-video: promoted video delivery node');
           owner.slots.inject('conversation.chat.node', () => owner.slots.register({
             name: 'conversation.chat.node', key: VIDEO_RESULT_NODE_KIND,
           }, VideoResultNode));
+          owner.slots.inject('conversation.chat.node', () => owner.slots.register({
+            name: 'conversation.chat.node', key: VIDEO_DELIVERY_NODE_KIND,
+          }, VideoDeliveryNode));
         };
         if (typeof ctx.inject === 'function') ctx.inject(['uiConversation'], mountPromotedVideo);
         else mountPromotedVideo(ctx);

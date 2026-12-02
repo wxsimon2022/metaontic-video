@@ -30,6 +30,22 @@ export function previewMediaFromBlock(block, toolName) {
   return media;
 }
 export function createMediaPreview({ React, h }: any) {
+  function MediaVideo({ source, label, error }: any) {
+    const ref = React.useRef(null);
+    const [playing, setPlaying] = React.useState(false);
+    React.useEffect(() => { setPlaying(false); }, [source]);
+    return h('div', { className: 'mov-media-video-shell' }, [
+      h('video', {
+        key: source, ref, src: source, controls: true, playsInline: true, preload: 'metadata', onError: error,
+        onPlay: () => setPlaying(true), onPause: () => setPlaying(false), onEnded: () => setPlaying(false),
+        className: 'mov-media-video', 'aria-label': label, referrerPolicy: 'no-referrer',
+      }),
+      !playing ? h('button', {
+        key: 'play', type: 'button', className: 'mov-media-play', 'aria-label': `播放${label}`,
+        onClick: () => { const video = ref.current; if (video) Promise.resolve(video.play()).catch(() => {}); },
+      }, [h('span', { key: 'icon', className: 'mov-media-play-icon', 'aria-hidden': true }, '▶'), h('span', { key: 'text' }, '播放')]) : null,
+    ]);
+  }
   function MediaItem({ item, loadImage, onUse, renderActions }: any) {
     const [attachmentUrl, setAttachmentUrl] = React.useState('');
     React.useEffect(() => {
@@ -57,7 +73,7 @@ export function createMediaPreview({ React, h }: any) {
       ? '图片预览无法加载，文件可能已移动或链接已过期。请尝试打开原图。'
       : '视频预览无法播放，可能是文件已移动、链接已过期或编码不受支持。请尝试打开原视频或下载后播放。')
       : item.kind === 'image' ? h('button', { type: 'button', className: 'mov-media-image-button', onClick: () => setZoom(true), 'aria-label': `放大${label}` }, h('img', { src: source, alt: label, loading: 'lazy', onError: error, className: 'mov-media-image', referrerPolicy: 'no-referrer' }))
-      : h('video', { key: source, src: source, controls: true, playsInline: true, preload: 'metadata', onError: error, className: 'mov-media-video', 'aria-label': label, referrerPolicy: 'no-referrer' });
+      : h(MediaVideo, { source, label, error });
     return h('figure', { className: 'mov-media-item', 'data-media-kind': item.kind }, [
       h('figcaption', { key: 'caption', className: 'mov-media-caption' }, label),
       h('div', { key: 'body', className: 'mov-media-surface' }, media),
@@ -87,7 +103,11 @@ export function createMediaPreview({ React, h }: any) {
         .mov-media-surface{min-width:0;background:var(--dsw-specific-input-major,#f5f6f8)}
         .mov-media-image-button{display:block;width:100%;padding:0;border:0;background:transparent;cursor:zoom-in}
         .mov-media-image{display:block;width:100%;max-height:320px;object-fit:contain}
+        .mov-media-video-shell{position:relative;background:#10131a}
         .mov-media-video{display:block;width:100%;max-height:420px;background:#10131a;object-fit:contain}
+        .mov-media-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid rgba(255,255,255,.55);border-radius:999px;background:rgba(16,19,26,.76);color:#fff;font-size:13px;font-weight:500;line-height:1;cursor:pointer;transition:background-color 140ms ease,border-color 140ms ease}
+        .mov-media-play:hover{background:rgba(16,19,26,.92);border-color:#fff}
+        .mov-media-play-icon{font-size:11px;transform:translateX(1px)}
         .mov-media-links{display:flex;gap:16px;flex-wrap:wrap;padding:8px 12px;font-size:12px}
         .mov-media-links a{color:var(--dsw-alias-link,#247bbf);text-decoration:underline;overflow-wrap:anywhere}
         .mov-media-error{margin:0;padding:18px 12px;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-caption,#737b8b)}
@@ -96,7 +116,7 @@ export function createMediaPreview({ React, h }: any) {
         .mov-media-dialog::backdrop{background:rgba(0,0,0,.7)}
         .mov-media-zoom{display:block;max-width:calc(94vw - 24px);max-height:calc(94vh - 70px);object-fit:contain}
         .mov-media-close{position:absolute;top:8px;right:10px;background:transparent;color:inherit;border:1px solid var(--dsw-alias-border-l2,#dfe3eb);border-radius:6px;padding:4px 10px;cursor:pointer}
-        .mov-media-image-button:focus-visible,.mov-media-more:focus-visible,.mov-media-close:focus-visible{outline:2px solid #247bbf;outline-offset:-2px}
+        .mov-media-image-button:focus-visible,.mov-media-play:focus-visible,.mov-media-more:focus-visible,.mov-media-close:focus-visible{outline:2px solid #247bbf;outline-offset:2px}
       `),
       h('div', { key: 'grid', className: 'mov-media-grid' }, visible.map(item => h(MediaItem, { key: `${item.kind}:${item.id || item.localPath || item.url}`, item, loadImage, onUse, renderActions }))),
       items.length > initialLimit ? h('button', { key: 'more', type: 'button', className: 'mov-media-more', onClick: () => setExpanded(!expanded), 'aria-expanded': expanded }, expanded ? '收起其他成果' : `展开其他成果（${items.length - initialLimit}）`) : null,
