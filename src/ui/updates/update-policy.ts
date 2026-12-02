@@ -1,7 +1,12 @@
 import { createUpdatePolicy, UPDATE_POLICY_CACHE_KEY, UPDATE_POLICY_INTERVAL_MS } from '../../shared/updates/policy.js';
+import { UPDATE_REGISTRY_PATH } from '../../shared/constants/plugin.js';
 
 export function createPolicyHook(React: any, version: string) {
   const policy = createUpdatePolicy({ version,
+    request: async () => window.fetch(UPDATE_REGISTRY_PATH, {
+      cache: 'no-store', credentials: 'same-origin', headers: { accept: 'application/json' },
+    }),
+    verify: async () => true,
     read: async () => JSON.parse(window.localStorage.getItem(UPDATE_POLICY_CACHE_KEY) || 'null'),
     write: async value => { window.localStorage.setItem(UPDATE_POLICY_CACHE_KEY, JSON.stringify(value)); },
   });

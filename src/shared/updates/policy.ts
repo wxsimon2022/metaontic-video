@@ -1,9 +1,6 @@
-import { GITEE, GITHUB, PLUGIN_PACKAGE } from '../constants/plugin.js';
+import { PLUGIN_PACKAGE, updateMirrorUrl } from '../constants/plugin.js';
 
-export const UPDATE_POLICY_URLS = [
-  `${GITEE.api}/contents/config/update-policy.json?ref=master`,
-  `${GITHUB.api}/contents/config/update-policy.json?ref=master`,
-];
+export const UPDATE_POLICY_URLS = [updateMirrorUrl()];
 export const UPDATE_POLICY_INTERVAL_MS = 5 * 60 * 1000;
 export const UPDATE_POLICY_CACHE_KEY = 'metaontic-video.minimum-version-v1';
 export interface UpdatePolicy {
@@ -27,13 +24,19 @@ export function parseUpdatePolicy(value: any): UpdatePolicy | null {
   return { schema_version: 1, package_name: PLUGIN_PACKAGE, revision: value.revision, minimum_version: value.minimum_version };
 }
 
-export function repositoryUpdatePolicy(value: any): UpdatePolicy | null {
-  // 仓库 contents API 返回 base64，避免 raw 地址跨域重定向及下载域名不可达。
-  if (value?.type !== 'file' || value.encoding !== 'base64' || typeof value.content !== 'string' || value.content.length > 32 * 1024) return null;
-  try {
-    const bytes = Uint8Array.from(atob(value.content.replace(/\s/g, '')), char => char.charCodeAt(0));
-    return parseUpdatePolicy(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
-  } catch { return null; }
+/** 接受镜像包清单，或宿主同源接口返回的已校验策略。 */
+export function publishedUpdatePolicy(value: any): UpdatePolicy | null {
+  if (value?.status !== undefined) {
+    if (value.status !== 'ready') return null;
+    const policy = parseUpdatePolicy(value.policy);
+    return policy && stable(value.version) && !versionBelow(value.version, policy.minimum_version) ? policy : null;
+  }
+  const version = String(value?.version || '');
+  const policy = parseUpdatePolicy(value?.updatePolicy);
+  if (value?.name !== PLUGIN_PACKAGE || !stable(version) || !policy ||
+      value?.releaseNotes?.version !== version || value?.releaseNotes?.prerelease !== false ||
+      !value?.dist?.integrity || versionBelow(version, policy.minimum_version)) return null;
+  return policy;
 }
 
 /** 公开只读请求，不携带本机凭据；即使网络替身不响应 abort，等待也有上限。 */
@@ -57,16 +60,14 @@ export async function policyJson(url: string, request: typeof fetch = fetch, tim
 /** 提高门槛之前，至少一个发布渠道必须有对应正式版及可安装成品。 */
 export async function publishedPolicyVersion(version: string, request: typeof fetch = fetch) {
   if (!stable(version)) return false;
-  const release = async (channel: typeof GITEE) => {
-    const data = await policyJson(`${channel.api}/releases/tags/v${version}`, request);
-    return data.tag_name === `v${version}` && data.draft !== true && data.prerelease !== true &&
-      Array.isArray(data.assets?.links || data.assets) && (data.assets?.links || data.assets).some((asset: any) =>
-        asset.name === `metaontic-video-${version}.tgz` &&
-        typeof (asset.browser_download_url || asset.direct_asset_url) === 'string' &&
-        (asset.browser_download_url || asset.direct_asset_url).startsWith(`${channel.web}/releases/`));
-  };
-  const results = await Promise.allSettled([release(GITEE), release(GITHUB)]);
-  return results.some(result => result.status === 'fulfilled' && result.value === true);
+  try {
+    const data = await policyJson(updateMirrorUrl(version), request);
+    return data?.name === PLUGIN_PACKAGE && data?.version === version &&
+      data?.releaseNotes?.version === version && data?.releaseNotes?.prerelease === false &&
+      Boolean(data?.dist?.integrity);
+  } catch {
+    return false;
+  }
 }
 
 /** 主进程与界面复用协议。缓存已验证策略，断网不解除已知限制；首次离线不凭空封禁。 */
@@ -90,7 +91,7 @@ export function createUpdatePolicy({ version, request = (input, init) => globalT
       try {
         const results = await Promise.allSettled(UPDATE_POLICY_URLS.map(url => policyJson(url, request)));
         const candidates = results.flatMap(result => {
-          const parsed = result.status === 'fulfilled' ? repositoryUpdatePolicy(result.value) : null;
+          const parsed = result.status === 'fulfilled' ? publishedUpdatePolicy(result.value) : null;
           return parsed ? [parsed] : [];
         }).sort((a, b) => b.revision - a.revision);
         const next = candidates[0];

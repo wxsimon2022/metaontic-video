@@ -1,7 +1,5 @@
 /** 浏览器端 updates：由入口注入宿主 React 与共享依赖。 */
 import {
-  GITEE,
-  GITHUB,
   PLUGIN_PACKAGE,
   UPDATE_ATTEMPTS,
   UPDATE_CACHE_KEY,
@@ -9,7 +7,7 @@ import {
   UPDATE_REGISTRY_PATH,
   UPDATE_SPEC,
 } from '../../shared/constants/plugin.js';
-export function createUpdates({ h, fetchSource, npmUpdates = false }: any) {
+export function createUpdates({ h, fetchSource }: any) {
     // 仓库地址、缓存键与重试次数统一写在 src/shared/constants/plugin.ts。
     /** 构建时由 esbuild --define 注入的版本号；从源码直接跑（没注入）时为空串。 */
     const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ === 'string'
@@ -79,42 +77,8 @@ export function createUpdates({ h, fetchSource, npmUpdates = false }: any) {
       return [result.version];
     }
 
-    /** 版本检查只读取正式版仓库，不请求 npm 中国镜像。 */
     async function fetchRecentVersions() {
-      if (npmUpdates) return fetchInstallableVersions();
-      const urls = [
-        `${GITEE.api}/releases?per_page=100`,
-        `${GITHUB.api}/releases?per_page=100`,
-      ];
-      const results = await Promise.allSettled(urls.map(async url => {
-        const body = await (await (fetchSource || fetchUpdateSource)(url, 6000)).json();
-        if (!Array.isArray(body)) throw new Error('invalid releases');
-        return body.filter(r => !r.draft && !r.prerelease)
-          .map(r => String(r.tag_name || '').replace(/^v/, ''))
-          .filter(version => /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version));
-      }));
-      const versions = [...new Set(results.flatMap(r => r.status === 'fulfilled' ? r.value : []))]
-        .sort((a,b) => isNewerVersion(a,b) ? -1 : isNewerVersion(b,a) ? 1 : 0).slice(0,3);
-      // Release API 可能因匿名限流或跨域故障同时不可用；用仓库主分支的正式包清单兜底。
-      // 仅接受 package.version 与 releaseNotes.version 一致且明确标记为正式版的清单。
-      if (!versions.length) {
-        const manifests = [
-          `${GITEE.web}/raw/master/package.json`,
-          `https://raw.githubusercontent.com/${GITHUB.slug}/master/package.json`,
-        ];
-        const fallback = await Promise.allSettled(manifests.map(async url => {
-          const manifest = await (await (fetchSource || fetchUpdateSource)(url, 6000)).json();
-          const version = String(manifest?.version || '');
-          if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)
-            || manifest?.releaseNotes?.version !== version
-            || manifest?.releaseNotes?.prerelease !== false) throw new Error('invalid stable manifest');
-          return version;
-        }));
-        versions.push(...new Set(fallback.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])));
-      }
-      if (!versions.length) throw new Error('no published stable releases available; release APIs and manifest fallbacks are unavailable');
-      versions.sort((a,b) => isNewerVersion(a,b) ? -1 : isNewerVersion(b,a) ? 1 : 0);
-      return versions;
+      return fetchInstallableVersions();
     }
     async function fetchLatestVersion() {
       return (await fetchRecentVersions())[0];

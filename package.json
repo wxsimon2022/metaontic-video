@@ -128,6 +128,12 @@
     "install:local": "node scripts/install-local.mjs"
   },
   "dependencies": {},
+  "updatePolicy": {
+    "schema_version": 1,
+    "package_name": "dsh-metaontic-video",
+    "revision": 2,
+    "minimum_version": "4.4.2"
+  },
   "releaseNotes": {
     "version": "4.6.1",
     "prerelease": false,
