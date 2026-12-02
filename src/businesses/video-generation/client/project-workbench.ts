@@ -64,7 +64,7 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
       return () => controller.abort();
     }, [scriptPath]);
     const storyboard = (!film || film.productionId === production?.id) && production?.storyboardPath && localMediaUrl(production.storyboardPath, document.baseURI);
-    const resume = video?.resume && ['reference_review', 'task_pending', 'delivery_pending', 'segment_review', 'segment_approved'].includes(video.phase);
+    const resume = !savedProject && video?.resume && ['reference_review', 'task_pending', 'delivery_pending', 'segment_review', 'segment_approved'].includes(video.phase);
     const material = selectedStage ? previews[selectedStage.stage] : script;
     const copyMaterial = async (text = material) => {
       try { await navigator.clipboard.writeText(text); setFeedback(t('workbenchCopied')); }
@@ -77,13 +77,13 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
     const hasContent = Boolean(film || production || video);
     const title = film?.title || previewTitle || t(production ? 'workbenchProduction' : video ? 'workbenchVideo' : 'workbenchTitle');
     const timestamp = new Date(updatedAt);
-    const steps = workbenchSteps(film, production, video);
+    const steps = workbenchSteps(film, production, savedProject ? null : video);
     const seconds = film?.seconds || (!film ? production?.seconds : null);
     const type = film?.workType;
     const specs = [type && ['DRAMA', 'COMEDY', 'LIFESTYLE', 'DOCUMENTARY', 'COMMERCIAL', 'PROMOTIONAL'].includes(type) ? t('workbenchType_' + type) : type,
       seconds ? t('workbenchSeconds', { seconds }) : '', film?.ratio].filter(Boolean);
     const productionStatus = !film || film.productionId === production?.id ? production?.status : null;
-    const sourceVideo = film ? film.productionId && film.productionId === video?.projectId ? video : null
+    const sourceVideo = savedProject ? null : film ? film.productionId && film.productionId === video?.projectId ? video : null
       : !production || production.id === video?.projectId ? video : null;
     const summary = sourceVideo?.phase ? t('workbenchVideo_' + sourceVideo.phase)
       : productionStatus ? t('workbenchProduction_' + productionStatus)
@@ -242,7 +242,7 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
           inspectable && !inspectorOpen ? h('button', { type:'button', className:'mov-wb-button mov-wb-inspector-toggle',
             title:t('workbenchInspectorOpen'), 'aria-label':t('workbenchInspectorOpen'), onClick:() => setInspectorChoice(true) }, workbenchIcon(h, 'inspector')) : null)),
       feedback ? h('p', { role:'status', className:'mov-wb-hint' }, feedback) : null,
-      h(VideoProgressDock, { useChat, useVideoExecutions }),
+      h(VideoProgressDock, { useChat, useVideoExecutions, projectId:savedProject ? production?.id || '' : undefined }),
       h('div', { className:'mov-wb-content' }, panels[tab] || overview),
       hasContent && canWrite && editId && ['overview','creative','script','storyboard','assets'].includes(tab)
         ? h('section', { className:'mov-wb-context' }, draftForm(true)) : null,

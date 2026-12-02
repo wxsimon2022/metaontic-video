@@ -5,7 +5,7 @@ import { ensureProjectDuration } from '../workflow/duration-choice.js';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolveSegmentPrompts } from '../workflow/planning.js';
 import path from 'node:path';
-import { createProject, readProject, writeProject, lockProject, productionFingerprint, normalizeProductionSpec, matchesProductionApproval, scriptDigest, hasProjectImages } from '../workflow/project.js';
+import { createProject, readProject, writeProject, lockProject, productionFingerprint, normalizeProductionSpec, currentProductionApproval, scriptDigest, hasProjectImages } from '../workflow/project.js';
 import { characterChoiceGate } from '../workflow/character-choice.js';
 import { resumeDirOf } from '../workflow/resume.js';
 import { approvalPolicy } from '../workflow/approval.js';
@@ -84,13 +84,10 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
       }
       if (args.action === 'status') {
         const data = await readProject(args.projectId, exec);
-        let sourceCurrent=true;let staleReason;
-        if(data.approved && data.filmSource) {
-          try {assertCompiledProduction(data,JSON.parse(await readFile(data.filmSource.path,'utf8')),data.approved.specification,resolveModel(config));}
-          catch {sourceCurrent=false;staleReason='专业源项目、模型或编译方案已改变或无法读取，请重新编译并审核。';}
-        }
-        const current = sourceCurrent && data.approved && await scriptDigest(data.approved.scriptPath).catch(() => '') === data.approved.scriptHash
-          && matchesProductionApproval(config,data.approved,data.approved.name,data.approved.specification);
+        const source = data.approved && data.filmSource
+          ? await readFile(data.filmSource.path, 'utf8').then(JSON.parse).catch(() => undefined) : undefined;
+        const { current, sourceCurrent } = await currentProductionApproval(config, data, source);
+        const staleReason = !sourceCurrent && '专业源项目、模型或编译方案已改变或无法读取，请重新编译并审核。';
         const planning = await resolveProjectPlanning(data);
         return { projectId: data.id, subjectType: data.subjectType, choice: data.choice, duration: data.duration, planning: planningSummary(planning), status: current ? 'approved' : 'draft',...(staleReason?{approval_stale:true,reason:staleReason}:{}) };
       }

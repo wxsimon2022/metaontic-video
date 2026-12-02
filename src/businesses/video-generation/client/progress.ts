@@ -136,10 +136,11 @@ export function createVideoProgress({ React, h, TOKENS }: any) {
             ]),
         ]);
     }
-    function VideoProgressDock({ useChat, useVideoExecutions }) {
+    function VideoProgressDock({ useChat, useVideoExecutions, projectId = undefined }) {
         const chat = useChat((snapshot) => snapshot);
         const executions = useVideoExecutions?.((snapshot) => snapshot);
-        const calls = activeVideoCalls(chat).filter((call) => call.block.phase === 'start' && executions?.has(call.callId));
+        const calls = activeVideoCalls(chat).filter((call) => call.block.phase === 'start' && executions?.has(call.callId) &&
+          (projectId === undefined || projectId && call.block.args?.projectId === projectId));
         if (!calls.length)
             return null;
         return h('div', { 'data-field': 'video-progress-dock', 'aria-live': 'polite',

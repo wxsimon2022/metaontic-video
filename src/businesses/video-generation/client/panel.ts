@@ -220,8 +220,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     );
     const [catalog, setCatalog] = React.useState(null);
     const [detail, setDetail] = React.useState(null);
-    const scope = JSON.stringify((sessionSnapshot.ids || []).filter(id =>
-      isVideoWorkbenchSession(sessionSnapshot.byId?.[id]) || eligible.has(id)).map(id =>
+    const scope = JSON.stringify((sessionSnapshot.ids || []).map(id =>
       [id, sessionSnapshot.byId?.[id]?.updatedAt]));
     React.useEffect(() => {
       if (!requestWorkbench || sessionSnapshot.phase !== 'ready') return;
@@ -251,7 +250,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
           if (!controller.signal.aborted) setDetail({ id:active.id, error:true });
         });
       return () => controller.abort();
-    }, [requestWorkbench, active?.id, active?.updatedAt, scope, attempt]);
+    }, [requestWorkbench, active?.id, active?.updatedAt, active?.sessionId && sessionSnapshot.byId?.[active.sessionId]?.updatedAt, attempt]);
     React.useEffect(() => {
       if (!active || typeof sessions?.retain !== 'function' || typeof conversation?.binding !== 'function') return;
       const controller = new AbortController();

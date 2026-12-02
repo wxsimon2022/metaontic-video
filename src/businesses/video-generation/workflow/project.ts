@@ -54,6 +54,18 @@ export function matchesProductionApproval(config,approval,name,args) {
   && actual===productionFingerprint(config,name,approval.specification));
 }
 export async function scriptDigest(file) { return hash(await readFile(file)); }
+/** The saved approval is current only while its compiled source, script and effective settings still match. */
+export async function currentProductionApproval(config, data, source) {
+  const approval = data.approved;
+  if (!approval) return { current: false, sourceCurrent: true };
+  if (data.filmSource) {
+    try { assertCompiledProduction(data, source, approval.specification, resolveModel(config)); }
+    catch { return { current: false, sourceCurrent: false }; }
+  }
+  const digest = await scriptDigest(approval.scriptPath).catch(() => '');
+  return { current: Boolean(digest && digest === approval.scriptHash &&
+    matchesProductionApproval(config, approval, approval.name, approval.specification)), sourceCurrent: true };
+}
 export async function assertProjectApproved(config, exec, args) {
   let candidate = args;
   if (resumeDirOf(args?.resume)) {

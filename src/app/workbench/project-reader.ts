@@ -1,4 +1,4 @@
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { readFile, readdir, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { DATA_DIR } from '../../shared/constants/plugin.js';
 import { WORKBENCH_PROJECT_ID, WORKBENCH_READ_PATH, WORKBENCH_STAGES } from '../../shared/constants/workbench.js';
@@ -7,8 +7,7 @@ import { dshHome } from '../../shared/paths/index.js';
 import { approvalMaterial } from '../../businesses/film-production/approvals/approval.presenter.js';
 import { nextTask } from '../../businesses/film-production/workflows/workflow.engine.js';
 import { assertCompiledProduction } from '../../businesses/film-production/production.binding.js';
-import { matchesProductionApproval, scriptDigest } from '../../businesses/video-generation/workflow/project.js';
-import { resolveModel } from '../../businesses/video-generation/providers/connection.js';
+import { currentProductionApproval } from '../../businesses/video-generation/workflow/project.js';
 import { sessionOwner } from '../../businesses/video-generation/workflow/project.repository.js';
 
 const sessionOwnerFor = (id: string) => sessionOwner({ agent: { session: { id } } });
@@ -23,7 +22,7 @@ async function entries(directory: string) {
 
 async function readRecord(file: string) {
   try {
-    const info = await stat(file);
+    const info = await lstat(file);
     if (!info.isFile()) return null;
     const data = JSON.parse(await readFile(file, 'utf8'));
     return { data, updatedAt: info.mtimeMs };
@@ -75,19 +74,11 @@ export async function listWorkbenchProjects(root: string, sessionIds: string[], 
 }
 
 async function summarizeProduction(data: any, config: any, source?: any) {
-  const approval = data.approved;
   const board = data.storyboard;
-  let approved = false;
-  if (approval?.scriptPath && approval.specification) {
-    try {
-      if (data.filmSource) assertCompiledProduction(data, source, approval.specification, resolveModel(config));
-      approved = await scriptDigest(approval.scriptPath) === approval.scriptHash &&
-        matchesProductionApproval(config, approval, approval.name, approval.specification);
-    } catch { /* Missing or changed evidence leaves the project in draft. */ }
-  }
+  const { current } = await currentProductionApproval(config, data, source);
   return {
     id: data.id,
-    status: approved ? 'approved' : 'draft',
+    status: current ? 'approved' : 'draft',
     seconds: data.duration,
     ...(board?.projectId === data.id && Number.isInteger(board.version) ? {
       storyboard: board.version, storyboardPath: board.path, scriptPath: board.scriptPath,

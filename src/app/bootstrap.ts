@@ -1,4 +1,3 @@
-import { registerWorkbenchReader } from './workbench/project-reader.js';
 import {registerRuntimeVersion} from '../platform/installation/runtime-version.js';
 import { bindAgentRegistry, createAgentRegistry, type AgentDefinition } from './registry/agent.registry.js';
 import { createToolRegistry } from '../platform/dsh/tool.adapter.js';
@@ -20,7 +19,7 @@ export interface BusinessRuntime {
   defer(dispose: unknown): void;
 }
 /** 一个宿主入口装配多个业务；注册失败回滚，退出逐项清理，单项清理失败不阻断其他模块。 */
-export function createPluginRuntime(definitions: { agents: readonly AgentDefinition[]; businesses: readonly BusinessModule[] }) {
+export function createPluginRuntime(definitions: { agents: readonly AgentDefinition[]; businesses: readonly BusinessModule[]; setup?: (runtime: BusinessRuntime) => unknown }) {
   const agents = createAgentRegistry(definitions.agents);
   const businesses = new Map<string, BusinessModule>();
   for (const module of definitions.businesses) {
@@ -53,7 +52,7 @@ export function createPluginRuntime(definitions: { agents: readonly AgentDefinit
     const runtime = { ctx, config, agents, tools, defer };
     try {
       for (const business of businesses.values()) defer(business.apply(runtime));
-      defer(ctx.inject(['connection'], host => registerWorkbenchReader(host, config)));
+      defer(definitions.setup?.(runtime));
       defer(ctx.inject(['systemPrompt'], promptCtx => promptCtx.systemPrompt.section({
         name: `plugin:${PLUGIN_ID}`, order: 5200,
         text: context => {

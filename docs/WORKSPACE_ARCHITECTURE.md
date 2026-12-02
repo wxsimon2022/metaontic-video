@@ -2,7 +2,7 @@
 
 ## 当前入口与运行机制
 
-[客户端入口](../src/businesses/video-generation/client.ts) 注册宿主 main，并只在当前视频创作会话注册 conversation.view 素材库槽位；普通会话不显示资产库，项目工作台只在左侧栏进入，不在对话顶部重复注册标签。 [侧栏页面](../src/businesses/video-generation/client/panel.ts) 从宿主会话目录取得列表，仅订阅选中的会话。 [详情组件](../src/businesses/video-generation/client/project-workbench.ts) 当前从已加载的工具结果和受控展示元数据投影到界面。 [工作台会话资格](../src/businesses/video-generation/client/workbench-sessions.ts) 存在浏览器本地。列表现在实际列出会话；分页缺失、工具输出预算限制或旧记录缺元数据，都可能让实际已有成果的项目看起来为空。
+[客户端入口](../src/businesses/video-generation/client.ts) 注册宿主 main，并在视频创作会话注册素材库槽位。[侧栏页面](../src/businesses/video-generation/client/panel.ts) 以宿主可见会话目录限定查询范围，通过 [只读项目接口](../src/app/workbench/project-reader.ts) 枚举已保存项目并按项目 ID 打开详情。同一会话内的项目可分别打开。接口通过宿主 Connection 的所有者专用路由提供，项目归属复用存储中的会话摘要。对话尚未加载时可先看已保存的材料，加载后可打开原会话、写入改稿草稿及预览明确关联的视频结果。缺少该路由的宿主沿用会话预览。
 
 [视频业务](../src/businesses/video-generation/generation.service.ts) 注册生成、续拍、审核、查询、恢复及费用保护。 [专业创作服务](../src/businesses/film-production/production.service.ts) 通过 film_project 接收结构化动作，落盘后返回版本和 nextTask。 [视频导演预设](../src/agents/presets/video-director.ts) 与 [专业创作预设](../src/agents/presets/creative-video-designer.ts) 提供对应指引。阶段角色可以复用；当前交互式执行链不等同于通用后台队列。
 
@@ -18,9 +18,9 @@
 
 会话、专业项目 UUID 与制作项目 UUID 分属不同身份。一个会话内可能有多个项目。专业项目与制作项目仅按真实编译关系匹配。跨会话目录须遵守工作区与项目权限，写操作默认返回原授权会话。不能将列表可见性当成制作授权。 [制作保护](../src/businesses/video-generation/workflow/project.ts) · [项目仓库](../src/businesses/film-production/projects/project.repository.ts) · [编译关联](../src/businesses/film-production/workflows/compile.handler.ts)
 
-## 建议读取模型
+## 项目读取模型
 
-读取模型是可重建的展示投影。元数据索引只管理定位、排序、访问记录与可逆归档。后续按查询需要扩充，现有工具请求和存储契约继续承担业务写入。
+当前列表和详情分别查询现有项目文件。客户端只保留展示用结果，现有工具请求和存储契约继续承担业务写入。下表也包含后续阶段的读取范围。
 
 | 投影 | 主要字段 | 现有映射 |
 | --- | --- | --- |
@@ -38,7 +38,7 @@
 
 ## Agent 与工作台的交互
 
-1. UI 按权限读取摘要。打开阶段时加载当前版本必要字段，长材料分页获取。
+1. UI 按权限读取项目摘要。打开项目时读取当前版本的详情；历史版本和长材料分页属于后续阶段。
 2. 用户发出修改、制作或续做意图。请求只带已确认项目、阶段、实体 ID 与所见修订。保留宿主发送、附件和审批流程。
 3. Agent 执行原工具。工具校验归属、依赖、修订及审批，再原子落盘。界面收到变更提示后重新读取权威状态。普通聊天文本、模型自述及动画均不作为状态事实。
 4. 修改走现有 revise / submit 与批准门槛。遇修订冲突保留草稿并显示当前版本。状态来源不完整则显示待核对。

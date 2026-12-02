@@ -1,0 +1,51 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { build } from 'esbuild';
+
+const { outputFiles } = await build({
+  stdin: { contents: "export * from './src/app/workbench/project-reader.ts';", resolveDir: process.cwd() },
+  bundle: true, platform: 'node', format: 'esm', write: false,
+});
+const { listWorkbenchProjects, readWorkbenchProject } = await import(
+  'data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
+const ownerOf = id => createHash('sha256').update(id).digest('hex');
+async function writeRecord(root, parts, data) {
+  const file = path.join(root, ...parts);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, JSON.stringify(data));
+  return file;
+}
+
+test('workbench reads distinct saved projects from one visible session without chat history', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), '工作台 project '));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const sessionId = 'original-session';
+  const owner = ownerOf(sessionId);
+  const ids = [randomUUID(), randomUUID()];
+  for (const [index, id] of ids.entries()) {
+    await writeRecord(root, ['film-projects', owner, id, 'project.json'], {
+      project_id: id, title: '项目 ' + index, revision: 2, duration_ms: 15000, status: 'STOPPED',
+      artifacts: {
+        script: { revision: 2, data: { screenplay: '已保存的剧本 ' + index } },
+      },
+      approvals: { script: 2 },
+    });
+  }
+  const standalone = randomUUID();
+  await writeRecord(root, ['projects', standalone + '.json'], { version: 1, owner, id: standalone, duration: 15 });
+  const orphan = randomUUID();
+  await writeRecord(root, ['projects', orphan + '.json'], { version: 1, owner, id: orphan, filmSource: { revision: 0 } });
+  const rows = await listWorkbenchProjects(root, [sessionId]);
+  assert.deepEqual(new Set(rows.map(row => row.id)), new Set([...ids, standalone]));
+  assert.deepEqual(await listWorkbenchProjects(root, ['another-session']), []);
+  const project = await readWorkbenchProject(root, sessionId, 'film', ids[0], {});
+  assert.equal(project.film.id, ids[0]);
+  assert.equal(project.film.artifacts[0].approved, true);
+  assert.match(project.previews.script, /已保存的剧本 0/);
+  assert.equal(await readWorkbenchProject(root, 'another-session', 'production', standalone, {}), null);
+  assert.equal(await readWorkbenchProject(root, sessionId, 'production', orphan, {}), null);
+});
