@@ -1,6 +1,6 @@
 {
   "name": "dsh-metaontic-video",
-  "version": "4.6.0",
+  "version": "4.6.1",
   "description": "DeepSeek Harness 的 AI 视频制作助手，支持脚本与分镜审核、费用预估、分段生成、续拍和本地合并。",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
@@ -129,9 +129,9 @@
   },
   "dependencies": {},
   "releaseNotes": {
-    "version": "4.6.0",
+    "version": "4.6.1",
     "prerelease": false,
-    "publishedAt": "2026-12-02T13:07:11.871Z",
+    "publishedAt": "2026-12-02T13:10:24.336Z",
     "items": [
       "新增：我的项目支持网格和列表切换、搜索排序，并按已有类型和状态筛选。",
       "优化：修复打开项目详情偶发白屏。在线更新会核对 npm 官方源和中国镜像，成品一致后才提示升级。"
