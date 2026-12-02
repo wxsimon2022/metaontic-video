@@ -3,7 +3,7 @@ import { UPDATE_REGISTRY_PATH } from '../../shared/constants/plugin.js';
 
 export function createPolicyHook(React: any, version: string) {
   const policy = createUpdatePolicy({ version,
-    request: async () => window.fetch(UPDATE_REGISTRY_PATH, {
+    request: async () => globalThis.fetch(UPDATE_REGISTRY_PATH, {
       cache: 'no-store', credentials: 'same-origin', headers: { accept: 'application/json' },
     }),
     verify: async () => true,

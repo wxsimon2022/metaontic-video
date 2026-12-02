@@ -81,32 +81,21 @@ test('automatic update failures do not change page status; manual failures remai
   assert.equal(await ctx.checkForUpdate(false), '');
   assert.ok(events.includes('failed')); assert.ok(events.includes('offline'));
 });
-for (const available of ['gitee', 'github']) test(`${available} can supply versions when the other source fails`, async () => {
+test('update checks use only the host mirror endpoint and fail cleanly when it is unavailable', async () => {
+  const requested = [];
   const ctx = vm.createContext({
-    PLUGIN_VERSION: '3.3.0', UPDATE_FILE_API: 'gitee', UPDATE_TAGS_API: 'tags', UPDATE_MIRROR_FILES: ['mirror'],
-    decodeBase64Text: value => value,
+    PLUGIN_VERSION: '3.3.0',
     fetchUpdateSource: async url => {
-      if (String(url).includes(available)) return { json: async () => [{tag_name:'v3.3.1',prerelease:false}] };
-      if (url === 'tags') throw new Error('unavailable');
-      throw new Error('unavailable');
+      requested.push(String(url));
+      return { json: async () => ({status:'ready',version:'3.3.1'}) };
     },
   });
   Object.assign(ctx, api.createUpdates({h:ctx.h,fetchSource:ctx.fetchUpdateSource}));
-  assert.equal(await Promise.race([ctx.fetchLatestVersion(), new Promise((_, reject) => setTimeout(() => reject(new Error('blocked by another source')), 100))]), '3.3.1');
-});
-test('all update sources failing rejects cleanly; an older successful source still works', async () => {
-  let failed = true;
-  const ctx = vm.createContext({
-    PLUGIN_VERSION: '3.3.0', UPDATE_FILE_API: 'gitee', UPDATE_TAGS_API: 'tags', UPDATE_MIRROR_FILES: [],
-    decodeBase64Text: value => value,
-    fetchUpdateSource: async url => {
-      if (!failed && String(url).includes('gitee')) return { json: async () => [{tag_name:'v3.2.2'}] };
-      throw new Error('offline');
-    },
-  });
-  Object.assign(ctx, api.createUpdates({h:ctx.h,fetchSource:ctx.fetchUpdateSource}));
-  await assert.rejects(ctx.fetchLatestVersion(), /no published stable/);
-  failed = false; assert.equal(await ctx.fetchLatestVersion(), '3.2.2');
+  assert.equal(await ctx.fetchLatestVersion(), '3.3.1');
+  assert.deepEqual(requested, ['/api/metaontic-video/update-version']);
+  ctx.fetchUpdateSource = async () => { throw new Error('offline'); };
+  const offline = api.createUpdates({h:ctx.h,fetchSource:ctx.fetchUpdateSource});
+  await assert.rejects(offline.fetchLatestVersion(), /中国镜像源/);
 });
 
 test('online updates report hot application, required restart and inactive installation separately', async () => {

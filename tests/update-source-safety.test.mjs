@@ -57,8 +57,14 @@ test('宿主返回错误版本或只完成移除阶段，均不得报告更新�
 test('在线更新只查询中国镜像源，只提示可安装的正式包', async () => {
  const sandbox=vm.createContext({AbortSignal});
  vm.runInContext(sourceOf('ui/updates/update.service','platform/installation/update-registry'),sandbox);
- const manifest={name:'dsh-metaontic-video',version:'4.4.7',releaseNotes:{version:'4.4.7',prerelease:false},dist:{integrity:'sha512-exact'}};
+ const manifest={name:'dsh-metaontic-video',version:'4.4.7',releaseNotes:{version:'4.4.7',prerelease:false},dist:{integrity:'sha512-exact'},
+  updatePolicy:{schema_version:1,package_name:'dsh-metaontic-video',revision:2,minimum_version:'4.4.2'}};
  const urls=[];
+ const release=await sandbox.readInstallableRelease(async url=>{urls.push(url);return {ok:true,json:async()=>manifest};});
+ assert.equal(release.status,'ready');
+ assert.equal(release.policy.minimum_version,'4.4.2');
+ assert.deepEqual(urls,['https://registry.npmmirror.com/dsh-metaontic-video/latest']);
+ urls.length=0;
  const updates=sandbox.createUpdates({npmUpdates:true,fetchSource:async url=>{
    assert.equal(url,'/api/metaontic-video/update-version');
    return {json:()=>sandbox.readInstallableRelease(async url=>{

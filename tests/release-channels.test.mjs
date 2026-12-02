@@ -4,30 +4,31 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {validateRelease} from '../scripts/validate-release.mjs';
-function setup(releases) {
+function setup(result = {status:'ready',version:'3.9.0'}) {
+  const requested=[];
   const ctx = vm.createContext({
     __PLUGIN_VERSION__:'3.9.0', h:()=>null, AbortController,
     window:{setTimeout, clearTimeout},
-    fetch:async()=>({ok:true,json:async()=>releases}),
+    fetch:async url=>{requested.push(String(url));return {ok:true,json:async()=>result};},
   });
   vm.runInContext(sourceOf('ui/updates/update.service')+'\nObject.assign(globalThis,createUpdates({h}));',ctx);
+  ctx.requested=requested;
   return ctx;
 }
-test('release channels filter draft and flagged prereleases; numeric beta ordering and stable promotion', async()=>{
- const ctx=setup([{tag_name:'v3.10.0-beta.2',prerelease:true},{tag_name:'v3.10.0-beta.10',prerelease:true},
- {tag_name:'v3.9.1',prerelease:false},{tag_name:'v3.11.0',prerelease:true},{tag_name:'v5.0.0',draft:true}]);
- assert.equal(await ctx.fetchLatestVersion('stable'),'3.9.1');
- assert.equal(await ctx.fetchLatestVersion('prerelease'),'3.9.1'); // legacy preference cannot enable prereleases
+test('update checks only use the host mirror endpoint; numeric ordering stays strict', async()=>{
+ const ctx=setup();
+ assert.equal(await ctx.fetchLatestVersion(),'3.9.0');
+ assert.deepEqual(ctx.requested,['/api/metaontic-video/update-version']);
  assert.equal(ctx.isNewerVersion('3.10.0-beta.10','3.10.0-beta.2'),true);
  assert.equal(ctx.isNewerVersion('3.10.0','3.10.0-beta.10'),true);
  assert.equal(ctx.isNewerVersion('3.10.0-beta.10','3.10.0'),false);
  assert.equal(ctx.isNewerVersion('bad3.10.0','3.9.0'),false);
 });
-test('stable channel returns older stable target for downgrade and refuses beta-only releases', async()=>{
- const ctx=setup([{tag_name:'v3.8.2'},{tag_name:'v3.10.0-beta.1'}]);
- assert.equal(await ctx.fetchLatestVersion('stable'),'3.8.2');
- const only=setup([{tag_name:'v3.10.0-beta.1'}]);
- await assert.rejects(only.fetchLatestVersion('stable'),/no published stable/);
+test('non-ready mirror responses never become an update target', async()=>{
+ for(const status of ['unavailable','syncing']){
+  const ctx=setup({status});
+  await assert.rejects(ctx.fetchLatestVersion(),/中国镜像源尚未提供/);
+ }
 });
 test('old channel response cannot overwrite new selection',async()=>{
  const ctx=setup([]);let complete;const seen=[];
@@ -68,13 +69,10 @@ test('public runtime dependencies exclude build tools and internal rendering', a
  assert.ok(pkg.devDependencies.hyperframes);
 });
 
-test('recent list merges sources, sorts numerically, deduplicates and caps at three',async()=>{
- const ctx=setup([]),requested=[];
- ctx.fetch=async url=>{requested.push(String(url));return {ok:true,json:async()=>String(url).includes('gitee')
-   ? [{tag_name:'v3.9.0'},{tag_name:'v3.10.0'},{tag_name:'v3.8.2'},{tag_name:'v3.8.1'}]
-   : [{tag_name:'v3.11.0'},{tag_name:'v3.10.0'},{tag_name:'v9.0.0',prerelease:true}]};};
- assert.deepEqual(Array.from(await ctx.fetchRecentVersions()),['3.11.0','3.10.0','3.9.0']);
- assert.equal(requested.some(url=>url.includes('npmmirror.com')),false);
+test('recent versions only come from the host mirror endpoint',async()=>{
+ const ctx=setup({status:'ready',version:'3.11.0'});
+ assert.deepEqual(Array.from(await ctx.fetchRecentVersions()),['3.11.0']);
+ assert.deepEqual(ctx.requested,['/api/metaontic-video/update-version']);
 });
 test('older and identical versions cannot install even if the action is called directly',async()=>{
  const ctx=setup([]);
