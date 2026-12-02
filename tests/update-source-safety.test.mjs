@@ -53,3 +53,19 @@ test('宿主返回错误版本或只完成移除阶段，均不得报告更新�
   const h=setup({update:()=>result});await h.run();assert.equal(h.state.status,'failed');
  }
 });
+
+test('在线更新只提供 npm 官方源与中国镜像可核对的正式包', async () => {
+ const sandbox=vm.createContext({});
+ vm.runInContext(sourceOf('ui/updates/update.service'),sandbox);
+ const manifest={name:'dsh-metaontic-video',version:'4.4.7',releaseNotes:{version:'4.4.7',prerelease:false},dist:{integrity:'sha512-exact'}};
+ let mirror=manifest;
+ const urls=[];
+ const updates=sandbox.createUpdates({npmUpdates:true,fetchSource:async url=>{
+   urls.push(url);
+   return {json:async()=>url.includes('npmmirror')?mirror:manifest};
+ }});
+ assert.equal(await updates.fetchLatestVersion(),'4.4.7');
+ assert.deepEqual(urls,['https://registry.npmjs.org/dsh-metaontic-video/latest','https://registry.npmmirror.com/dsh-metaontic-video/latest']);
+ mirror={...manifest,dist:{integrity:'sha512-different'}};
+ await assert.rejects(updates.fetchLatestVersion(),/尚未同步/);
+});

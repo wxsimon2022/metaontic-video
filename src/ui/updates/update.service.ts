@@ -8,7 +8,7 @@ import {
   UPDATE_MAX_AGE_MS,
   UPDATE_SPEC,
 } from '../../shared/constants/plugin.js';
-export function createUpdates({ h, fetchSource }: any) {
+export function createUpdates({ h, fetchSource, npmUpdates = false }: any) {
     // 仓库地址、缓存键与重试次数统一写在 src/shared/constants/plugin.ts。
     /** 构建时由 esbuild --define 注入的版本号；从源码直接跑（没注入）时为空串。 */
     const PLUGIN_VERSION = typeof __PLUGIN_VERSION__ === 'string'
@@ -64,8 +64,30 @@ export function createUpdates({ h, fetchSource }: any) {
       }
     }
 
+    async function fetchInstallableVersions() {
+      const registries = ['https://registry.npmjs.org', 'https://registry.npmmirror.com'];
+      const [official, mirror] = await Promise.all(registries.map(async registry => {
+        const response = await (fetchSource || fetchUpdateSource)(`${registry}/${PLUGIN_PACKAGE}/latest`, 6000);
+        return response.json();
+      })).catch(() => {
+        throw new Error('暂时无法同时核对 npm 官方源与中国镜像，请稍后重新检查。');
+      });
+      if (official?.name !== PLUGIN_PACKAGE || mirror?.name !== PLUGIN_PACKAGE ||
+          !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(official?.version || '') ||
+          official?.releaseNotes?.version !== official.version || official.releaseNotes.prerelease !== false ||
+          mirror?.releaseNotes?.version !== mirror.version || mirror.releaseNotes.prerelease !== false) {
+        throw new Error('npm 尚未提供可核对的正式版。');
+      }
+      if (official.version !== mirror.version || !official.dist?.integrity ||
+          official.dist.integrity !== mirror.dist?.integrity) {
+        throw new Error('npm 官方源与中国镜像尚未同步同一正式版，请稍后重新检查。');
+      }
+      return [official.version];
+    }
+
     /** 版本检查只读取正式版仓库，不请求 npm 中国镜像。 */
     async function fetchRecentVersions() {
+      if (npmUpdates) return fetchInstallableVersions();
       const urls = [
         `${GITEE.api}/releases?per_page=100`,
         `${GITHUB.api}/releases?per_page=100`,
@@ -273,7 +295,7 @@ async function runOnlineUpdate() {
         const registrySource = source === context.PLUGIN_PACKAGE || (source.startsWith(`${context.PLUGIN_PACKAGE}@`)
             && !/[/:\\]/.test(ownSource) && !/\.git(?:#|$)/i.test(ownSource));
         if (!registrySource) {
-            fail(`当前安装来源尚未迁移为npm包，宿主不支持直接按包名升级此来源。请先将来源迁移为 ${context.PLUGIN_PACKAGE}@${target}；保留现有配置，不要先卸载。完成迁移后即可使用在线更新。`);
+            fail(`当前安装来源尚未迁移为npm包。请使用已发布的 ${context.PLUGIN_PACKAGE}@${target} 迁移安装来源，保留现有配置，不要先卸载。`);
             return;
         }
         let response;
