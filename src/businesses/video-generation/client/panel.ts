@@ -1,7 +1,9 @@
-import { WORKBENCH_THEME, workbenchIcon } from './workbench-theme.js';
+import { WORKBENCH_THEME, WORKSPACE_DESIGN, workbenchIcon } from './workbench-theme.js';
 const EMPTY_SESSIONS = { ids: [], byId: {} };
 const NO_SUBSCRIPTION = () => () => {};
 const NO_SNAPSHOT = () => undefined;
+import { createProjectLibrary, PROJECT_LIBRARY_CSS } from './project-library.js';
+import type { WorkbenchProjectRow } from '../../../shared/constants/workbench.js';
 import { isVideoWorkbenchSession } from './workbench-sessions.js';
 
 const EMPTY_ELIGIBLE = new Set<string>();
@@ -18,15 +20,12 @@ export function workbenchSessions(snapshot: any, eligible: ReadonlySet<string>) 
   });
 }
 
-interface PanelProject {
-  id: string;
+type PanelProject = Pick<WorkbenchProjectRow, 'id' | 'title' | 'updatedAt' | 'workType' | 'status' | 'cover' | 'createdAt'> & {
   sessionId?: string;
   projectId?: string;
   kind?: string;
-  title: string;
-  updatedAt: number;
   running: boolean;
-}
+};
 
 function projectDay(timestamp: number) {
   const date = new Date(timestamp);
@@ -64,6 +63,7 @@ export async function connectWorkbenchSession(sessions: any, conversation: any, 
 
 /** Sidebar workbench uses the Host session catalog. Projects still live in their original sessions. */
 export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG, ProjectWorkbench, videoExecutionSource, templateCovers = {} }: any) {
+  const ProjectLibrary = createProjectLibrary({ React, h, t });
   const logo = LOGO_SVG ? `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}` : '';
 
   function PanelIcon({ size = 18 }: any) {
@@ -104,14 +104,6 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     });
   }
 
-  const DARK_HOME = `
-  --home-canvas:#18191f; --home-sidebar:#20212a; --home-surface:#23242e;
-  --home-hover:#2b2d39; --home-selected:#343854;
-  --home-border:#363844; --home-border-strong:#46495a;
-  --home-text:#f0f0f6; --home-secondary:#c3c6d4; --home-muted:#a9adbd;
-  --home-brand:#5368e8; --home-brand-hover:#465bd8; --home-brand-soft:#2d3250; --home-brand-text:#b4bfff;
-  --home-shadow:none;
-`;
   const css = `
 .mov-panel-brand{display:flex;align-items:center;gap:8px;min-width:0}
 .mov-panel-icon-button.mov-wb-button{width:var(--wb-control-height);padding:0}
@@ -129,23 +121,6 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-actions .mov-wb-button{border-color:transparent;background:transparent;box-shadow:none}
 .mov-panel-grid{display:grid;grid-template-columns:var(--wb-sidebar-width) minmax(0,1fr);flex:1;min-height:0}
 .mov-panel-rail{min-height:0;display:flex;flex-direction:column;background:var(--wb-sidebar);border-right:var(--wb-border-width) solid var(--wb-line)}
-.mov-panel[data-layout=workspace] {
-  --home-canvas:#f9f9fb; --home-sidebar:#f3f4f7; --home-surface:#fff;
-  --home-hover:#f0f1f6; --home-selected:#e4e7f4;
-  --home-border:#e1e3e9; --home-border-strong:#dadde8;
-  --home-text:#242630; --home-secondary:#515461; --home-muted:#666a78;
-  --home-brand:#5368e8; --home-brand-hover:#465bd8; --home-brand-soft:#eef0fc; --home-brand-text:#4354bd;
-  --home-on-brand:#fff; --home-shadow:0 1px 2px rgb(36 38 48 / .035);
-  --wb-bg:var(--home-canvas); --wb-sidebar:var(--home-sidebar); --wb-surface:var(--home-surface);
-  --wb-hover:var(--home-hover); --wb-active:var(--home-selected); --wb-line:var(--home-border); --wb-line-strong:var(--home-border-strong);
-  --wb-text:var(--home-text); --wb-muted:var(--home-muted); --wb-accent:var(--home-brand-text);
-  --wb-sidebar-width:224px; --wb-toolbar-height:48px; --wb-nav-height:36px; --wb-radius:8px;
-  color:var(--home-text);container:mov-panel-width / inline-size;
-}
-:where(.dark,[data-theme=dark],[data-color-scheme=dark]) .mov-panel[data-layout=workspace] { ${DARK_HOME} }
-@media(prefers-color-scheme:dark){
-  :root:not([data-theme=light]):not([data-color-scheme=light]) .mov-panel[data-layout=workspace]:not(:where(.light,[data-theme=light],[data-color-scheme=light]) *) { ${DARK_HOME} }
-}
 .mov-panel[data-layout=workspace] .mov-panel-toolbar{padding:0 20px;background:var(--home-surface);border-bottom:1px solid var(--home-border)}
 .mov-panel[data-layout=workspace] .mov-panel-path h1{font-size:14px}
 .mov-panel[data-layout=workspace] .mov-panel-actions .mov-wb-button{color:var(--home-secondary);font-size:12px}
@@ -184,8 +159,8 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-page{min-width:0;min-height:0;overflow:auto;container-type:inline-size;background:var(--wb-bg)}
 .mov-panel[data-layout=project] .mov-panel-grid{grid-template-columns:minmax(0,1fr)}
 .mov-panel[data-layout=project] .mov-panel-page{overflow:hidden}
-.mov-panel-home{max-width:1120px;padding:36px clamp(16px,4cqi,32px) 40px;margin:0 auto}
-.mov-panel-home h2{font-size:28px;font-weight:600;line-height:1.3;letter-spacing:-.02em;margin:4px 0 0}
+.mov-panel-home{max-width:var(--ws-width);padding:36px var(--ws-inline-padding) 40px;margin:0 auto}
+.mov-panel-home h2{font-size:var(--ws-font-title);font-weight:600;line-height:1.3;letter-spacing:-.02em;margin:4px 0 0}
 .mov-panel-home-intro{margin-bottom:24px}
 .mov-panel-home-intro p{margin:8px 0 0;color:var(--home-secondary);font-size:14px}
 .mov-panel-eyebrow{color:var(--home-brand-text);font-size:12px;font-weight:600;letter-spacing:.04em}
@@ -253,10 +228,6 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
   .mov-panel-template-grid{grid-template-columns:1fr}
   .mov-panel-composer{padding:16px}
 }
-.mov-panel-project-table{list-style:none;display:grid;gap:0;margin:8px 0 16px;padding:0;border-top:var(--wb-border-width) solid var(--wb-line)}
-.mov-panel-project-table li{display:flex;align-items:center;min-height:44px;padding:0 2px;border:0;border-bottom:var(--wb-border-width) solid var(--wb-line);border-radius:0;background:transparent;transition:background-color var(--wb-motion) ease}
-.mov-panel-project-table li:hover{background:var(--wb-hover)}
-.mov-panel-project-table li button{display:flex;flex:1;min-width:0;align-items:center;gap:8px;text-align:left}
 .mov-panel-empty{max-width:620px;padding:var(--wb-content-padding)}
 .mov-panel-empty h2{font-size:20px;font-weight:600;margin:6px 0}
 .mov-panel-empty p{margin:0 0 12px}.mov-panel-empty .mov-wb-icon{color:var(--wb-muted)}
@@ -318,17 +289,23 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
       sessionScope?.subscribe || NO_SUBSCRIPTION, sessionScope?.getSnapshot || (() => EMPTY_ELIGIBLE), () => EMPTY_ELIGIBLE,
     );
     const [catalog, setCatalog] = React.useState(null);
+    const [catalogPhase, setCatalogPhase] = React.useState('idle');
+    const [library, setLibrary] = React.useState({ mode:'grid', sort:'updated', type:'', status:'', limit:12 });
     const [detail, setDetail] = React.useState(null);
     const scope = JSON.stringify((sessionSnapshot.ids || []).map(id =>
       [id, sessionSnapshot.byId?.[id]?.updatedAt]));
     React.useEffect(() => {
       if (!requestWorkbench || sessionSnapshot.phase !== 'ready') return;
       const controller = new AbortController();
+      setCatalogPhase('loading');
       const sessionIds = JSON.parse(scope).map(([id]) => id);
       void requestWorkbench({ action:'list', sessionIds }, controller.signal).then(projects => {
-        if (!controller.signal.aborted) setCatalog(projects);
-      }, () => {
-        if (!controller.signal.aborted) setCatalog(null);
+        if (controller.signal.aborted) return;
+        setCatalog(projects);
+        setCatalogPhase('ready');
+      }, error => {
+        if (controller.signal.aborted) return;
+        setCatalogPhase([403, 404, 405].includes(error?.status) ? 'legacy' : 'error');
       });
       return () => controller.abort();
     }, [requestWorkbench, sessionSnapshot.phase, scope, attempt]);
@@ -388,7 +365,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     const stored = detail?.id === active?.id ? detail : null;
     const showCreate = () => { setView('home'); setSelected(null); setSearch(''); setStartError(false); setIdea(''); setIdeaType(''); };
     const selectProject = (id: string) => { setSelected(id); setView('project'); };
-    const showProjects = () => { setSelected(null); setView('projects'); };
+    const showProjects = () => setView('projects');
     const selectIdea = (type: string) => {
       const previous = ideaType ? t('panelIdeaSeed_' + ideaType) : '';
       setIdeaType(type);
@@ -470,14 +447,11 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
             ])))) : h('p', { key:'empty', className:'mov-panel-continue-empty' }, t('panelContinueEmpty')),
       ]),
     ]);
-    const projects = h('div', { className:'mov-panel-home', 'data-workbench-projects':'' }, [
-      h('h2', { key:'title' }, t('panelAllProjects')),
-      visible.length ? h('ul', { key:'list', className:'mov-panel-project-table' }, visible.map(row => h('li', { key:row.id }, [
-        h('button', { key:'open', type:'button', className:'mov-panel-project', onClick:() => selectProject(row.id) },
-          [icon('video'), h('span', { key:'name', className:'mov-panel-project-title' }, row.title || t('panelUntitled'))]),
-        h('span', { key:'date', className:'mov-wb-hint' }, date(row.updatedAt)),
-      ]))) : h('p', { key:'empty' }, t(rows.length ? 'panelNoMatch' : 'panelNoProjects')),
-    ]);
+    const projects = h(ProjectLibrary, {
+      rows, search, setSearch, library, setLibrary, selected, selectProject, openSession, showCreate,
+      loading:catalog === null && (catalogPhase === 'loading' || Boolean(requestWorkbench && sessionSnapshot.phase === 'loading')),
+      failed:catalogPhase === 'error', retry:() => setAttempt(attempt + 1),
+    });
     const canPreview = active?.projectId ? stored?.value : viewing?.connection;
     const previewError = active?.projectId ? stored?.error : viewing?.error || !supported;
     const page = active
@@ -492,7 +466,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
       : view === 'projects' ? projects : home;
 
     return h('section', { className:'mov-panel mov-wb-theme', 'data-metaontic-sidebar-workbench':'', 'data-rail':rail, 'data-layout':active ? 'project' : 'workspace' }, [
-      h('style', { key:'style' }, WORKBENCH_THEME + css),
+      h('style', { key:'style' }, WORKBENCH_THEME + WORKSPACE_DESIGN + css + PROJECT_LIBRARY_CSS),
       h('header', { key:'header', className:'mov-panel-toolbar' }, [
         h('div', { key:'path', className:'mov-panel-path' }, [
           active ? h('button', { key:'back', type:'button', className:'mov-wb-button mov-panel-icon-button', title:t('panelAllProjects'), 'aria-label':t('panelAllProjects'), onClick:showProjects }, icon('back')) : null,

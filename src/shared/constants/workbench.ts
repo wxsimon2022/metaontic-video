@@ -9,4 +9,8 @@ export interface WorkbenchProjectRow {
   sessionId: string;
   title: string;
   updatedAt: number;
+  createdAt?: number;
+  workType?: string;
+  status?: 'draft' | 'review' | 'stopped' | 'production';
+  cover?: string;
 }

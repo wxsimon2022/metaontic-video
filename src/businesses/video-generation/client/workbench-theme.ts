@@ -64,6 +64,40 @@ export const WORKBENCH_THEME = WORKBENCH_TOKENS + `
 }
 `;
 
+const DARK_WORKSPACE = `
+  --home-canvas:#18191f; --home-sidebar:#20212a; --home-surface:#23242e;
+  --home-hover:#2b2d39; --home-selected:#343854;
+  --home-border:#363844; --home-border-strong:#46495a;
+  --home-text:#f0f0f6; --home-secondary:#c3c6d4; --home-muted:#a9adbd;
+  --home-brand:#5368e8; --home-brand-hover:#465bd8; --home-brand-soft:#2d3250; --home-brand-text:#b4bfff;
+  --home-shadow:none;
+`;
+
+export const WORKSPACE_DESIGN = `
+.mov-panel[data-layout=workspace] {
+  --home-canvas:#f9f9fb; --home-sidebar:#f3f4f7; --home-surface:#fff;
+  --home-hover:#f0f1f6; --home-selected:#e4e7f4;
+  --home-border:#e1e3e9; --home-border-strong:#dadde8;
+  --home-text:#242630; --home-secondary:#515461; --home-muted:#666a78;
+  --home-brand:#5368e8; --home-brand-hover:#465bd8; --home-brand-soft:#eef0fc; --home-brand-text:#4354bd;
+  --home-on-brand:#fff; --home-shadow:0 1px 2px rgb(36 38 48 / .035);
+  --wb-bg:var(--home-canvas); --wb-sidebar:var(--home-sidebar); --wb-surface:var(--home-surface);
+  --wb-hover:var(--home-hover); --wb-active:var(--home-selected); --wb-line:var(--home-border); --wb-line-strong:var(--home-border-strong);
+  --wb-text:var(--home-text); --wb-muted:var(--home-muted); --wb-accent:var(--home-brand-text);
+  --wb-sidebar-width:224px; --wb-toolbar-height:48px; --wb-nav-height:36px; --wb-radius:8px;
+  --ws-font-title:28px; --ws-font-heading:16px; --ws-font-body:14px; --ws-font-control:13px; --ws-font-caption:12px;
+  --ws-space-1:4px; --ws-space-2:8px; --ws-space-3:12px; --ws-space-4:16px; --ws-space-5:20px; --ws-space-6:24px; --ws-space-8:32px;
+  --ws-radius-control:8px; --ws-radius-media:12px; --ws-radius-composer:16px;
+  --ws-control:36px; --ws-small-control:32px; --ws-icon:16px; --ws-motion:var(--wb-motion);
+  --ws-width:1120px; --ws-inline-padding:clamp(16px,4cqi,32px);
+  color:var(--home-text);container:mov-panel-width / inline-size;
+}
+:where(.dark,[data-theme=dark],[data-color-scheme=dark]) .mov-panel[data-layout=workspace] { ${DARK_WORKSPACE} }
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme=light]):not([data-color-scheme=light]) .mov-panel[data-layout=workspace]:not(:where(.light,[data-theme=light],[data-color-scheme=light]) *) { ${DARK_WORKSPACE} }
+}
+`;
+
 export function workbenchIcon(h: any, name: string) {
   const paths: Record<string, string> = {
     rail: 'M2 3h12v10H2zM6 3v10',
@@ -77,6 +111,9 @@ export function workbenchIcon(h: any, name: string) {
     mic: 'M6 4a2 2 0 0 1 4 0v4a2 2 0 0 1-4 0zM4 7v1a4 4 0 0 0 8 0V7M8 12v2M6 14h4',
     image: 'M2 3h12v10H2zM2 11l4-4 3 3 2-2 3 3M10 6h.01',
     spark: 'M8 2l1.6 4.4L14 8l-4.4 1.6L8 14l-1.6-4.4L2 8l4.4-1.6z',
+    grid: 'M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z',
+    list: 'M5 3.5h8M5 8h8M5 12.5h8M2.5 3.5h.1M2.5 8h.1M2.5 12.5h.1',
+    more: 'M3.5 8h.1M8 8h.1M12.5 8h.1',
     folder: 'M2 5h4l1.5 1.5H14v6.5H2z',
     video: 'M3 3.5h7v9H3zM10 6l3.5-2v8L10 10',
     plus: 'M8 3v10M3 8h10',

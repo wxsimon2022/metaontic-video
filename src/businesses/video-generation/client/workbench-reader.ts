@@ -7,6 +7,6 @@ export async function requestWorkbench(input: object, signal: AbortSignal) {
     body: JSON.stringify(input),
     signal,
   });
-  if (!response.ok) throw new Error('Workbench read failed: ' + response.status);
+  if (!response.ok) throw Object.assign(new Error('Workbench read failed: ' + response.status), { status:response.status });
   return response.json();
 }
