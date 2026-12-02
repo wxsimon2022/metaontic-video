@@ -6,15 +6,15 @@
 
 ## 运维操作
 
-策略文件为 config/update-policy.json，读取 Gitee 和 GitHub 的 master 分支公开文件（contents API，base64 解码；不依赖 raw 下载域名），不依赖安装包内副本。两个仓库应保持相同内容。当前最低版本为 4.4.2，revision 为 2。
+策略随正式包写入 package.json 的 updatePolicy 字段，客户端只读取中国镜像 `registry.npmmirror.com` 的 `latest` 清单；浏览器经宿主同源接口读取，不请求 Gitee、GitHub 或 npm 官方源。`config/update-policy.json` 保留为仓库内可读副本，必须与 package.json 完全一致。当前最低版本为 4.4.2，revision 为 2。
 
 1. 先发布并核对要提升到的正式版成品。不能先提升门槛再发布。
-2. 修改 minimum_version 为已发布的正式版号；revision 在已有最大值上加一。
-3. 按仓库推送流程同步该文件到两个仓库。只修改策略不需要再发布插件包。仅修改本地文件不会影响用户。
-4. 在线客户端界面及受限制的工具调用约每五分钟重新检查。双源取最高 revision，同 revision 内容冲突时保留原策略。关闭界面后首次创作工具调用仍检查。
-5. 撤销一次限制时，用更大的 revision 将 minimum_version 降到已发布的支持版本；不能倒退 revision 或删除文件来撤销。
+2. 同时修改 package.json 的 updatePolicy 与 config/update-policy.json：minimum_version 为已发布的正式版号，revision 在已有最大值上加一。
+3. 发布新的正式版。npm 同版本不可覆盖，策略变更必须随新版本进入镜像；只修改仓库文件不会影响用户。
+4. 在线客户端界面及受限制的工具调用约每五分钟重新检查镜像 `latest`。单一来源，不再合并双仓策略。关闭界面后首次创作工具调用仍检查。
+5. 撤销一次限制时，用更大的 revision 将 minimum_version 降到已发布的支持版本；不能倒退 revision 或删除字段来撤销。
 
-提升门槛前客户端会核对中国镜像、Gitee、GitHub 中至少一处存在该正式版的可安装成品元数据。它只验证发布信息，不承诺用户所在网络一定能够下载。无效 JSON、其他包名、预发布版本、不存在的目标、超时及双源冲突都不启用新策略。
+提升门槛前客户端会核对中国镜像 `latest` 的包名、正式版标记、完整性摘要，以及 minimum_version 不高于该正式版。它只验证发布信息，不承诺用户所在网络一定能够下载。无效 JSON、其他包名、预发布版本、缺失 integrity、minimum_version 高于 latest 或超时都不启用新策略。
 
 缓存最后接受的策略。已知限制在断网或检查失败时保留；首次启动且没有策略缓存时，离线不凭空封禁。网络恢复后继续检查。网络策略不是防篡改或授权系统：本机代码/缓存可被用户修改，不能保证所有离线客户端立即执行。
 
@@ -24,4 +24,4 @@
 
 主进程缓存路径由 dshHome 和 node:path 组合，位于 state/metaontic-video/update-policy.json，临时文件唯一并原子替换；浏览器独立缓存同一协议。Windows/macOS 共用实现，不调用系统命令。未在 Windows/macOS 桌面实际验证在线升级，不以模拟测试代替安装验证。
 
-回归 tests/update-policy.test.mjs 与 tests/optional-update.test.mjs 覆盖版本边界、断网/重启、并发合并请求、未发布目标、双源冲突、策略撤销、超时、付费入口拦截和更新确认。不会调用真实付费接口。
+回归 tests/update-policy.test.mjs 与 tests/optional-update.test.mjs 覆盖版本边界、断网/重启、并发合并请求、未发布目标、镜像清单异常、策略撤销、超时、付费入口拦截和更新确认。不会调用真实付费接口。

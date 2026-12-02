@@ -56,7 +56,7 @@ test('宿主返回错误版本或只完成移除阶段，均不得报告更新�
 
 test('在线更新只查询中国镜像源，只提示可安装的正式包', async () => {
  const sandbox=vm.createContext({AbortSignal});
- vm.runInContext(sourceOf('ui/updates/update.service','platform/installation/update-registry'),sandbox);
+ vm.runInContext(sourceOf('ui/updates/update.service','platform/installation/update-registry','shared/updates/policy'),sandbox);
  const manifest={name:'dsh-metaontic-video',version:'4.4.7',releaseNotes:{version:'4.4.7',prerelease:false},dist:{integrity:'sha512-exact'},
   updatePolicy:{schema_version:1,package_name:'dsh-metaontic-video',revision:2,minimum_version:'4.4.2'}};
  const urls=[];

@@ -232,7 +232,7 @@ Gitee 固定最新版包：用户要求后续发版同步维护 `https://gitee.c
 
 创作质量维护：新专业项目canonical_v1从场次/节拍/对白渲染正文；chapter_v1长片使用chapter_plan/chapter_submit保存连续性，不能把部分章当完成。isolated_v1终审通过independent_review真实文本请求，文本按渠道实际用量计费且不另弹费用审批，隔离聊天与自评，运行时摘要绑定报告；手工submit不能绕过。大型稿件分章完整审阅，成功报告按输入/模型/地址/提示词断点复用；失败或未知调用不擅自重放。六维艺术结论必须有场次证据，离线自动项不能冒充艺术通过。渠道能力按地址摘要隔离，成功样本不推断上限。新用例film-architecture.test.mjs，具体边界见creation-quality-architecture.md。
 
-最低支持版本维护：config/update-policy.json 通过双仓 contents API 下发；先发布可安装正式版，再提高 minimum_version 并递增 revision。普通更新可跳过，强制提示不接受稍后缓存；工具装配层统一阻断新创作与付费提交，不阻断已有任务查询、图片取件、结果核对/回写和导出。resume 会新增付费调用，不能豁免。断网保留已验证策略，首次离线无缓存不封禁；撤销门槛须用更大 revision。旧版无此协议不能追溯控制，本地修改不等于策略已经公开。详见 mandatory-updates.md。
+最低支持版本维护：package.json 的 updatePolicy 随正式包进入中国镜像，config/update-policy.json 仅作同内容副本；所有版本检测只读 `registry.npmmirror.com` 的 latest。先发布可安装正式版，再提高 minimum_version 并递增 revision，策略变更必须随新版本发布。普通更新可跳过，强制提示不接受稍后缓存；工具装配层统一阻断新创作与付费提交，不阻断已有任务查询、图片取件、结果核对/回写和导出。resume 会新增付费调用，不能豁免。断网保留已验证策略，首次离线无缓存不封禁；撤销门槛须用更大 revision。旧版无此协议不能追溯控制，本地修改不等于策略已经公开。详见 mandatory-updates.md。
 
 专业剧本批准前展示：submit/read/next返回待script批准时，full与compact均携带approval_material（绑定已保存剧本修订号和完整Markdown）。助手先独立正文完整展示，再单独film_project approve；不再要求仅在审批卡片展示全文。未展示不能沿用批准，应补展示后重新审核。不重建项目、不重做已批准创意。
 

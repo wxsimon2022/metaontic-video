@@ -57,7 +57,7 @@ export async function policyJson(url: string, request: typeof fetch = fetch, tim
   } finally { clearTimeout(timer!); }
 }
 
-/** 提高门槛之前，至少一个发布渠道必须有对应正式版及可安装成品。 */
+/** 提高门槛之前，中国镜像必须有对应正式版及可安装成品。 */
 export async function publishedPolicyVersion(version: string, request: typeof fetch = fetch) {
   if (!stable(version)) return false;
   try {
