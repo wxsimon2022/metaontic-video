@@ -4,13 +4,13 @@ import path from 'node:path';
 import { dshHome } from '../../../shared/paths/index.js';
 import { DATA_DIR } from '../../../shared/constants/plugin.js';
 
-const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+const hashSession = (value: string) => createHash('sha256').update(value).digest('hex');
 
 export function sessionOwner(exec) {
   const session = exec?.agent?.session;
   const id = session?.id || session?.header?.id;
   if (typeof id !== 'string' || !id) throw new Error('项目操作需要可识别的会话，尚未提交视频。');
-  return hash(id);
+  return hashSession(id);
 }
 
 function projectFile(id) {

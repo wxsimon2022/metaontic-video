@@ -1,6 +1,7 @@
 import { WORKBENCH_THEME, workbenchIcon } from './workbench-theme.js';
 const EMPTY_SESSIONS = { ids: [], byId: {} };
 const NO_SUBSCRIPTION = () => () => {};
+const NO_SNAPSHOT = () => undefined;
 import { isVideoWorkbenchSession } from './workbench-sessions.js';
 
 const EMPTY_ELIGIBLE = new Set<string>();
@@ -46,27 +47,29 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     ]);
   }
 
-  function Preview({ connection, id, openSession, title, updatedAt, stageDraft }: any) {
+  function Preview({ connection, id, openSession, title, updatedAt, stageDraft, savedProject }: any) {
     const useChat = selector => selector(React.useSyncExternalStore(
-      listener => connection.chat.subscribe(listener), () => connection.chat.getSnapshot(), () => undefined,
+      connection ? listener => connection.chat.subscribe(listener) : NO_SUBSCRIPTION,
+      connection ? () => connection.chat.getSnapshot() : NO_SNAPSHOT, NO_SNAPSHOT,
     ));
     const useSession = selector => selector(React.useSyncExternalStore(
-      listener => connection.binding.session.subscribe(listener), () => connection.binding.session.getSnapshot(), () => undefined,
+      connection ? listener => connection.binding.session.subscribe(listener) : NO_SUBSCRIPTION,
+      connection ? () => connection.binding.session.getSnapshot() : NO_SNAPSHOT, NO_SNAPSHOT,
     ));
-    const execution = React.useMemo(() => videoExecutionSource(connection.binding.eventSource), [connection]);
+    const execution = React.useMemo(() => connection ? videoExecutionSource(connection.binding.eventSource) : null, [connection]);
     const useVideoExecutions = selector => selector(React.useSyncExternalStore(
-      execution.subscribe, execution.getSnapshot, execution.getSnapshot,
+      execution?.subscribe || NO_SUBSCRIPTION, execution?.getSnapshot || NO_SNAPSHOT, NO_SNAPSHOT,
     ));
-    const session = connection.binding.session;
+    const session = connection?.binding.session;
     return h(ProjectWorkbench, {
-      sessionId: id, useChat, ...(session.subscribe && session.getSnapshot ? { useSession } : {}), useVideoExecutions, previewTitle: title, updatedAt,
+      sessionId: id, savedProject, useChat, ...(session?.subscribe && session.getSnapshot ? { useSession } : {}), useVideoExecutions, previewTitle: title, updatedAt,
       openSession: typeof openSession === 'function' ? () => openSession(id) : undefined,
-      prepareDraft: typeof stageDraft === 'function' && typeof openSession === 'function' ? (request: string) => {
+      prepareDraft: connection && typeof stageDraft === 'function' && typeof openSession === 'function' ? (request: string) => {
         if (!stageDraft(connection.binding, request)) return false;
         openSession(id);
         return true;
       } : undefined,
-      loadEarlier: typeof session.loadOlder === 'function' && typeof session.consumeOlder === 'function'
+      loadEarlier: typeof session?.loadOlder === 'function' && typeof session.consumeOlder === 'function'
         ? async () => { await session.loadOlder({ deferConsumption: true }); await session.consumeOlder(); } : undefined,
     });
   }
@@ -193,7 +196,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 @media(max-width:485px){.mov-panel[data-layout=workspace][data-rail=expanded] .mov-panel-grid{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.mov-panel-rail{border-right:0;border-bottom:var(--wb-border-width) solid var(--wb-line)}.mov-panel-session-scroll{max-height:110px}.mov-panel-toolbar{gap:6px}}
 `;
 
-  function VideoPanel({ form, sessions, workbenchSessions: sessionScope, conversation, startSession, openSession, stageDraft, openSettings, noticeBanner, updateBanner }: any) {
+  function VideoPanel({ form, sessions, workbenchSessions: sessionScope, conversation, startSession, openSession, stageDraft, openSettings, noticeBanner, updateBanner, requestWorkbench }: any) {
     const snapshot = React.useSyncExternalStore(
       form ? listener => form.subscribe(listener) : NO_SUBSCRIPTION,
       () => form?.getSnapshot(), () => undefined,
@@ -215,14 +218,46 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     const eligible = React.useSyncExternalStore(
       sessionScope?.subscribe || NO_SUBSCRIPTION, sessionScope?.getSnapshot || (() => EMPTY_ELIGIBLE), () => EMPTY_ELIGIBLE,
     );
-    const rows = workbenchSessions(sessionSnapshot, eligible);
+    const [catalog, setCatalog] = React.useState(null);
+    const [detail, setDetail] = React.useState(null);
+    const scope = JSON.stringify((sessionSnapshot.ids || []).filter(id =>
+      isVideoWorkbenchSession(sessionSnapshot.byId?.[id]) || eligible.has(id)).map(id =>
+      [id, sessionSnapshot.byId?.[id]?.updatedAt]));
+    React.useEffect(() => {
+      if (!requestWorkbench || sessionSnapshot.phase !== 'ready') return;
+      const controller = new AbortController();
+      const sessionIds = JSON.parse(scope).map(([id]) => id);
+      void requestWorkbench({ action:'list', sessionIds }, controller.signal).then(projects => {
+        if (!controller.signal.aborted) setCatalog(projects);
+      }, () => {
+        if (!controller.signal.aborted) setCatalog(null);
+      });
+      return () => controller.abort();
+    }, [requestWorkbench, sessionSnapshot.phase, scope, attempt]);
+    const legacyRows = workbenchSessions(sessionSnapshot, eligible);
+    const rows = catalog ? catalog.filter(row => sessionSnapshot.byId?.[row.sessionId]).map(row => {
+      const session = sessionSnapshot.byId[row.sessionId];
+      return { ...row, id:row.kind + ':' + row.id, projectId:row.id, running:session.running === true,
+        title:row.title || session.displayTitle || session.title || '' };
+    }) : legacyRows;
     const active = view === 'project' ? rows.find(row => row.id === selected) : null;
+    React.useEffect(() => {
+      if (!active?.projectId || !requestWorkbench) return;
+      const controller = new AbortController();
+      void requestWorkbench({ action:'read', sessionId:active.sessionId, kind:active.kind, id:active.projectId }, controller.signal)
+        .then(value => {
+          if (!controller.signal.aborted) setDetail({ id:active.id, value });
+        }, () => {
+          if (!controller.signal.aborted) setDetail({ id:active.id, error:true });
+        });
+      return () => controller.abort();
+    }, [requestWorkbench, active?.id, active?.updatedAt, scope, attempt]);
     React.useEffect(() => {
       if (!active || typeof sessions?.retain !== 'function' || typeof conversation?.binding !== 'function') return;
       const controller = new AbortController();
       let connection;
       setLoaded(null);
-      void connectWorkbenchSession(sessions, conversation, active.id, controller.signal).then(value => {
+      void connectWorkbenchSession(sessions, conversation, active.sessionId || active.id, controller.signal).then(value => {
         if (controller.signal.aborted) { value.release(); return; }
         connection = value;
         setLoaded({ id: active.id, connection: value });
@@ -238,6 +273,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     const begin = () => needsSetup ? openSettings?.() : startSession?.(idea.trim());
     const primary = needsSetup ? t('panelSetupFirst') : t('panelBeginCreation');
     const viewing = loaded?.id === active?.id ? loaded : null;
+    const stored = detail?.id === active?.id ? detail : null;
     const showCreate = () => { setView('home'); setSelected(null); setSearch(''); setIdea(''); setIdeaType(''); };
     const selectProject = (id: string) => { setSelected(id); setView('project'); };
     const showProjects = () => { setSelected(null); setView('projects'); };
@@ -260,7 +296,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
       ...controls,
     ]);
     const openOriginal = active && openSession ? h('button', {
-      key:'open', type:'button', className:'mov-wb-button', onClick:() => openSession(active.id),
+      key:'open', type:'button', className:'mov-wb-button', onClick:() => openSession(active.sessionId || active.id),
     }, t('panelOpenConversation')) : null;
     const home = h('div', { className:'mov-panel-home', 'data-workbench-home':'' }, [
       h('header', { key:'intro', className:'mov-panel-home-intro' }, [
@@ -309,12 +345,15 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
         h('span', { key:'date', className:'mov-wb-hint' }, date(row.updatedAt)),
       ]))) : h('p', { key:'empty' }, t(rows.length ? 'panelNoMatch' : 'panelNoProjects')),
     ]);
+    const canPreview = active?.projectId ? stored?.value : viewing?.connection;
+    const previewError = active?.projectId ? stored?.error : viewing?.error || !supported;
     const page = active
-      ? viewing?.connection
-        ? h(Preview, { key:active.id, id:active.id, connection:viewing.connection, openSession, title:active.title, updatedAt:active.updatedAt, stageDraft })
-        : empty(viewing?.error || !supported ? 'alert' : 'file', active.title || t('panelUntitled'),
-          t(!supported || viewing?.error ? 'panelPreviewUnavailable' : 'panelPreviewLoading'), [
-            supported && viewing?.error ? h('button', { key:'retry', type:'button', className:'mov-wb-button', onClick:() => setAttempt(attempt + 1) }, t('panelPreviewRetry')) : null,
+      ? canPreview
+        ? h(Preview, { key:active.id, id:active.sessionId || active.id, connection:viewing?.connection,
+          savedProject:stored?.value, openSession, title:active.title, updatedAt:active.updatedAt, stageDraft })
+        : empty(previewError ? 'alert' : 'file', active.title || t('panelUntitled'),
+          t(previewError ? 'panelPreviewUnavailable' : 'panelPreviewLoading'), [
+            previewError && (active.projectId || supported) ? h('button', { key:'retry', type:'button', className:'mov-wb-button', onClick:() => setAttempt(attempt + 1) }, t('panelPreviewRetry')) : null,
             openOriginal,
           ])
       : view === 'projects' ? projects : home;
@@ -367,7 +406,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
               ]),
               typeof openSession === 'function' ? h('button', {
                 key:'open', type:'button', className:'mov-wb-button mov-panel-open', title:t('panelOpenConversation'),
-                'aria-label':t('panelOpenConversation') + ' · ' + (row.title || t('panelUntitled')), onClick:() => openSession(row.id),
+                'aria-label':t('panelOpenConversation') + ' · ' + (row.title || t('panelUntitled')), onClick:() => openSession(row.sessionId || row.id),
               }, icon('arrow')) : null,
             ])))
             : h('p', { className:'mov-wb-hint', role:'status' }, t(rows.length ? 'panelNoMatch' : 'panelNoProjects'))),

@@ -1,13 +1,13 @@
 import { WORKBENCH_THEME, workbenchIcon } from './workbench-theme.js';
-import { localMediaUrl, remoteMediaUrl } from './media-preview.js';
+import { localMediaUrl } from './media-preview.js';
 import { appendAssetDraft } from './asset-actions.js';
 
-import { collectProjectWorkbench, workbenchSteps, workbenchText } from './workbench-projection.js';
+import { collectProjectWorkbench, projectFromRecords, workbenchSteps } from './workbench-projection.js';
 import { renderWorkbenchMarkdown } from './workbench-markdown.js';
 import { STYLE } from './workbench-detail-style.js';
 
 export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock }: any) {
-  function Workbench({ useChat, useInput, useSession, inputActions, loadEarlier, useVideoExecutions, openSession, previewTitle, updatedAt, prepareDraft }: any) {
+  function Workbench({ useChat, useInput, useSession, inputActions, loadEarlier, useVideoExecutions, openSession, previewTitle, updatedAt, prepareDraft, savedProject }: any) {
     const chat = useChat(snapshot => snapshot);
     const draft = useInput?.(snapshot => snapshot.draft) || '';
     const phase = useInput?.(snapshot => snapshot.phase);
@@ -24,7 +24,7 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
     const [wide, setWide] = React.useState(false);
     const studioRef = React.useRef(null);
     const [shotLimit, setShotLimit] = React.useState(12);
-    const { film, production, video, previews, shots, assets } = React.useMemo(() => collectProjectWorkbench(chat), [chat]);
+    const { film, production, video, previews, shots, assets } = React.useMemo(() => savedProject ? projectFromRecords(savedProject, chat) : collectProjectWorkbench(chat), [savedProject, chat]);
     const nativeInput = typeof inputActions?.setDraft === 'function';
     const canWrite = (nativeInput || typeof prepareDraft === 'function') && !['adjudicating', 'submitting', 'sending'].includes(phase);
     React.useEffect(() => {
