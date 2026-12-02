@@ -71,13 +71,10 @@ export function createUpdates({ h, fetchSource, npmUpdates = false }: any) {
       try {
         result = await (await (fetchSource || fetchUpdateSource)(UPDATE_REGISTRY_PATH, 8000)).json();
       } catch {
-        throw new Error('暂时无法核对 npm 官方源与中国镜像，请稍后重新检查。');
-      }
-      if (result?.status === 'syncing') {
-        throw new Error('npm 官方源与中国镜像尚未同步同一正式版，请稍后重新检查。');
+        throw new Error('暂时无法读取中国镜像源，请稍后重新检查。');
       }
       if (result?.status !== 'ready' || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(result.version || '')) {
-        throw new Error('npm 尚未提供可核对的正式版。');
+        throw new Error('中国镜像源尚未提供可核对的正式版。');
       }
       return [result.version];
     }
