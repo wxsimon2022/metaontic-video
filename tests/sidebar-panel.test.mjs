@@ -51,7 +51,7 @@ test('面板给出新会话入口，并显示插件 logo', () => {
     assert.ok(labels.includes(expected), expected);
   }
   const button = find(tree, (node) => node.type === 'button' && node.children.includes('开始创作'));
-  assert.equal(button.props.className, 'mov-wb-button');
+  assert.match(button.props.className, /\bmov-panel-start\b/);
   find(tree, node => node.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.deepEqual(calls, [{ action: 'startSession', prompt: '' }]);
   assert.equal(typeof panel.PanelIcon, 'function');
@@ -289,4 +289,24 @@ test('未配置密钥时主入口引导设置，不启动付费创作', () => {
   const ready = render({ connectionMode: 'metaontic', metaonticApiKey: 'configured' });
   find(ready, node => node.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.equal(started, 1);
+});
+
+test('最近项目按本地日期分组，未知日期放在更早', () => {
+  const context = vm.createContext({});
+  vm.runInContext(sourceOf('businesses/video-generation/client/panel'), context);
+  const now = new Date(2026, 11, 2, 10).getTime();
+  const rows = [
+    { id: 'today', updatedAt: new Date(2026, 11, 2, 1).getTime() },
+    { id: 'yesterday', updatedAt: new Date(2026, 11, 1, 23).getTime() },
+    { id: 'week', updatedAt: new Date(2026, 10, 26, 12).getTime() },
+    { id: 'earlier', updatedAt: new Date(2026, 10, 25, 12).getTime() },
+    { id: 'unknown', updatedAt: 0 },
+  ];
+  assert.deepEqual(Array.from(context.groupRecentProjects(rows, now), group =>
+    [group.label, Array.from(group.rows, row => row.id)]), [
+    ['panelGroupToday', ['today']],
+    ['panelGroupYesterday', ['yesterday']],
+    ['panelGroupWeek', ['week']],
+    ['panelGroupEarlier', ['earlier', 'unknown']],
+  ]);
 });
