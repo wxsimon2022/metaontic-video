@@ -54,15 +54,18 @@ test('宿主返回错误版本或只完成移除阶段，均不得报告更新�
  }
 });
 
-test('在线更新只提供 npm 官方源与中国镜像可核对的正式包', async () => {
- const sandbox=vm.createContext({});
- vm.runInContext(sourceOf('ui/updates/update.service'),sandbox);
+test('在线更新通过宿主核对两个 npm 源，只提示同步的正式包', async () => {
+ const sandbox=vm.createContext({AbortSignal});
+ vm.runInContext(sourceOf('ui/updates/update.service','platform/installation/update-registry'),sandbox);
  const manifest={name:'dsh-metaontic-video',version:'4.4.7',releaseNotes:{version:'4.4.7',prerelease:false},dist:{integrity:'sha512-exact'}};
  let mirror=manifest;
  const urls=[];
  const updates=sandbox.createUpdates({npmUpdates:true,fetchSource:async url=>{
-   urls.push(url);
-   return {json:async()=>url.includes('npmmirror')?mirror:manifest};
+   assert.equal(url,'/api/metaontic-video/update-version');
+   return {json:()=>sandbox.readInstallableRelease(async url=>{
+     urls.push(url);
+     return {ok:true,json:async()=>url.includes('npmmirror')?mirror:manifest};
+   })};
  }});
  assert.equal(await updates.fetchLatestVersion(),'4.4.7');
  assert.deepEqual(urls,['https://registry.npmjs.org/dsh-metaontic-video/latest','https://registry.npmmirror.com/dsh-metaontic-video/latest']);

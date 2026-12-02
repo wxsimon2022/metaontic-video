@@ -6,6 +6,7 @@ import {
   UPDATE_ATTEMPTS,
   UPDATE_CACHE_KEY,
   UPDATE_MAX_AGE_MS,
+  UPDATE_REGISTRY_PATH,
   UPDATE_SPEC,
 } from '../../shared/constants/plugin.js';
 export function createUpdates({ h, fetchSource, npmUpdates = false }: any) {
@@ -55,6 +56,7 @@ export function createUpdates({ h, fetchSource, npmUpdates = false }: any) {
         const response = await fetch(url, {
           headers: { accept: 'application/json' },
           signal: controller ? controller.signal : undefined,
+          cache: 'no-store',
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
@@ -65,24 +67,19 @@ export function createUpdates({ h, fetchSource, npmUpdates = false }: any) {
     }
 
     async function fetchInstallableVersions() {
-      const registries = ['https://registry.npmjs.org', 'https://registry.npmmirror.com'];
-      const [official, mirror] = await Promise.all(registries.map(async registry => {
-        const response = await (fetchSource || fetchUpdateSource)(`${registry}/${PLUGIN_PACKAGE}/latest`, 6000);
-        return response.json();
-      })).catch(() => {
-        throw new Error('暂时无法同时核对 npm 官方源与中国镜像，请稍后重新检查。');
-      });
-      if (official?.name !== PLUGIN_PACKAGE || mirror?.name !== PLUGIN_PACKAGE ||
-          !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(official?.version || '') ||
-          official?.releaseNotes?.version !== official.version || official.releaseNotes.prerelease !== false ||
-          mirror?.releaseNotes?.version !== mirror.version || mirror.releaseNotes.prerelease !== false) {
-        throw new Error('npm 尚未提供可核对的正式版。');
+      let result;
+      try {
+        result = await (await (fetchSource || fetchUpdateSource)(UPDATE_REGISTRY_PATH, 8000)).json();
+      } catch {
+        throw new Error('暂时无法核对 npm 官方源与中国镜像，请稍后重新检查。');
       }
-      if (official.version !== mirror.version || !official.dist?.integrity ||
-          official.dist.integrity !== mirror.dist?.integrity) {
+      if (result?.status === 'syncing') {
         throw new Error('npm 官方源与中国镜像尚未同步同一正式版，请稍后重新检查。');
       }
-      return [official.version];
+      if (result?.status !== 'ready' || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(result.version || '')) {
+        throw new Error('npm 尚未提供可核对的正式版。');
+      }
+      return [result.version];
     }
 
     /** 版本检查只读取正式版仓库，不请求 npm 中国镜像。 */

@@ -97,3 +97,5 @@ export const FFMPEG_INSTALLS = {
   linux: { label: 'Linux（Debian / Ubuntu）', command: 'sudo apt update && sudo apt install -y ffmpeg' },
   linuxDnf: { label: 'Linux（Fedora / RHEL / CentOS）', command: 'sudo dnf install -y ffmpeg' },
 };
+
+export const UPDATE_REGISTRY_PATH = '/api/metaontic-video/update-version';
