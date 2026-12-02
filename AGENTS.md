@@ -29,6 +29,8 @@
 
 - 所有面向用户的安装入口与安装说明（包括 README、宣传文章、插件市场介绍及使用说明）统一优先推荐中国镜像源安装。首选步骤是在 Harness「插件 → 添加插件」中直接输入包名 `dsh-metaontic-video`；中国大陆网络由 DSH 自动优先选择 `registry.npmmirror.com`，无需用户手动填写镜像地址。Gitee 与 GitHub 的 `.tgz` 链接只作为备用，并排在包名安装方式之后。插件市场 `npm` 来源同样由 DSH 自动选择 registry，不在索引中硬编码地址。发版前核实 npm 官方包和中国镜像的正式版及成品完整性一致。README 首页仍只放在线安装方式；详细步骤留在使用说明书。
 
+- 所有版本更新检测统一遵守 [版本更新检测规范](docs/engineering/version-update-standard.md)：普通检查更新、侧栏提示和最低版本策略只能读取中国镜像 `registry.npmmirror.com`；浏览器必须经宿主同源接口；不得检查 npm 官方源、Gitee/GitHub Release、仓库 raw/package.json 或其他渠道。最低版本策略随正式包发布。
+
 - 正式版和测试版仅提供 Windows/macOS 通用 `.tgz` 成品，不再生成或上传 Windows ZIP 及 `.zip.sha256`；Windows 与 macOS 仍须验证同一 `.tgz` 的安装与升级。历史已发布 ZIP 保留，避免旧链接失效。README 与宣传页仅展示在线安装，不推荐下载解压或目录安装。
 
 - README 遵守 [README 维护规范](docs/engineering/readme-guidelines.md)：中英文固定为简介、两项核心用途、在线安装、三步使用及相关链接，每份不超过 60 行；不追加功能细节、架构、更新条目或临时维护信息。详细使用内容放在线说明书，开发与发布内容放工程文档。

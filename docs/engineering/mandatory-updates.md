@@ -1,12 +1,14 @@
 # 最低支持版本策略
 
+版本检测来源、清单契约与验收要求的强制规则见 [版本更新检测规范](./version-update-standard.md)。本文只记录最低版本策略的维护步骤与覆盖范围。
+
 普通更新沿用原有提示和两次确认安装。安装了策略能力的客户端低于远程最低版本时，设置页及创作侧栏显示不可忽略的更新提示，工具入口拒绝新的创作写入、独立文本复审、图片生成、视频生成和续拍。不会自动安装、卸载插件、清除配置或重提任务。
 
 已有视频通过 video_status 查询和取件；图片按原 taskId 取件；防重核对、费用估算、项目读取与导出、已有专业任务状态回写及已生成分段的审核继续开放。resume 可能新增付费调用，因此不能用它绕过限制；需要先升级再继续生成。
 
 ## 运维操作
 
-策略随正式包写入 package.json 的 updatePolicy 字段，客户端只读取中国镜像 `registry.npmmirror.com` 的 `latest` 清单；浏览器经宿主同源接口读取，不请求 Gitee、GitHub 或 npm 官方源。`config/update-policy.json` 保留为仓库内可读副本，必须与 package.json 完全一致。当前最低版本为 4.4.2，revision 为 2。
+策略随正式包写入 package.json 的 updatePolicy 字段，客户端只读取中国镜像 `registry.npmmirror.com` 的 `latest` 清单；浏览器经宿主同源接口读取，不请求 Gitee、GitHub 或 npm 官方源。`config/update-policy.json` 保留为仓库内可读副本，必须与 package.json 完全一致。当前最低版本为 4.6.2，revision 为 3。
 
 1. 先发布并核对要提升到的正式版成品。不能先提升门槛再发布。
 2. 同时修改 package.json 的 updatePolicy 与 config/update-policy.json：minimum_version 为已发布的正式版号，revision 在已有最大值上加一。
@@ -20,7 +22,7 @@
 
 ## 覆盖范围与验证
 
-旧版没有这段协议，无法被追溯强制升级；用户必须先安装包含该能力的版本。开发源码加入能力不代表当前已发布的同版本包已改变，也不覆盖公开成品。本次没有修改版本号、发布、推送策略或安装到本地。
+4.6.1 及更早版本仍按旧协议读取仓库策略，并在对应正式版成品可下载后才执行限制；4.6.2 起统一读取正式包中的策略。开发源码加入能力不代表当前已发布的同版本包已改变，也不覆盖公开成品。
 
 主进程缓存路径由 dshHome 和 node:path 组合，位于 state/metaontic-video/update-policy.json，临时文件唯一并原子替换；浏览器独立缓存同一协议。Windows/macOS 共用实现，不调用系统命令。未在 Windows/macOS 桌面实际验证在线升级，不以模拟测试代替安装验证。
 

@@ -77,3 +77,14 @@ test('在线更新只查询中国镜像源，只提示可安装的正式包', as
  manifest.releaseNotes={version:'4.4.7',prerelease:true};
  await assert.rejects(updates.fetchLatestVersion(),/中国镜像源尚未提供/);
 });
+
+test('版本检测模块不得出现中国镜像以外的版本来源', async () => {
+ const {readFileSync}=await import('node:fs');
+ const forbidden=/registry\.npmjs\.org|api\.github\.com|gitee\.com\/api|raw\.githubusercontent\.com|releases\?per_page/;
+ for(const file of ['src/shared/updates/policy.ts','src/platform/installation/update-registry.ts','src/ui/updates/update-policy.ts','src/ui/updates/update.service.ts']){
+  const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
+  assert.doesNotMatch(source,forbidden,`${file} 仍包含其他版本来源`);
+ }
+ const constants=readFileSync(new URL('../src/shared/constants/plugin.ts',import.meta.url),'utf8');
+ assert.match(constants,/registry\.npmmirror\.com/);
+});

@@ -1,5 +1,7 @@
 # 在线更新来源统一与宿主契约
 
+版本检测的强制来源、清单字段与验收规则见 [版本更新检测规范](./version-update-standard.md)。本文记录更新安装与宿主交互契约。
+
 设置页与侧边栏共用createUpdateActions。已安装npm包必须调用pluginManager.updateBundle(name,version,{requestId})，不能调用新增installBundle；当前宿主带HMR时，installBundle会拒绝所有已存在的包名，不区分是否有新版本。
 
 原生升级结果结构为RemoteResult.value.result，含from/to、step以及可能的restore；仅完成install阶段且结果成功才能进入运行版本核验。失败恢复由宿主管理，客户端不直接卸载或改变包管理策略。通信异常不重放请求。目标已安装或already-installed竞态时重新读取版本，并验证运行构建，不能仅凭错误码报告成功。
