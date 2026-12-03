@@ -67,7 +67,6 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
       ratio: { type: 'string', enum: ['16:9', '9:16'], description: 'prepare时传用户已确认的画幅；普通项目会持久化为脚本、分镜、审核和生成的唯一画幅。' },
       resolution: { type: 'string', enum: ['480p', '720p'], description: 'prepare时传用户已确认的清晰度；后续脚本、估价、审核与生成共用该值。' },
       segmentSeconds: { type: 'integer', description: '可选；按当前模型真实单段上限归一，用于唯一生成计划，不会另建一套脚本计划。' },
-      workType: { type: 'string', description: '可选；已解析的作品类型/创作profile标识，随制作计划保存。' },
       subjectType: { type: 'string', enum: ['fixed_subject', 'scenery', 'provided_images'] },
       resetCharacterChoice: { type: 'boolean', description: '仅用户明确改变角色图路线时传true' },
       toolName: { type: 'string', enum: ['video_generate', 'video_extend'] },
@@ -146,7 +145,6 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
               ratio: args.ratio ?? previous?.ratio ?? data.approved?.specification?.ratio,
               resolution: args.resolution ?? previous?.resolution ?? data.approved?.specification?.resolution,
               ...((args.segmentSeconds ?? previous?.segmentSeconds) == null ? {} : { segmentSeconds: args.segmentSeconds ?? previous.segmentSeconds }),
-              workType: args.workType ?? previous?.workType,
             });
             replaceProjectPlanning(data, plan);
           }

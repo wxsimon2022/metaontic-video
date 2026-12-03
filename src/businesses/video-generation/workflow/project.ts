@@ -102,7 +102,6 @@ export async function assertProjectApproved(config, exec, args) {
       ratio: parameters.ratio,
       resolution: parameters.resolution,
       segmentSeconds: parameters.segmentSeconds,
-      workType: data.planning.workType,
     });
     if (!sameProductionPlan(actual.steps, data.planning.steps)) {
       throw new Error('实际生成计划与项目脚本计划不一致，请回到video_project重新prepare、展示新分镜并审核。');

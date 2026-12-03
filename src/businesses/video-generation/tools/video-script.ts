@@ -23,7 +23,6 @@ export function scriptTool(config: any) {
       totalSeconds: { type: 'integer', minimum: MIN_SECONDS, description: '可选，必须与项目已确认时长一致；以项目保存值为准。' },
       segmentSeconds: { type: 'integer', minimum: 4, maximum: 30, description: '可选；项目会按当前模型真实单段上限归一，传入值不会另建一套计划。' },
       ratio: { type: 'string', enum: ['16:9', '9:16'] },
-      workType: { type: 'string', description: '已解析的作品类型/创作 profile 标识' },
       creativeProfile: { type: 'string', description: '可选创作配置JSON，按已解析用户意图指定 genres/styles/narrative/cinematography/mood；不要要求用户逐项填写。可用ID：' + JSON.stringify(CREATIVE_PROFILE_OPTIONS) },
       styleProfile: { type: 'string', enum: Object.keys(PROFILE_REGISTRY.style_profile), description: '用户已明确选择的视觉风格，可独立于作品类型；未指定时省略。' },
     }, required: ['projectId', 'idea'] },
@@ -57,7 +56,6 @@ export function scriptTool(config: any) {
       const totalSeconds = planning.duration;
       const ratio = planning.ratio;
       const resolution = planning.resolution;
-      const workType = String(args.workType || planning.workType || '').trim();
       const lockedDialogue = checkedDialogue(args.lockedDialogue, totalSeconds);
       const startedAt = Date.now();
       try {
@@ -72,7 +70,6 @@ export function scriptTool(config: any) {
           segments: planning.steps.length,
           ratio,
           resolution,
-          ...(workType ? { work_type: workType } : {}),
         }, { signal: exec?.signal });
         await appendRequestLog({ event: 'text_model_done', action: 'conversation_script', model: result.model || model,
           elapsedMs: Date.now() - startedAt, characters: result.characters, truncated: result.truncated === true }).catch(() => {});
