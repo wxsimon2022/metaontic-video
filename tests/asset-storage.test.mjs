@@ -19,12 +19,12 @@ test('uploads persist atomically, deduplicate content, retain original names and
   assert.equal(a.localPath,b.localPath);
   assert.ok(a.localPath.startsWith(path.join(root,'metaontic-video','assets')));
   assert.deepEqual(await fs.readFile(a.localPath),png);
-  const list = await c.listLibraryUploads(root); assert.equal(list.length,1);
+  const { assets: list } = await c.listLibraryUploads(root); assert.equal(list.length,1);
   assert.ok(['产品 图.png','same.png'].includes(list[0].name));
-  assert.equal((await c.listLibraryUploads(other)).length,0);
+  assert.equal((await c.listLibraryUploads(other)).assets.length,0);
   assert.ok((await fs.readdir(path.dirname(a.localPath))).every(name => !name.endsWith('.tmp')));
   await fs.writeFile(path.join(root,'unrelated.png'),png);
-  assert.equal((await c.listLibraryUploads(root)).length,1);
+  assert.equal((await c.listLibraryUploads(root)).assets.length,1);
  } finally { await fs.rm(root,{recursive:true,force:true}); await fs.rm(other,{recursive:true,force:true}); }
 });
 

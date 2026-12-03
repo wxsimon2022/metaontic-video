@@ -107,22 +107,26 @@ export function locateProfileDir(moduleUrl) {
  * 清理安装目录锁文件里本插件那些缺 integrity 的远程记录。
  * 找不到 profile（源码方式运行）或锁文件正常时什么都不做。
  */
+let repairSequence = 0;
 function repairLockfileAt(lockfile, log: (message: string) => void = () => {}) {
   if (!existsSync(lockfile)) return { status: 'unavailable' };
   let before = '';
   try { before = readFileSync(lockfile, 'utf8'); }
-  catch { return { status: 'unavailable' }; }
+  catch { return { status: 'failed' }; }
   const { text, removed } = stripUnverifiableEntries(before);
   if (!removed.length) return { status: 'clean', lockfile };
-  const backup = lockfile + '.metaontic-backup-' + new Date().toISOString().replace(/[:.]/g, '-');
-  const temporary = lockfile + '.metaontic-' + process.pid + '.tmp';
+  const suffix = process.pid + '-' + ++repairSequence;
+  const backup = lockfile + '.metaontic-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '-' + suffix;
+  const temporary = lockfile + '.metaontic-' + suffix + '.tmp';
   try {
-    writeFileSync(backup, before);
-    writeFileSync(temporary, text);
+    writeFileSync(temporary, text, { flag: 'wx' });
+    if (readFileSync(lockfile, 'utf8') !== before) return { status: 'changed' };
+    writeFileSync(backup, before, { flag: 'wx' });
     renameSync(temporary, lockfile);
   } catch (error) {
-    try { if (existsSync(temporary)) unlinkSync(temporary); } catch {}
     return { status: 'failed', message: (error && error.message) || String(error) };
+  } finally {
+    try { if (existsSync(temporary)) unlinkSync(temporary); } catch {}
   }
   log('已清理 ' + removed.length + ' 条缺少 integrity 的锁文件记录（' + removed.join('、') + '），备份在 ' + path.basename(backup) + '；之后可以在线更新。');
   return { status: 'repaired', lockfile, backup, removed };
@@ -182,19 +186,24 @@ export function updateLockfilesToWatch(profileDir: string): string[] {
 /** 加载时检查一次，之后每 2 秒看一次（只 stat；锁文件一变就立刻清，用户不用守着秒表）。 */
 export function startUpdateLockfileRepair(moduleUrl: string, intervalMs = 2000, log?: (message: string) => void) {
   let stopped = false;
-  const stamps = new Map<string, string>();
+  const stamps = new Map<string, { stamp: string; attempts: number; settled: boolean }>();
   const check = () => {
     if (stopped) return;
     try {
       const dir = locateProfileDir(moduleUrl);
       if (!existsSync(path.join(dir, 'package.json'))) return;
-      for (const lockfile of updateLockfilesToWatch(dir)) {
+      const lockfiles = updateLockfilesToWatch(dir);
+      const current = new Set(lockfiles);
+      for (const tracked of stamps.keys()) if (!current.has(tracked)) stamps.delete(tracked);
+      for (const lockfile of lockfiles) {
         let stamp = '';
-        try { const info = statSync(lockfile); stamp = info.mtimeMs + ':' + info.size; }
+        try { const info = statSync(lockfile); stamp = [info.ino, info.mtimeMs, info.ctimeMs, info.size].join(':'); }
         catch { continue; }
-        if (stamps.get(lockfile) === stamp) continue;
-        stamps.set(lockfile, stamp);
-        repairLockfileAt(lockfile, log);
+        const previous = stamps.get(lockfile);
+        const attempts = previous?.stamp === stamp ? previous.attempts : 0;
+        if (previous?.stamp === stamp && (previous.settled || attempts >= 5)) continue;
+        const { status } = repairLockfileAt(lockfile, log);
+        stamps.set(lockfile, { stamp, attempts: attempts + 1, settled: status === 'clean' || status === 'repaired' });
       }
     } catch {
       // 检查失败不影响插件其他功能

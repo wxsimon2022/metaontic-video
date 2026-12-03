@@ -82,26 +82,73 @@ function productionCatalogCover(data: any) {
   return references.map(value => imageReference(value, true)).find(Boolean);
 }
 
-export async function listWorkbenchProjects(root: string, sessionIds: string[], signal?: AbortSignal) {
+type CatalogSummary = Omit<WorkbenchProjectRow, 'sessionId'> & { owner: string };
+type CatalogCache = Map<string, { stamp: string; summary: CatalogSummary | null }>;
+
+async function catalogSummary(cache: CatalogCache, file: string, id: string, kind: WorkbenchProjectKind, filmOwner?: string): Promise<CatalogSummary | null> {
+  try {
+    const info = await lstat(file);
+    if (!info.isFile()) {
+      cache.delete(file);
+      return null;
+    }
+    const stamp = [info.ino, info.mtimeMs, info.ctimeMs, info.size].join(':');
+    const cached = cache.get(file);
+    if (cached?.stamp === stamp) return cached.summary;
+    const saved = { data: JSON.parse(await readFile(file, 'utf8')), updatedAt: info.mtimeMs };
+    const data = saved.data;
+    let summary: CatalogSummary | null = null;
+    if (kind === 'film' && filmRecord(saved, id)) {
+      summary = { id, kind, owner: filmOwner, title: data.title, updatedAt: saved.updatedAt, ...filmCatalogFields(data) };
+    }
+    if (kind === 'production' && typeof data?.owner === 'string' && productionRecord(saved, id, data.owner) && !data.filmSource) {
+      summary = { id, kind, owner: data.owner, title: '', updatedAt: saved.updatedAt,
+        cover: productionCatalogCover(data), status: data.approved ? undefined : 'draft' };
+    }
+    // Keep the cache bounded without evicting every entry on scans larger than the cache.
+    if (cached || cache.size < 4096) cache.set(file, { stamp, summary });
+    return summary;
+  } catch (error) {
+    cache.delete(file);
+    if (error instanceof SyntaxError || (error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+export async function listWorkbenchProjects(root: string, sessionIds: string[], signal?: AbortSignal, cache: CatalogCache = new Map()) {
+  if (!sessionIds.length) return [];
   const sessions = new Map(sessionIds.map(id => [sessionOwnerFor(id), id]));
   const projects: WorkbenchProjectRow[] = [];
-  for (const [owner, sessionId] of sessions) {
-    for (const entry of await entries(path.join(root, 'film-projects', owner))) {
+  const scannedDirectories = new Set<string>();
+  const seen = new Set<string>();
+  async function add(file: string, id: string, kind: WorkbenchProjectKind, owner?: string) {
+    seen.add(file);
+    const summary = await catalogSummary(cache, file, id, kind, owner);
+    if (!summary) return;
+    const { owner: savedOwner, ...row } = summary;
+    const sessionId = sessions.get(savedOwner);
+    if (sessionId) projects.push({ ...row, sessionId });
+  }
+  for (const [owner] of sessions) {
+    signal?.throwIfAborted();
+    const directory = path.join(root, 'film-projects', owner);
+    scannedDirectories.add(directory);
+    for (const entry of await entries(directory)) {
       signal?.throwIfAborted();
       if (!entry.isDirectory() || !WORKBENCH_PROJECT_ID.test(entry.name)) continue;
-      const saved = filmRecord(await readRecord(filmFile(root, owner, entry.name)), entry.name);
-      if (saved) projects.push({ id: entry.name, kind: 'film', sessionId, title: saved.data.title, updatedAt: saved.updatedAt, ...filmCatalogFields(saved.data) });
+      await add(filmFile(root, owner, entry.name), entry.name, 'film', owner);
     }
   }
-  for (const entry of await entries(path.join(root, 'projects'))) {
+  const productionDirectory = path.join(root, 'projects');
+  for (const entry of await entries(productionDirectory)) {
     signal?.throwIfAborted();
     const id = entry.name.slice(0, -5);
     if (!entry.isFile() || !entry.name.endsWith('.json') || !WORKBENCH_PROJECT_ID.test(id)) continue;
-    const saved = await readRecord(productionFile(root, id));
-    const sessionId = sessions.get(saved?.data?.owner);
-    // A compiled production belongs under its source film, including after the film is revised.
-    if (!sessionId || !productionRecord(saved, id, saved.data.owner) || saved.data.filmSource) continue;
-    projects.push({ id, kind: 'production', sessionId, title: '', updatedAt: saved.updatedAt, cover:productionCatalogCover(saved.data), status:saved.data.approved ? undefined : 'draft' });
+    await add(productionFile(root, id), id, 'production');
+  }
+  for (const file of cache.keys()) {
+    if (seen.has(file)) continue;
+    if (path.dirname(file) === productionDirectory || scannedDirectories.has(path.dirname(path.dirname(file)))) cache.delete(file);
   }
   return projects.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
 }
@@ -183,6 +230,7 @@ export function registerWorkbenchReader(ctx: any, config: any) {
   const fetchRouter = ctx.get?.('connection')?.fetch;
   if (typeof fetchRouter?.register !== 'function') return;
   const root = path.join(dshHome(), DATA_DIR);
+  const catalogCache: CatalogCache = new Map();
   return fetchRouter.register({
     path: '/' + WORKBENCH_READ_PATH,
     methods: ['POST'],
@@ -194,7 +242,7 @@ export function registerWorkbenchReader(ctx: any, config: any) {
         if (body.length > 262144) return new Response(null, { status: 413, headers });
         const input = JSON.parse(body);
         if (input?.action === 'list' && Array.isArray(input.sessionIds) && input.sessionIds.length <= 8192 && input.sessionIds.every(validSession)) {
-          return Response.json(await listWorkbenchProjects(root, input.sessionIds, request.signal), { headers });
+          return Response.json(await listWorkbenchProjects(root, input.sessionIds, request.signal, catalogCache), { headers });
         }
         if (input?.action === 'read' && validSession(input.sessionId) && typeof input.id === 'string' &&
             WORKBENCH_PROJECT_ID.test(input.id) && ['film', 'production'].includes(input.kind)) {

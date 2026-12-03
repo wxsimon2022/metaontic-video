@@ -26,6 +26,9 @@ export function createAssetLibrary({ React, h, MediaPreview, t }: any) {
     const uploadRequest = React.useRef(0);
     const controller = React.useRef(null);
     const [stored, setStored] = React.useState({ project: '', items: [] });
+    const [uploadCursor, setUploadCursor] = React.useState('');
+    const [loadingUploads, setLoadingUploads] = React.useState(false);
+    const uploadPagePending = React.useRef(false);
     const [busy, setBusy] = React.useState(false);
     const [uploadError, setUploadError] = React.useState('');
     const [notice, setNotice] = React.useState('');
@@ -37,13 +40,42 @@ export function createAssetLibrary({ React, h, MediaPreview, t }: any) {
     const remakeDialog = React.useRef(null);
     React.useEffect(() => { if (remake && remakeDialog.current && !remakeDialog.current.open) remakeDialog.current.showModal(); }, [remake]);
     React.useEffect(() => { setSelected([]); setRemake(null); setNote(''); setScope('all'); }, [sessionId, cwd]);
+    async function loadUploads(cursor: string, signal: AbortSignal, id: number) {
+      uploadPagePending.current = true;
+      setLoadingUploads(true);
+      setUploadError('');
+      try {
+        const response = await fetch(`/metaontic-video/assets?project=${encodeURIComponent(cwd)}&cursor=${encodeURIComponent(cursor)}`, { signal });
+        const data = await response.json();
+        if (!response.ok) throw Error(data.error || 'asset_operation_failed');
+        if (id !== uploadRequest.current || signal.aborted) return;
+        const page = Array.isArray(data.assets) ? data.assets : [];
+        setStored(current => {
+          const known = new Set(current.items.map(item => item.id));
+          return { project: cwd, items: [...current.items, ...page.filter(item => !known.has(item.id))] };
+        });
+        setUploadCursor(typeof data.nextCursor === 'string' ? data.nextCursor : '');
+      } catch (error) {
+        if (id === uploadRequest.current && !signal.aborted) setUploadError(error.message);
+      } finally {
+        if (id === uploadRequest.current && !signal.aborted) {
+          uploadPagePending.current = false;
+          setLoadingUploads(false);
+        }
+      }
+    }
     React.useEffect(() => {
-      const abort = new AbortController(); controller.current = abort; const id = ++uploadRequest.current;
-      setStored({ project: cwd, items: [] }); setBusy(false); setUploadError(''); setNotice('');
-      if (cwd) fetch(`/metaontic-video/assets?project=${encodeURIComponent(cwd)}`, { signal: abort.signal }).then(async response => {
-        const data = await response.json(); if (!response.ok) throw Error(data.error || 'asset_operation_failed');
-        if (id === uploadRequest.current) setStored({ project: cwd, items: Array.isArray(data.assets) ? data.assets : [] });
-      }).catch(error => { if (id === uploadRequest.current && !abort.signal.aborted) setUploadError(error.message); });
+      const abort = new AbortController();
+      controller.current = abort;
+      const id = ++uploadRequest.current;
+      setStored({ project: cwd, items: [] });
+      setUploadCursor('');
+      setLoadingUploads(false);
+      uploadPagePending.current = false;
+      setBusy(false);
+      setUploadError('');
+      setNotice('');
+      if (cwd) void loadUploads('', abort.signal, id);
       return () => { abort.abort(); uploadRequest.current++; };
     }, [sessionId, cwd, refresh]);
     async function upload(files: File[]) {
@@ -129,6 +161,13 @@ export function createAssetLibrary({ React, h, MediaPreview, t }: any) {
       filtered.length ? h(MediaPreview, { key: sessionId, items: visible, initialLimit: 24, loadImage, onUse: canWrite ? useAsset : undefined, renderActions: actions }) :
         h('div', { className: 'mov-library-empty', role: 'status' }, h('strong', null, t(assets.length ? 'assetNoMatch' : 'assetEmpty')), h('p', { className: 'mov-library-hint' }, t(assets.length ? 'assetNoMatchHint' : 'assetEmptyHint'))),
       filtered.length > limit ? h('div', { className: 'mov-library-footer' }, h('button', { type: 'button', onClick: () => setLimit(limit + 24) }, t('assetShowMore'))) : null,
+      uploadCursor && stored.project === cwd && scope === 'all' && kind !== 'film' ?
+        h('div', { className: 'mov-library-footer' }, h('button', {
+          type: 'button', disabled: loadingUploads, onClick: () => {
+            const signal = controller.current?.signal;
+            if (!uploadPagePending.current && signal && !signal.aborted) void loadUploads(uploadCursor, signal, uploadRequest.current);
+          },
+        }, t(loadingUploads ? 'assetLoading' : 'assetLoadOlderUploads'))) : null,
       hasMore && loadEarlier ? h('div', { className: 'mov-library-footer' }, h('button', { type: 'button', disabled: loading, onClick: older }, t(loading ? 'assetLoading' : 'assetLoadEarlier'))) : null,
       error ? h('p', { role: 'alert', className: 'mov-library-note' }, t('assetLoadError')) : null,
       h('p', { className: 'mov-library-note' }, t('assetLocalHint')),

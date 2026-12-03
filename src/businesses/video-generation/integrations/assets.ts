@@ -11,7 +11,7 @@ export function registerLibraryAssets(ctx: any) {
         if (req.headers['sec-fetch-site'] === 'cross-site' && origin !== 'dsh-app://app' || origin && origin !== 'dsh-app://app' && new URL(origin).host !== req.headers.host) throw new AssetError(403, 'invalid_origin');
         const query = new URL(req.url, 'http://localhost').searchParams;
         const project = await resolveAssetWorkspace(ctx, query.get('project') || '');
-        if (req.method === 'GET') { res.end(JSON.stringify({ assets: await listLibraryUploads(project) })); return; }
+        if (req.method === 'GET') { res.end(JSON.stringify(await listLibraryUploads(project, query.get('cursor') || ''))); return; }
         if (String(req.headers['content-type'] || '').split(';')[0] !== 'application/octet-stream') throw new AssetError(415, 'unsupported_media');
         const item = await saveLibraryUpload(project, query.get('name') || '素材', req, Number(req.headers['content-length']) || 0);
         res.statusCode = 201; res.end(JSON.stringify({ asset: item }));
