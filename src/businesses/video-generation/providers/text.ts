@@ -1,4 +1,5 @@
 import { resolveCreativeProfile } from '../../../agents/core/creative-profile.js';
+import { appendRequestLog } from '../../../shared/utils/logging.js';
 import { composePromptRules } from '../../../agents/core/prompt-composer.js';
 import { visualStyleInstructions } from '../../film-production/profiles/profile.composer.js';
 import { lockedSpeech, type LockedLine } from '../prompts/locked-dialogue.js';
@@ -84,8 +85,23 @@ export function textMaxTokens(segments: any, modelProfile?: any) {
 }
 
 function tokenUsage(usage: any) {
-  return { promptTokens: Number(usage?.prompt_tokens) || 0, completionTokens: Number(usage?.completion_tokens) || 0 };
+  const finite = (...values: unknown[]) => {
+    for (const value of values) {
+      if (value === null || value === undefined || value === '') continue;
+      const number = Number(value);
+      if (Number.isFinite(number) && number >= 0) return number;
+    }
+    return undefined;
+  };
+  const promptTokens = finite(usage?.prompt_tokens, usage?.input_tokens) ?? 0;
+  const completionTokens = finite(usage?.completion_tokens, usage?.output_tokens) ?? 0;
+  const cachedTokens = finite(usage?.prompt_tokens_details?.cached_tokens,
+    usage?.input_tokens_details?.cached_tokens, usage?.input_tokens_details?.cache_read_tokens,
+    usage?.cached_tokens);
+  return { promptTokens, completionTokens, ...(cachedTokens === undefined ? {} : { cachedTokens }) };
 }
+const hasProviderTokenCounts = (usage: any) => [usage?.prompt_tokens, usage?.input_tokens, usage?.completion_tokens, usage?.output_tokens]
+  .some(value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0);
 
 function contentOf(message: any) {
   const content = message?.content;
@@ -100,11 +116,12 @@ export function textGenerationPolicy(model:string) {
 
 /** 流式收口：SSE 增量边收边拼，顺手攒 usage、结束原因与上游错误。
  *  每收到一段就重置「卡住」计时器，所以连接假死能在 idle 上限内报错，而不是等满总超时。 */
-async function readStream(response: any, bump: any, onProgress: any) {
+async function readStream(response: any, bump: any, onProgress: any, requestStartedAt: number) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '', content = '', usage: any = null, model = '', truncated = false, failure = '', chunks = 0;
-  let reasoningOnly = false, finishReason = '';
+  let reasoningOnly = false, finishReason = '', firstTokenMs: number | undefined;
+  let usageHasTokenCounts = false;
   const accept = (line:string) => {
     if (!line.startsWith('data:')) return;
     const payload = line.slice(5).trim();
@@ -113,11 +130,17 @@ async function readStream(response: any, bump: any, onProgress: any) {
     try { part = JSON.parse(payload); } catch { return; }
     if (part?.error) { failure = String(part.error?.message || part.error); return; }
     if (part?.model) model = String(part.model);
-    if (part?.usage) usage = tokenUsage(part.usage);
+    if (part?.usage) {
+      usage = tokenUsage(part.usage);
+      usageHasTokenCounts = hasProviderTokenCounts(part.usage);
+    }
     const choice = part?.choices?.[0];
     const message = choice?.delta || choice?.message;
     const piece = contentOf({content:choice?.delta?.content ?? choice?.message?.content});
-    if (piece) { content += piece; chunks += 1; }
+    if (piece) {
+      if (firstTokenMs === undefined) firstTokenMs = Math.round((performance.now() - requestStartedAt) * 100) / 100;
+      content += piece; chunks += 1;
+    }
     if (message?.reasoning_content || message?.reasoning) reasoningOnly = true;
     if (choice?.finish_reason) finishReason = String(choice.finish_reason);
     if (finishReason === 'length') truncated = true;
@@ -138,7 +161,7 @@ async function readStream(response: any, bump: any, onProgress: any) {
     buffer += decoder.decode();
     if (buffer.trim()) accept(buffer.replace(/\r$/, ''));
   } finally { reader.releaseLock(); }
-  return { content, usage, model, truncated, failure, reasoningOnly, finishReason };
+  return { content, usage, model, truncated, failure, reasoningOnly, finishReason, firstTokenMs, usageHasTokenCounts };
 }
 
 /** 写脚本：返回 Markdown 剧本正文；失败时抛出可直接展示的原因，不伪造脚本。
@@ -172,6 +195,7 @@ export async function writeScript(config: any, brief: any, options: any = {}) {
   if (outer.aborted) relay(); else outer.addEventListener?.('abort', relay, { once: true });
   const stop = () => { if (timer) clearTimeout(timer); outer.removeEventListener?.('abort', relay); };
   const stream = options.stream !== false;
+  const requestStartedAt = performance.now();
   bump();
   let response;
   try {
@@ -195,17 +219,19 @@ export async function writeScript(config: any, brief: any, options: any = {}) {
   }
   const type = String(response.headers?.get?.('content-type') || '');
   const incremental = Boolean(stream && response.body && typeof response.body.getReader === 'function' && (!type || type.includes('event-stream')));
-  let content = '', usage: any = null, spoken = '', truncated = false, reasoningOnly = false, finishReason = '';
+  let content = '', usage: any = null, spoken = '', truncated = false, reasoningOnly = false, finishReason = '', firstTokenMs: number | undefined, usageHasTokenCounts = false;
+  const requestId = String(response.headers?.get?.('x-request-id') || response.headers?.get?.('request-id') || '').slice(0, 128);
   try {
     if (incremental) {
-      const read = await readStream(response, bump, options.onProgress);
+      const read = await readStream(response, bump, options.onProgress, requestStartedAt);
       if (read.failure) throw new Error(`文本模型调用失败：${read.failure.slice(0, 200)}`);
       if (!response.ok) throw new Error(`文本模型调用失败：${response.status}`);
-      content = read.content; usage = read.usage; spoken = read.model; truncated = read.truncated; reasoningOnly = read.reasoningOnly; finishReason = read.finishReason;
+      content = read.content; usage = read.usage; spoken = read.model; truncated = read.truncated; reasoningOnly = read.reasoningOnly; finishReason = read.finishReason; firstTokenMs = read.firstTokenMs; usageHasTokenCounts = read.usageHasTokenCounts;
     } else {
       const body = await response.json().catch(() => null);
       if (!response.ok || body?.error) throw new Error(`文本模型调用失败：${String(body?.error?.message || body?.error || response.status).slice(0, 200)}`);
       content = contentOf(body?.choices?.[0]?.message); usage = body?.usage ? tokenUsage(body.usage) : null;
+      usageHasTokenCounts = hasProviderTokenCounts(body?.usage);
       spoken = String(body?.model || ''); finishReason = String(body?.choices?.[0]?.finish_reason || ''); truncated = finishReason === 'length';
       reasoningOnly = !!(body?.choices?.[0]?.message?.reasoning_content || body?.choices?.[0]?.message?.reasoning);
     }
@@ -223,5 +249,15 @@ export async function writeScript(config: any, brief: any, options: any = {}) {
       : reasoningOnly ? '只返回了推理过程，没有返回正文' : '未返回可用正文';
     throw new Error(`文本模型${reason}（空脚本）。本次未取得可用文本，已有项目与稿件保持不变。请检查文本模型的输出上限及渠道响应；需要时重新请求，不自动切换模型或重复调用。`);
   }
-  return { script, model: spoken || model, usage: usage || { promptTokens: 0, completionTokens: 0 }, truncated, characters: script.length };
+  const reportedUsage = usage || { promptTokens: 0, completionTokens: 0 };
+  const performanceMetrics = { requestDurationMs: Math.round((performance.now() - requestStartedAt) * 100) / 100,
+    ...(firstTokenMs === undefined ? {} : { firstTokenMs }), tokenSource: usageHasTokenCounts ? 'provider_actual' : 'unknown',
+    modelRequestCount: 1, ...(requestId ? { modelRequestId: requestId } : {}) };
+  await appendRequestLog({ event: 'model_request_completed', operation: 'text_generation', model: spoken || model,
+    modelRequestId: requestId || undefined, modelRequestCount: 1, requestDurationMs: performanceMetrics.requestDurationMs,
+    firstTokenMs, inputBytes: Buffer.byteLength(JSON.stringify(messages)), outputBytes: Buffer.byteLength(script),
+    ...(usageHasTokenCounts ? { promptTokens: reportedUsage.promptTokens, completionTokens: reportedUsage.completionTokens,
+      cachedTokens: reportedUsage.cachedTokens, tokenSource: 'provider_actual' } : { tokenSource: 'unknown' }) }).catch(() => {});
+  return { script, model: spoken || model, usage: reportedUsage, truncated, characters: script.length,
+    performance: performanceMetrics };
 }

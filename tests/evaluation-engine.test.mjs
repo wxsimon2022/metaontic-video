@@ -29,8 +29,16 @@ test('snapshot, experiment budget, locked A/B controls, and duplicate task submi
  const approved=api.approveExperiment(experiment,true);const first=api.prepareNextVariant(approved,'A');assert.equal(first.request.duration,15);assert.equal(first.request.generateAudio,false);assert.equal(first.request.watermark,true);assert.equal(first.request.targetModel,undefined);assert.equal(first.request.prompt,'baseline');
  assert.throws(()=>api.createExperiment({caseId:experiment.caseId,variantA:api.createPromptSnapshot({...snap('a'),modelParameters:{...snap('a').modelParameters,unmappedParameter:1}}),variantB:snap('b')}),/UNMAPPED_MODEL_PARAMETERS/);
  assert.throws(()=>api.prepareNextVariant(first.experiment,'A'),/DUPLICATE_SUBMISSION/);
+ const recoverable=structuredClone(first.experiment);
  const unknown=api.attachGenerationResult(first.experiment,'A',{status:'submission_unknown'});assert.equal(unknown.status,'paused');
  assert.throws(()=>api.prepareNextVariant(unknown,'A'),/PAUSED_RECONCILE/);
+ assert.throws(()=>api.attachGenerationResult(recoverable,'A',{status:'succeeded'}),/COMPLETED_ARTIFACT_REQUIRED/);
+ assert.throws(()=>api.assertEvaluationResultReady(recoverable,'A'),/VIDEO_RESULTS_REQUIRED/);
+ const partial=api.attachGenerationResult(recoverable,'A',{status:'succeeded',taskId:'task-1',artifactId:'video-1'});
+ assert.throws(()=>api.assertEvaluationResultReady(partial,'A'),/VIDEO_RESULTS_REQUIRED/);
+ const second=api.prepareNextVariant(partial,'A',2).experiment;
+ const completed=api.attachGenerationResult(second,'A',{status:'succeeded',repetition:2,taskId:'task-2',artifactId:'video-2'});
+ assert.equal(api.assertEvaluationResultReady(completed,'A').runs.length,2);
 });
 
 test('N/A weights renormalize, missing scores stay unscored, hard blockers fail acceptance',()=>{
@@ -40,6 +48,8 @@ test('N/A weights renormalize, missing scores stay unscored, hard blockers fail 
  const fail=api.scoreEvaluation({dimensions,scores:[{dimension:'intent',score:5,source:'human'}],hardConstraints:[{constraint:'人数',status:'fail',severity:'BLOCKER'}]});
  assert.equal(fail.weightedScore,100);assert.equal(fail.accepted,false);
  const empty=api.emptyEvaluation();assert.equal(empty.weightedScore,null);assert.equal(empty.accepted,false);
+ assert.throws(()=>api.scoreEvaluation({dimensions,scores:[{dimension:'intent',score:4,source:'human'},{dimension:'intent',score:5,source:'human'}],hardConstraints:[]}),/SCORE_INVALID/);
+ assert.throws(()=>api.scoreEvaluation({dimensions,scores:[],hardConstraints:[{constraint:'x',status:'pass',severity:'BLOCKER'},{constraint:'x',status:'pass',severity:'BLOCKER'}]}),/HARD_CONSTRAINT_INVALID/);
 });
 
 test('budget, A/B export and no paid execution path',()=>{

@@ -35,6 +35,9 @@ test('文本模型写脚本：请求走同一中转站的 chat 接口，提示�
   assert.equal(result.script.includes('```'), false);
   assert.equal(result.model, 'deepseek v4.1 flash');
   assert.deepEqual(result.usage, { promptTokens: 120, completionTokens: 300 });
+  assert.equal(result.performance.tokenSource, 'provider_actual');
+  assert.equal(result.performance.modelRequestCount, 1);
+  assert.ok(result.performance.requestDurationMs >= 0);
 });
 
 test('文本模型写脚本：空想法、缺密钥、上游报错与空正文都直接报错，不伪造脚本', async () => {
@@ -71,11 +74,28 @@ test('文本模型写脚本：默认流式增量收正文，按段数给输出�
   assert.equal(result.script, '# 青旅的清晨\n\n| 镜号 | 镜别 | 视角 | 运镜 | 画面 | 时长 | 台词 |\n| 1 | 远景 | 平视 | 固定镜头 | 天台晨光 | 15秒 | — |', '把增量按顺序拼回正文');
   assert.equal(result.model, 'deepseek v4.1 flash');
   assert.deepEqual(result.usage, { promptTokens: 12, completionTokens: 34 });
+  assert.equal(result.performance.tokenSource, 'provider_actual');
+  assert.equal(result.performance.modelRequestCount, 1);
+  assert.ok(result.performance.firstTokenMs >= 0, '首段响应时间从请求开始计量');
   assert.equal(result.truncated, true, '写到输出上限要回报，客户端据此提醒用户补写而不是当完整脚本用');
   assert.ok(seen.length >= 1 && seen.every((count) => count > 0), `读到增量就要报进度：${seen.join(',')}`);
   assert.ok(seen.every((count, index) => index === 0 || count > seen[index - 1]), `进度只增不减：${seen.join(',')}`);
   assert.ok(seen[seen.length - 1] >= result.script.length, '最后一次进度就是正文长度');
   assert.equal(result.characters, result.script.length);
+});
+
+test('仅记录上游实际返回的缓存Token，未提供时保持未知', async () => {
+  const cached = await api.writeScript(config, { idea: 'x' }, { stream: false, fetcher: async () => response({
+    choices: [{ message: { content: '# 正文' } }],
+    usage: { prompt_tokens: 100, completion_tokens: 20, prompt_tokens_details: { cached_tokens: 60 } },
+  }) });
+  assert.deepEqual(cached.usage, { promptTokens: 100, completionTokens: 20, cachedTokens: 60 });
+  assert.equal(cached.performance.tokenSource, 'provider_actual');
+  const missing = await api.writeScript(config, { idea: 'x' }, { stream: false, fetcher: async () => response({
+    choices: [{ message: { content: '# 正文' } }],
+  }) });
+  assert.equal(missing.performance.tokenSource, 'unknown');
+  assert.equal(missing.performance.firstTokenMs, undefined, '非流式响应不伪称首Token时间');
 });
 
 test('文本模型写脚本：流式里上游报错、空正文、写不满一半就断都要报错，不伪造脚本', async () => {

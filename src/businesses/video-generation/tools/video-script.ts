@@ -72,7 +72,14 @@ export function scriptTool(config: any) {
           resolution,
         }, { signal: exec?.signal });
         await appendRequestLog({ event: 'text_model_done', action: 'conversation_script', model: result.model || model,
-          elapsedMs: Date.now() - startedAt, characters: result.characters, truncated: result.truncated === true }).catch(() => {});
+          elapsedMs: Date.now() - startedAt, requestDurationMs: result.performance?.requestDurationMs,
+          firstTokenMs: result.performance?.firstTokenMs, modelRequestId: result.performance?.modelRequestId,
+          modelRequestCount: result.performance?.modelRequestCount || 1,
+          ...(result.performance?.tokenSource === 'provider_actual' ? {
+            promptTokens: result.usage?.promptTokens, completionTokens: result.usage?.completionTokens,
+            cachedTokens: result.usage?.cachedTokens, tokenSource: 'provider_actual',
+          } : { tokenSource: 'unknown' }),
+          characters: result.characters, truncated: result.truncated === true }).catch(() => {});
         if (result.truncated) {
           throw new Error('文本模型输出已被截断，脚本分镜不完整，不能进入分镜或审核。本次未交付半截脚本；请重新生成。更长内容请使用专业 film_project 分章流程。');
         }

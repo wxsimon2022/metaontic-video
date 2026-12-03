@@ -1,5 +1,5 @@
 import { EVALUATION_CASES } from './schema.js';
-import { approveExperiment, attachGenerationResult, calculateBudget, createExperiment, createPromptSnapshot, exportExperimentJson, exportExperimentMarkdown, getExperiment, listExperiments, prepareNextVariant, saveExperiment, scoreEvaluation } from './engine.js';
+import { approveExperiment, assertEvaluationResultReady, attachGenerationResult, calculateBudget, createExperiment, createPromptSnapshot, exportExperimentJson, exportExperimentMarkdown, getExperiment, listExperiments, prepareNextVariant, saveExperiment, scoreEvaluation } from './engine.js';
 import { resolveModel } from '../video-generation/providers/connection.js';
 import { PLUGIN_BUILD_ID } from '../../shared/constants/version.js';
 
@@ -27,8 +27,9 @@ export function evaluationTool(config){return {name:'video_quality_lab',descript
  }
  if(args.action==='score'){
   const experiment=await getExperiment(args.experimentId);if(!experiment)throw Error('EVALUATION_NOT_FOUND');const item=EVALUATION_CASES.find(x=>x.caseId===experiment.caseId)!;const dimensions=item.evaluationDimensions;
-  const validDimensions=new Set(dimensions.map(d=>d.id));if((args.scores||[]).some(score=>!validDimensions.has(score.dimension)||score.score!==null&&(!Number.isInteger(score.score)||score.score<0||score.score>5)))throw Error('EVALUATION_SCORE_INVALID');
-  const expected=new Set(item.lockedConstraints);const hardConstraints=args.hardConstraints||[];if(hardConstraints.length!==expected.size||hardConstraints.some(value=>!expected.has(value.constraint)))throw Error('EVALUATION_HARD_CONSTRAINT_COVERAGE_REQUIRED');
+  assertEvaluationResultReady(experiment,args.variantId);
+  const validDimensions=new Set(dimensions.map(d=>d.id));const scored=(args.scores||[]).map(score=>score.dimension);if(new Set(scored).size!==scored.length||(args.scores||[]).some(score=>!validDimensions.has(score.dimension)||score.score!==null&&(!Number.isInteger(score.score)||score.score<0||score.score>5)))throw Error('EVALUATION_SCORE_INVALID');
+  const expected=new Set(item.lockedConstraints);const hardConstraints=args.hardConstraints||[];if(hardConstraints.length!==expected.size||new Set(hardConstraints.map(value=>value.constraint)).size!==expected.size||hardConstraints.some(value=>!expected.has(value.constraint)))throw Error('EVALUATION_HARD_CONSTRAINT_COVERAGE_REQUIRED');
   const result=scoreEvaluation({dimensions,scores:(args.scores||[]).map(row=>({...row,source:row.source||'human'})),hardConstraints,issues:args.issues||[],winner:args.winner});experiment.evaluations[args.variantId]=result;if(experiment.variants.every(v=>experiment.evaluations[v.variantId]))experiment.status='completed';return await saveExperiment(experiment);
  }
  if(args.action==='report'){

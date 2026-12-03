@@ -36,6 +36,22 @@ test('日志目录每天只建一次，正文仍逐条追加', async () => {
   assert.match(state.writes[0].text, /"event":"a"/);
 });
 
+test('性能与Token日志只保留白名单计量，不记录请求正文或密钥', async () => {
+  const { context, state } = harness();
+  await context.appendRequestLog({ event: 'text_model_done', modelRequestCount: 1, requestDurationMs: 120,
+    firstTokenMs: 45, promptTokens: 100, completionTokens: 30, cachedTokens: 20,
+    tokenSource: 'provider_actual', modelRequestId: 'req-123', prompt: 'private prompt', apiKey: 'secret-value' });
+  const record = JSON.parse(state.writes[0].text);
+  assert.equal(record.promptTokens, 100);
+  assert.equal(record.completionTokens, 30);
+  assert.equal(record.cachedTokens, 20);
+  assert.equal(record.firstTokenMs, 45);
+  assert.equal(record.modelRequestId, 'req-123');
+  assert.equal(record.prompt, undefined);
+  assert.equal(record.apiKey, undefined);
+  assert.doesNotMatch(state.writes[0].text, /private prompt|secret-value/);
+});
+
 test('日志写不进去不抛错，且下次仍会重试建目录', async () => {
   const { context, state } = harness();
   state.failDir = true;

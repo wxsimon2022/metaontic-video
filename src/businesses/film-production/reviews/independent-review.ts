@@ -8,6 +8,7 @@ import { promptMetrics, assertReviewBudget } from '../roles/context.composer.js'
 import { STORY_CRITERIA } from '../evaluation/story-evaluation.js';
 import { resolveTextModel, resolveBaseUrl, textConfig } from '../../video-generation/providers/connection.js';
 import { writeScript, textGenerationPolicy } from '../../video-generation/providers/text.js';
+import { resolveTokenBudget } from '../../../agents/core/token-budget.js';
 const STAGES=['creative','script','assets','shots','prompts'];
 /** 只读取批准要求与当前版本产物，不复制聊天、自评、历史审核或作者解释。 */
 export function independentReviewInput(state:any) {
@@ -89,16 +90,7 @@ export function reviewCacheKey(config:any,batch:any,instructions=reviewInstructi
 }
 /** Only explicit text-model limits are used; the video model profile is not a text context limit. */
 export function reviewInputBudget(options:any={}) {
- const profile=options.modelProfile||{};
- const positive=(value:any)=>Number.isFinite(Number(value))&&Number(value)>0?Math.floor(Number(value)):null;
- const context=positive(profile.context_window ?? profile.contextWindow);
- const input=positive(profile.max_input_tokens ?? profile.maxInputTokens);
- const output=Math.min(12000,positive(profile.max_output_tokens ?? profile.maxOutputTokens)||12000);
- const limits=[80000];
- // Three UTF-8 bytes per character is deliberately conservative, not a tokenizer count.
- if(context!==null)limits.push(Math.max(0,Math.floor((context-output-1024)/3)));
- if(input!==null)limits.push(Math.max(0,Math.floor((input-1024)/3)));
- return Math.min(...limits);
+ return resolveTokenBudget(options.modelProfile||{}).maxInputCharacters;
 }
 async function requestReview(config:any,batch:any,instructions:string,options:any) {
  assertReviewBudget(instructions,batch.input,reviewInputBudget(options));

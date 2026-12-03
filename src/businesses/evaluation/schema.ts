@@ -8,7 +8,8 @@ export interface EvaluationCase {
   expectedBehaviors: string[]; prohibitedBehaviors: string[]; evaluationDimensions: EvaluationDimension[]; tags: string[];
 }
 export interface PromptSnapshot {
-  sourceBuildId: string; baselineSource: 'current-source'|'historical'; agentPromptVersions: Record<string,string>;
+  sourceBuildId?: string; /** Legacy V8.7 field retained only when reading old local experiment snapshots. */ sourceCommit?: string;
+  baselineSource: 'current-source'|'historical'; agentPromptVersions: Record<string,string>;
   promptComposerVersion: string; creativeRulesVersion: string; genreProfileVersion: string; styleProfileVersion: string;
   performanceRulesVersion: string; soundRulesVersion: string; modelAdapterVersion: string; exampleLibraryVersion: string;
   selectedExampleIds: string[]; finalPrompt: string; modelParameters: Record<string,unknown>; capturedAt: string;

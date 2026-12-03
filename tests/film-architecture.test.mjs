@@ -21,6 +21,7 @@ export * from './src/businesses/film-production/roles/context.composer.ts';
 export * from './src/businesses/film-production/contracts/index.ts';
 export * from './src/businesses/video-generation/providers/capabilities.ts';
 export * from './src/businesses/video-generation/providers/capability-observations.ts';
+export * from './src/agents/core/token-budget.ts';
 `},outfile:path.join(folder,'api.mjs'),bundle:true,platform:'node',format:'esm'});
 const api=await import(pathToFileURL(path.join(folder,'api.mjs')));
 const chapter=(id)=>({chapter_id:id,duration_ms:15000,scene_ids:['s'+id]});
@@ -173,6 +174,12 @@ test('分章保持净化后的上下文，并保留同场次次要地点及镜�
 test('已知文本上下文预留输出预算，超限不发请求，未知容量不借用视频模型',async()=>{
  assert.equal(api.reviewInputBudget(),80000);
  assert.ok(api.reviewInputBudget({modelProfile:{context_window:16000,max_output_tokens:4000}})<80000);
+ const unknown=api.resolveTokenBudget({});
+ assert.equal(unknown.source,'local_character_guard_only');
+ assert.equal(unknown.maxInputCharacters,80000);
+ const explicit=api.resolveTokenBudget({context_window:16000,max_output_tokens:4000});
+ assert.equal(explicit.source,'explicit_model_limits_and_local_guard');
+ assert.equal(explicit.maxInputCharacters,Math.floor((16000-4000-1024)/3));
  let calls=0;
  await assert.rejects(()=>api.runIndependentReview({},ready(),{modelProfile:{context_window:1000},complete:async()=>{calls++;}}),/REVIEW_CONTEXT_BUDGET_EXCEEDED/);
  assert.equal(calls,0);
