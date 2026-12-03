@@ -10,7 +10,7 @@ export function narrativeDiagnostics(script:any) {
 }
 export function validateContentEvidence(stage:string,value:any,state:any) {
  if(stage==='creative'&&value.product_bible!==undefined)validateProductBible(value.product_bible);
- if(stage==='script'&&value.product_claim_refs!==undefined)validateProductClaimRefs(value,state.artifacts?.creative?.data?.product_bible);
+ if(stage==='script'&&(value.product_claim_refs!==undefined||state.artifacts?.creative?.data?.product_bible))validateProductClaimRefs(value,state.artifacts?.creative?.data?.product_bible);
  if(state.quality_policy!=='evidence_v1')return;
  const text=(v:any)=>typeof v==='string'&&!!v.trim();
  if(stage==='creative')for(const section of value.structure||[]) {

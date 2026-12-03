@@ -51,7 +51,7 @@ export function commercialProductRules(role:string, category?:string, strategy='
   const base='商品事实分来源记录：USER_PROVIDED只是用户提供、不是独立验证；VERIFIED必须有可追溯依据；OBSERVED只用于本轮确实可读取的素材；INFERRED/CREATIVE/UNKNOWN不得写成商品事实或广告承诺。商品功效、参数、价格、产地、销量、认证、成分、性能与竞品结论没有依据就标待核实，不编造。卖点必须引用事实ID；信息不足时从可见外观或实际使用过程构思表达，不承诺功效。锁定商品颜色、形状、包装、标签、Logo、数量与结构，参考图不可读时明说未知。';
   const roleRule:Record<string,string>={
     creative:'从真实商品资料提炼少量核心利益与受众假设，明确区分商品事实和广告创意；不伪造市场调研数据。商业创作时在creative候选中附可选product_bible：{schema_version:"1",product_name,category,brand,facts:[{id,field,value,source,evidence?,source_ref?}],selling_points:[{id,text,fact_ids}],target_audience?:{hypothesis,source},reference_asset_ids,locked_attributes,prohibited_changes}。只记录真实已提供/可读信息；来源未知用UNKNOWN，不用推断补齐。',
-    screenwriter:'按需求→可见使用/细节→有依据的价值证据→自然收尾组织内容；短片只选一个核心卖点。保护完整口播原文，不强加购买口号。剧本中的产品主张可选product_claim_refs引用product_bible.selling_points.id；没有适用依据时仅描述可见动作/外观，不补造利益。',
+    screenwriter:'按需求→可见使用/细节→有依据的价值证据→自然收尾组织内容；短片只选一个核心卖点。保护完整口播原文，不强加购买口号。creative.product_bible已存在时，必须输出product_claim_refs数组，将含商品事实或卖点的场次映射到product_bible.selling_points.id；纯展示场次无需映射，全片没有事实主张时输出空数组。没有适用依据时仅描述可见动作/外观，不补造利益。',
     storyboard:'选择适合商品材质与用途的Hero/Macro/Beauty/Lifestyle/Action/Packshot/Detail镜头；写清起始构图、单一运镜、接触动作与终止状态，避免默认旋转、慢动作和特效。',
     'prompt-engineer':'复用商品参考素材作为外观锚点，只描述需要发生的动作和摄影变化；不重新发明包装，不把内部商品档案JSON发送给视频模型。',
     reviewer:'核对商品身份、锁定外观、使用步骤、卖点来源和口播容量；无来源主张或未经授权的价格/功效/销量/认证属于阻断问题，不把自动检查称作广告合规认证。',
@@ -101,12 +101,19 @@ export function validateProductBible(value:any): asserts value is ProductBible {
 }
 
 export function validateProductClaimRefs(script:any,bible:any) {
-  if(script?.product_claim_refs===undefined)return;
+  if(script?.product_claim_refs===undefined) {
+    if(bible)throw Error('PRODUCT_CLAIM_REFS_REQUIRED');
+    return;
+  }
   validateProductBible(bible);
   if(!Array.isArray(script.product_claim_refs))throw Error('INVALID_PRODUCT_CLAIM_REFS');
   const pointIds=new Set(bible.selling_points.map((point:any)=>point.id));
   const sceneIds=new Set((script.scenes||[]).map((scene:any)=>scene.scene_id));
-  for(const ref of script.product_claim_refs)if(!ref||!sceneIds.has(ref.scene_id)||!Array.isArray(ref.selling_point_ids)||ref.selling_point_ids.some((id:any)=>!pointIds.has(id)))throw Error('INVALID_PRODUCT_CLAIM_REF');
+  const mappedScenes=new Set<string>();
+  for(const ref of script.product_claim_refs) {
+    if(!ref||!sceneIds.has(ref.scene_id)||mappedScenes.has(ref.scene_id)||!Array.isArray(ref.selling_point_ids)||!ref.selling_point_ids.length||new Set(ref.selling_point_ids).size!==ref.selling_point_ids.length||ref.selling_point_ids.some((id:any)=>!pointIds.has(id)))throw Error('INVALID_PRODUCT_CLAIM_REF');
+    mappedScenes.add(ref.scene_id);
+  }
 }
 
 export function renderProductBible(value:ProductBible) {
