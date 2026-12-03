@@ -8,7 +8,7 @@ export interface EvaluationCase {
   expectedBehaviors: string[]; prohibitedBehaviors: string[]; evaluationDimensions: EvaluationDimension[]; tags: string[];
 }
 export interface PromptSnapshot {
-  sourceCommit: string; baselineSource: 'current-source'|'historical'; agentPromptVersions: Record<string,string>;
+  sourceBuildId: string; baselineSource: 'current-source'|'historical'; agentPromptVersions: Record<string,string>;
   promptComposerVersion: string; creativeRulesVersion: string; genreProfileVersion: string; styleProfileVersion: string;
   performanceRulesVersion: string; soundRulesVersion: string; modelAdapterVersion: string; exampleLibraryVersion: string;
   selectedExampleIds: string[]; finalPrompt: string; modelParameters: Record<string,unknown>; capturedAt: string;
