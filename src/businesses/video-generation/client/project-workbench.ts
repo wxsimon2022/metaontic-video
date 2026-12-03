@@ -5,9 +5,10 @@ import { appendAssetDraft } from './asset-actions.js';
 import { collectProjectWorkbench, projectFromRecords, workbenchSteps } from './workbench-projection.js';
 import { renderWorkbenchMarkdown } from './workbench-markdown.js';
 import { STYLE } from './workbench-detail-style.js';
+import { WORKBENCH_READ_PATH } from '../../../shared/constants/workbench.js';
 
 export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock }: any) {
-  function Workbench({ useChat, useInput, useSession, inputActions, loadEarlier, useVideoExecutions, openSession, previewTitle, updatedAt, prepareDraft, savedProject }: any) {
+  function Workbench({ sessionId, useChat, useInput, useSession, inputActions, loadEarlier, useVideoExecutions, openSession, previewTitle, updatedAt, prepareDraft, savedProject }: any) {
     const chat = useChat(snapshot => snapshot);
     const draft = useInput?.(snapshot => snapshot.draft) || '';
     const phase = useInput?.(snapshot => snapshot.phase);
@@ -19,6 +20,9 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
     const [revisionNote, setRevisionNote] = React.useState('');
     const [script, setScript] = React.useState('');
     const [feedback, setFeedback] = React.useState('');
+    const [feedbackText, setFeedbackText] = React.useState('');
+    const [feedbackChoice, setFeedbackChoice] = React.useState('needs_changes');
+    const [feedbackArtifact, setFeedbackArtifact] = React.useState('');
     const [selectedShotId, selectShotId] = React.useState('');
     const [inspectorChoice, setInspectorChoice] = React.useState(null);
     const [wide, setWide] = React.useState(false);
@@ -85,6 +89,29 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
     const productionStatus = !film || film.productionId === production?.id ? production?.status : null;
     const sourceVideo = savedProject ? null : film ? film.productionId && film.productionId === video?.projectId ? video : null
       : !production || production.id === video?.projectId ? video : null;
+    const feedbackMedia = (video?.media || []).filter(item => item.kind === 'video' && item.taskId && (item.localPath || item.url));
+    React.useEffect(() => { if (!feedbackMedia.some(item => (item.localPath || item.url) === feedbackArtifact)) setFeedbackArtifact(feedbackMedia[0]?.localPath || feedbackMedia[0]?.url || ''); }, [video]);
+    const submitFeedback = async event => {
+      event.preventDefault();
+      const item = feedbackMedia.find(row => (row.localPath || row.url) === feedbackArtifact);
+      if (!item || !sessionId || !video?.projectId) return;
+      try {
+        const response = await fetch(new URL(WORKBENCH_READ_PATH, document.baseURI), { method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({action:'feedback',sessionId,projectId:video.projectId,videoArtifactId:feedbackArtifact,generationTaskId:item.taskId,
+            satisfaction:feedbackChoice,userComment:feedbackText}) });
+        if (!response.ok) throw Error('feedback save failed');
+        setFeedbackText('');setFeedback(t('workbenchFeedbackSaved'));
+      } catch { setFeedback(t('workbenchFeedbackFailed')); }
+    };
+    const feedbackPanel = feedbackMedia.length ? h('form',{className:'mov-wb-feedback',onSubmit:submitFeedback},
+      h('h3',null,t('workbenchFeedbackTitle')),
+      h('label',null,t('workbenchFeedbackVideo'),h('select',{value:feedbackArtifact,onChange:event=>setFeedbackArtifact(event.target.value)},feedbackMedia.map((item,index)=>h('option',{key:item.taskId+':'+index,value:item.localPath||item.url},item.label||t('workbenchVideo'))))),
+      h('label',null,t('workbenchFeedbackChoice'),h('select',{value:feedbackChoice,onChange:event=>setFeedbackChoice(event.target.value)},
+        ['satisfied','needs_changes','unsatisfied'].map(value=>h('option',{key:value,value},t('workbenchFeedback_'+value))))),
+      h('label',null,t('workbenchFeedbackComment'),h('textarea',{value:feedbackText,maxLength:4000,onChange:event=>setFeedbackText(event.target.value),placeholder:t('workbenchFeedbackPlaceholder')})),
+      h('button',{type:'submit',className:'mov-wb-button','data-primary':'',disabled:!feedbackArtifact},t('workbenchFeedbackSubmit')),
+      feedback?h('p',{role:'status'},feedback):null,
+      canWrite&&feedback&&t('workbenchFeedbackSaved')===feedback?action('workbenchFeedbackOptimize',t('workbenchFeedbackOptimizeDraft',{projectId:video.projectId,artifactId:feedbackArtifact,note:feedbackText||feedbackChoice})):null) : null;
     const summary = sourceVideo?.phase ? t('workbenchVideo_' + sourceVideo.phase)
       : productionStatus ? t('workbenchProduction_' + productionStatus)
         : film?.action ? t('workbenchAction_' + film.action) : '';
@@ -183,7 +210,7 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
       script: scriptPanel,
       storyboard: storyboardPanel,
       video: video ? h(React.Fragment, null, videoStatus,
-        video.media.length ? h('section', null, h(MediaPreview, { key:video.resume || video.phase, items:video.media, initialLimit:2 })) : null)
+        video.media.length ? h('section', null, h(MediaPreview, { key:video.resume || video.phase, items:video.media, initialLimit:2 })) : null, feedbackPanel)
         : empty('workbenchNoVideos', 'workbenchNoVideosHint'),
       generate: videoStatus || empty('workbenchGeneration', 'workbenchNoVideosHint'),
       process: processPanel,

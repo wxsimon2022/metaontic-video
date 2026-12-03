@@ -10,6 +10,7 @@ const {outputFiles}=await build({stdin:{resolveDir:process.cwd(),contents:`
  export * from './src/agents/evaluation/engine.ts';
  export * from './src/agents/evaluation/feedback.ts';
  export * from './src/agents/evaluation/prompt-variants.ts';
+ export { composePromptRules } from './src/agents/core/prompt-composer.ts';
  export { cinematicLibrary } from './src/agents/examples/core.ts';
 `},bundle:true,write:false,platform:'node',format:'esm'});
 const api=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
@@ -28,7 +29,7 @@ test('snapshot, experiment budget, locked A/B controls, and duplicate task submi
  const approved=api.approveExperiment(experiment,true);const first=api.prepareNextVariant(approved,'A');assert.equal(first.request.duration,15);assert.equal(first.request.prompt,'baseline');
  assert.throws(()=>api.prepareNextVariant(first.experiment,'A'),/DUPLICATE_SUBMISSION/);
  const unknown=api.attachGenerationResult(first.experiment,'A',{status:'submission_unknown'});assert.equal(unknown.status,'paused');
- assert.throws(()=>api.prepareNextVariant(unknown,'A'),/DUPLICATE_SUBMISSION/);
+ assert.throws(()=>api.prepareNextVariant(unknown,'A'),/PAUSED_RECONCILE/);
 });
 
 test('N/A weights renormalize, missing scores stay unscored, hard blockers fail acceptance',()=>{
@@ -55,12 +56,17 @@ test('local evaluation persistence, feedback privacy, candidate lifecycle, scope
  const feedback=api.createFeedback({projectId:'project-1',videoArtifactId:'artifact-1',satisfaction:'needs_changes',issueCategories:['SPEAKER_MISMATCH'],issueDescriptions:['第二个人说话时，第一个人也在张嘴。'],timestamps:['00:00:05'],userComment:'',preservedRequirements:['保留原对白'],requestedChanges:['清楚区分说话人与倾听者'],source:'user'});
  assert.equal(feedback.authorization,'local_only');await api.saveFeedback(feedback);assert.equal((await api.listFeedback('project-1')).length,1);
  const analysis=api.proposeFeedbackAnalysis(feedback);assert.equal(analysis.hypotheses[0].verified,false);assert.equal(analysis.callsAdded,0);
+ assert.deepEqual(api.classifyFeedbackText('第二个人说话的时候，第一个人也在张嘴。'),['SPEAKER_MISMATCH']);
  const candidate=await api.createCandidateExperience({title:'角色说话时指定其他人物倾听',category:'SPEAKER_MISMATCH',problem:'多个角色同时张嘴',suspectedCause:'说话人与倾听状态没有明确标注',optimizationRule:'明确 speakerId 与 listener 状态',applicableGenres:['comedy'],applicableStyles:[],applicableModels:['seedance'],applicableModelVersions:[],applicableModes:['t2v'],applicableConditions:[],excludedConditions:[],evidenceIds:[feedback.feedbackId],experimentIds:[],knownRisks:[]});
  assert.equal(candidate.validationStatus,'CANDIDATE');assert.equal(api.retrieveExperiences([candidate],{category:'SPEAKER_MISMATCH'}).length,0);
  await assert.rejects(()=>api.setExperienceStatus(candidate.experienceId,'ACTIVE','developer'),/REQUIRES_VERIFICATION/);
+ assert.doesNotMatch(api.composePromptRules('screenwriter','','',undefined,{}, {activeExperienceRules:[{experienceId:'x',validationStatus:'CANDIDATE',optimizationRule:'never inject'}]}),/never inject/);
  const patch=api.createPromptPatch({sourcePromptVersion:'p1',targetSection:'dialogue',issueIds:['i1'],originalContent:'A speaks',proposedContent:'A speaks; B listens',changeReason:'Fix role ambiguity',preservedConstraints:['原台词'],affectedArtifacts:['prompt'],expectedImprovement:'减少串词',knownRisks:[]});
- assert.equal(api.patchDiff(patch).changed,true);assert.throws(()=>api.applyPatchToStructuredSection({dialogue:'A speaks'},'dialogue','new',{dialogue:'original'}),/LOCKED_CONSTRAINT_CHANGED/);
+ assert.equal(api.patchDiff(patch).changed,true);await api.savePromptPatch(patch);assert.equal((await api.listPromptPatches()).length,1);await api.setPromptPatchStatus(patch.patchId,'rejected');assert.throws(()=>api.applyPatchToStructuredSection({dialogue:'A speaks'},'dialogue','new',{dialogue:'original'}),/LOCKED_CONSTRAINT_CHANGED/);
  const version=await api.savePromptVersion({scope:'project',projectId:'project-1',content:'v1',changeReason:'feedback patch',evidenceIds:[feedback.feedbackId],status:'stable'});const next=await api.savePromptVersion({scope:'project',projectId:'project-1',content:'v2',parentVersionId:version.versionId,changeReason:'test candidate',evidenceIds:[],status:'candidate'});
  const rollback=await api.rollbackProjectPromptVersion('project-1',next.versionId,version.versionId);assert.equal(rollback.content,'v1');
+ const activated=await api.activateProjectPromptVersion('project-1',version.versionId);assert.equal(activated.status,'stable');
  await assert.rejects(()=>api.savePromptVersion({scope:'plugin',content:'unreviewed',changeReason:'no',evidenceIds:[],status:'candidate'}),/SOURCE_REVIEW/);
+ await assert.rejects(()=>api.saveExcellentWorkCandidate({projectId:'project-1',videoArtifactId:'artifact-1',promptSnapshotId:'snapshot-1',modelId:'seedance',modelVersion:'2.0',generationParameters:{},userEvaluation:'great',successfulMethods:[],knownIssues:[],explicitConsent:false}),/EXPLICIT_CONSENT/);
+ const savedCandidate=await api.saveExcellentWorkCandidate({projectId:'project-1',videoArtifactId:'artifact-1',promptSnapshotId:'snapshot-1',modelId:'seedance',modelVersion:'2.0',generationParameters:{},userEvaluation:'great',successfulMethods:['specific blocking'],knownIssues:[],explicitConsent:true});assert.equal(savedCandidate.status,'CANDIDATE');
 });

@@ -34,6 +34,12 @@ export const STYLE = `
 .mov-wb-revise textarea{min-height:78px;resize:vertical;width:100%;padding:8px 10px;border:var(--wb-border-width) solid var(--wb-line);border-radius:6px;color:var(--wb-text);background:var(--wb-bg);outline:none}
 .mov-wb-revise textarea:focus{border-color:var(--wb-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--wb-accent) 14%,transparent)}
 .mov-wb-revise .mov-wb-button{justify-self:start}
+.mov-wb-feedback{display:grid;gap:8px;max-width:76ch;margin-top:16px;padding:14px;border:var(--wb-border-width) solid var(--wb-line);border-radius:8px;background:var(--wb-surface)}
+.mov-wb-feedback h3{margin:0}
+.mov-wb-feedback label{display:grid;gap:5px;font-size:13px;font-weight:600}
+.mov-wb-feedback select,.mov-wb-feedback textarea{width:100%;padding:8px 10px;border:var(--wb-border-width) solid var(--wb-line);border-radius:6px;color:var(--wb-text);background:var(--wb-bg);font:inherit}
+.mov-wb-feedback textarea{min-height:68px;resize:vertical}
+.mov-wb-feedback .mov-wb-button{justify-self:start}
 .mov-wb-storyboard img{display:block;width:auto;max-width:100%;max-height:360px;object-fit:contain;border:0;border-radius:6px;margin:8px 0}
 .mov-wb-shot-list{list-style:none;padding:0;margin:4px 0 12px}
 .mov-wb-shot{display:grid;grid-template-columns:minmax(74px,128px) minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:var(--wb-border-width) solid var(--wb-line);font-size:14px;overflow-wrap:anywhere}

@@ -9,6 +9,7 @@ import { nextTask } from '../../businesses/film-production/workflows/workflow.en
 import { assertCompiledProduction } from '../../businesses/film-production/production.binding.js';
 import { currentProductionApproval } from '../../businesses/video-generation/workflow/project.js';
 import { sessionOwner } from '../../businesses/video-generation/workflow/project.repository.js';
+import { classifyFeedbackText, createFeedback, saveFeedback } from '../../agents/evaluation/feedback.js';
 
 const sessionOwnerFor = (id: string) => sessionOwner({ agent: { session: { id } } });
 
@@ -248,6 +249,22 @@ export function registerWorkbenchReader(ctx: any, config: any) {
             WORKBENCH_PROJECT_ID.test(input.id) && ['film', 'production'].includes(input.kind)) {
           const project = await readWorkbenchProject(root, input.sessionId, input.kind, input.id, config);
           return project ? Response.json(project, { headers }) : new Response(null, { status: 404, headers });
+        }
+        if(input?.action==='feedback'&&validSession(input.sessionId)&&WORKBENCH_PROJECT_ID.test(input.projectId)&&
+          typeof input.videoArtifactId==='string'&&input.videoArtifactId.length<=2048&&typeof input.generationTaskId==='string'&&input.generationTaskId.length<=512&&
+          ['satisfied','needs_changes','unsatisfied'].includes(input.satisfaction)&&typeof input.userComment==='string'&&input.userComment.length<=4000){
+          const project=await readWorkbenchProject(root,input.sessionId,'production',input.projectId,config);
+          if(!project?.production)return new Response(null,{status:404,headers});
+          let artifactValid=false;
+          if(/^(?:\/(?!\/)|[a-z]:[/\\])/i.test(input.videoArtifactId)){
+            const info=await lstat(input.videoArtifactId).catch(()=>null);artifactValid=Boolean(info?.isFile()&&/\.(?:mp4|webm|mov|m4v)$/i.test(input.videoArtifactId));
+          }else try{const url=new URL(input.videoArtifactId);artifactValid=['https:','http:'].includes(url.protocol)&&!url.username&&!url.password;}catch{}
+          if(!artifactValid)return new Response(null,{status:400,headers});
+          const allowed=new Set(['INTENT_MISMATCH','STORY_INCOMPLETE','CHARACTER_INCONSISTENCY','PRODUCT_INCONSISTENCY','ACTION_FAILURE','UNNATURAL_PERFORMANCE','CAMERA_FAILURE','LIGHTING_INCONSISTENCY','DIALOGUE_MISSING','DIALOGUE_WRONG','SPEAKER_MISMATCH','PRONUNCIATION_ERROR','LIP_SYNC_ERROR','AUDIO_MISMATCH','PROP_INCONSISTENCY','SCENE_INCONSISTENCY','VISUAL_ARTIFACT','TIMELINE_FAILURE','MODEL_CAPABILITY_LIMITATION']);
+          const categories=Array.isArray(input.issueCategories)?input.issueCategories.filter(value=>allowed.has(value)):[];
+          const timestamps=[...input.userComment.matchAll(/\b(?:\d{1,2}:)?\d{1,2}:\d{2}\b/g)].map(match=>match[0]).slice(0,20);
+          const feedback=createFeedback({projectId:input.projectId,videoArtifactId:input.videoArtifactId,generationTaskId:input.generationTaskId,modelId:typeof input.modelId==='string'?input.modelId:undefined,satisfaction:input.satisfaction,issueCategories:[...new Set([...categories,...classifyFeedbackText(input.userComment)])],issueDescriptions:input.userComment?[input.userComment]:[],timestamps,userComment:input.userComment,preservedRequirements:[],requestedChanges:[],source:'user'});
+          return Response.json(await saveFeedback(feedback),{headers});
         }
         return new Response(null, { status: 400, headers });
       } catch {

@@ -86,7 +86,7 @@ function applyVideoBusiness(runtime: BusinessRuntime) {
     runtime.defer(register(jsonSafeTool(hyperframesTool(config, deps))));
   }
   if (process.env.METAONTIC_VIDEO_INTERNAL_EVALUATION === '1') {
-    runtime.defer(register(jsonSafeTool(evaluationTool())));
+    runtime.defer(register(jsonSafeTool(evaluationTool(config))));
   }
   // 配置工具依赖宿主的 settings 服务；没有该服务时插件其余功能照常可用。
   const cleanup = ctx.inject(['settings'], settingsCtx =>
