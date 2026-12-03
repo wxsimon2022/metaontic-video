@@ -3,7 +3,7 @@ import type { CreativeExample } from '../examples/schema.js';
 
 const RESTRICTED_CLAIMS = /销量第一|七天美白|治愈|保证口型同步|百分之百一致/u;
 export function validateCreativeExamples(items: CreativeExample[]) {
-  const issues = validateLibrary(items).map(code => ({ level: 'ERROR' as const, code }));
+  const issues: Array<{level:'ERROR'|'WARNING';code:string}> = validateLibrary(items).map(code => ({ level: 'ERROR', code }));
   for (const item of items) {
     if (item.exampleType === 'negative') continue;
     const claims = [item.finalPrompt,item.script,item.creativeBrief].filter(Boolean).join('\n');

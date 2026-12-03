@@ -1,11 +1,12 @@
 import { negativeExamples } from './negative-library.js';
 import { positiveExamples } from './library.js';
+import { specializedExamples } from './skill-library.js';
 import { validateExample, type CreativeExample, type ExampleQuery, type ExampleRole } from './schema.js';
 
 export type { CreativeExample, ExampleQuery } from './schema.js';
 export const EXAMPLE_REGISTRY_REVISION = '8.6.0';
 const STATUS_WEIGHT = { DRAFT: 0, REVIEWED: 0.8, TEXT_TESTED: 0.92, VIDEO_TESTED: 0.96, VERIFIED: 1, DEPRECATED: 0 } as const;
-export const cinematicLibrary: CreativeExample[] = [...positiveExamples, ...negativeExamples];
+export const cinematicLibrary: CreativeExample[] = [...positiveExamples, ...specializedExamples, ...negativeExamples];
 
 export function validateLibrary(rows: CreativeExample[] = cinematicLibrary) {
   const issues = rows.flatMap(item => validateExample(item).map(code => `${item.id}:${code}`));
@@ -13,6 +14,7 @@ export function validateLibrary(rows: CreativeExample[] = cinematicLibrary) {
   if (new Set(ids).size !== ids.length) issues.push('DUPLICATE_ID');
   const duplicateVersions = new Set(rows.map(item => `${item.id}@${item.version}`));
   if (duplicateVersions.size !== rows.length) issues.push('DUPLICATE_VERSION');
+  for (const pair of findNearDuplicateExamples(rows)) issues.push(`NEAR_DUPLICATE:${pair.join(':')}`);
   return issues;
 }
 
@@ -63,6 +65,17 @@ function similarity(a: string, b: string) {
   let same = 0;
   for (const token of left) if (right.has(token)) same++;
   return same / (left.size + right.size - same);
+}
+export function findNearDuplicateExamples(items: CreativeExample[] = cinematicLibrary) {
+  const pairs: string[][] = [];
+  for (let left=0; left<items.length; left++) for (let right=left+1; right<items.length; right++) {
+    const a=items[left], b=items[right];
+    if (a.exampleType !== b.exampleType || a.exampleType === 'negative') continue;
+    const contentA=[a.title,a.originalUserInput,a.professionalAnalysis,a.finalPrompt].filter(Boolean).join(' ');
+    const contentB=[b.title,b.originalUserInput,b.professionalAnalysis,b.finalPrompt].filter(Boolean).join(' ');
+    if (similarity(contentA,contentB)>=0.9) pairs.push([a.id,b.id]);
+  }
+  return pairs;
 }
 const normalizedGenre = (value = '') => value.toLowerCase().replaceAll('-', '_');
 function roleWeights(task: string) {

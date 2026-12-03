@@ -8,7 +8,7 @@ import { creativeProfileCases } from '../src/agents/examples/creative-profile-ca
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export { cinematicLibrary, ExampleRegistry, validateLibrary, retrieveExamples, selectExamples, renderExampleLessons } from './src/agents/examples/core.ts';
+    export { cinematicLibrary, ExampleRegistry, validateLibrary, findNearDuplicateExamples, retrieveExamples, selectExamples, renderExampleLessons } from './src/agents/examples/core.ts';
     export { validateCreativeExamples } from './src/agents/quality/example-validator.ts';
     export { createExampleCandidate } from './src/agents/examples/candidates.ts';
     export { composePromptRules } from './src/agents/core/prompt-composer.ts';
@@ -20,11 +20,13 @@ catch (error) { throw new Error(`V8.6 test bundle load failed: ${error.name}: ${
 const positiveExamples=api.cinematicLibrary.filter(item=>item.exampleType!=='negative');
 const negativeExamples=api.cinematicLibrary.filter(item=>item.exampleType==='negative');
 
-test('V8.6 starts with 30 distinct authored core examples and 30 reviewed negative patterns', () => {
-  assert.equal(positiveExamples.length,30);
+test('V8.6 provides 30 authored core examples, 10 reusable skill examples and 30 reviewed negative patterns', () => {
+  assert.equal(positiveExamples.length,40);
+  assert.equal(positiveExamples.filter(item=>item.id.startsWith('core-')).length,30);
+  assert.equal(positiveExamples.filter(item=>item.id.startsWith('skill-')).length,10);
   assert.equal(negativeExamples.length,30);
-  assert.equal(api.cinematicLibrary.length,60);
-  assert.equal(new Set(api.cinematicLibrary.map(item=>item.id)).size,60);
+  assert.equal(api.cinematicLibrary.length,70);
+  assert.equal(new Set(api.cinematicLibrary.map(item=>item.id)).size,70);
   assert.deepEqual(api.validateLibrary(),[]);
   assert.deepEqual(api.validateCreativeExamples(api.cinematicLibrary),[]);
   assert.ok(positiveExamples.every(item=>item.source==='original-authored'&&item.validationStatus==='REVIEWED'));
@@ -91,6 +93,13 @@ test('registry keeps versions, enables rollback and blocks duplicate/lower versi
   assert.throws(()=>registry.register(newer),/EXAMPLE_VERSION_ALREADY_EXISTS/);
   registry.setEnabled(newer.id,false);
   assert.equal(registry.get(newer.id).enabled,false);
+});
+
+test('near-duplicate check catches repeated instructional content without rejecting different methods', () => {
+  const first=positiveExamples.find(item=>item.id==='core-short-drama-01');
+  const duplicate={...first,id:'near-duplicate',version:1};
+  assert.deepEqual(api.findNearDuplicateExamples([first,duplicate]),[[first.id,duplicate.id]]);
+  assert.deepEqual(api.findNearDuplicateExamples([first,positiveExamples.find(item=>item.id==='core-short-drama-02')]),[]);
 });
 
 test('private work candidate requires explicit authorization and remains outside shared registry', () => {
