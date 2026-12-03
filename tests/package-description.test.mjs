@@ -23,6 +23,7 @@ test('plugin detail excludes installation instructions and preserves usage',()=>
 test('宿主物理locale路径与导出元信息一致，设置详情使用空白页并随包保留',async()=>{
  const pkg=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
  assert.ok(pkg.files.includes('locale/*.json'));assert.ok(pkg.files.includes('plugin-detail.md'));
+ assert.ok(pkg.files.includes('MetaOnticVideo使用说明书.md'));assert.ok(pkg.files.includes('MetaOnticVideo使用说明书.pdf'));
  for(const lang of ['zh','en']){
   const physical=JSON.parse(await readFile(new URL(`../locale/${lang}.json`,import.meta.url),'utf8'));
   const exported=JSON.parse(await readFile(new URL(`../dist/locale/${lang}.json`,import.meta.url),'utf8'));

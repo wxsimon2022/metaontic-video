@@ -63,6 +63,8 @@
     "README.en.md",
     "llms.txt",
     "CHANGELOG.md",
+    "MetaOnticVideo使用说明书.md",
+    "MetaOnticVideo使用说明书.pdf",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "locale/*.json",
@@ -133,7 +135,7 @@
   "releaseNotes": {
     "version": "4.6.3",
     "prerelease": false,
-    "publishedAt": "2026-12-03T10:58:57.623Z",
+    "publishedAt": "2026-12-03T11:15:21.475Z",
     "items": [
       "新增：专业影视创作方案、导演式交互与商品广告创作。",
       "优化：强化人物、对白和长视频连续性；角色定妆图默认浅灰纯色背景。"
