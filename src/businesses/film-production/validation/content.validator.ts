@@ -1,3 +1,4 @@
+import { validateProductBible, validateProductClaimRefs } from '../../../agents/skills/commercial-product.js';
 /** 确定性部分只检查证据齐备和可执行预算，不把艺术偏好作为事实错误。 */
 export function narrativeDiagnostics(script:any) {
  return (script?.scenes||[]).flatMap(scene=>{
@@ -8,6 +9,8 @@ export function narrativeDiagnostics(script:any) {
  });
 }
 export function validateContentEvidence(stage:string,value:any,state:any) {
+ if(stage==='creative'&&value.product_bible!==undefined)validateProductBible(value.product_bible);
+ if(stage==='script'&&value.product_claim_refs!==undefined)validateProductClaimRefs(value,state.artifacts?.creative?.data?.product_bible);
  if(state.quality_policy!=='evidence_v1')return;
  const text=(v:any)=>typeof v==='string'&&!!v.trim();
  if(stage==='creative')for(const section of value.structure||[]) {

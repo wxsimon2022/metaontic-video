@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 const result=await build({stdin:{contents:"export * from './src/businesses/film-production/production.responses.ts';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node'});
-const {projectResponse}=await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+const {projectResponse,deriveCreativeInteraction}=await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 test('精简响应保留下一阶段完整依赖、修订与批准，不再重复整部历史材料',()=>{
  const state={project_id:'p',revision:5,status:'SHOTS_READY',approvals:{creative:1,script:2},artifacts:{creative:{revision:1,data:{premise:'历史创意'.repeat(1000)}},script:{revision:2,data:{screenplay:'完整剧本'.repeat(1000)}},shots:{revision:5,data:{shots:[{shot_id:'s1',description:'批准动作'}]}}},tasks:[{key:'t',task_id:'TASK_001',status:'completed',inputs:{creative:'历史任务输入'.repeat(1000)}}]};
  const next={action:'submit',stage:'prompts',inputs:{script:state.artifacts.script,shots:state.artifacts.shots},instructions:'本阶段指令'};
@@ -32,4 +32,27 @@ test('创意待批准返回完整可读正文，过期材料不作为审批正�
  assert.equal(result.approval_material.revision,3);
  state.artifacts.creative.stale=true;
  assert.equal(projectResponse(state,{action:'approve',stage:'creative'},'compact').approval_material,undefined);
+});
+
+test('交互动作只依据持久化阶段与真实nextTask派生，不授予付费生成权限',()=>{
+ const state={project_id:'p',revision:9,artifacts:{creative:{revision:7},script:{revision:8}}};
+ const ask=deriveCreativeInteraction(state,{status:'needs_input',stage:'creative',missing:['目标受众']});
+ assert.equal(ask.action,'ASK_QUESTION');assert.deepEqual(ask.topics,['目标受众']);
+ const approve=deriveCreativeInteraction(state,{action:'approve',stage:'script',expectedRevision:9});
+ assert.equal(approve.action,'REQUEST_CONFIRMATION');assert.equal(approve.artifact_revision,8);
+ assert.equal(approve.authorizes_paid_generation,false);
+ state.artifacts.script.stale=true;
+ const staleApproval=deriveCreativeInteraction(state,{action:'approve',stage:'script',expectedRevision:9});
+ assert.equal(staleApproval.phase,'blocked');assert.equal(staleApproval.action,'CONTINUE_WORKFLOW');
+ state.artifacts.script.stale=false;
+ const compile=deriveCreativeInteraction(state,{action:'compile',expectedRevision:9});
+ assert.equal(compile.action,'PREPARE_GENERATION');assert.equal(compile.authorizes_paid_generation,false);
+ const revision=deriveCreativeInteraction(state,{action:'submit',stage:'script',expectedRevision:9});
+ assert.equal(revision.action,'CONTINUE_WORKFLOW');assert.equal(revision.authorizes_paid_generation,false);
+ const bounded=deriveCreativeInteraction(state,{action:'scope_required',status:'blocked',stage:'script',expectedRevision:9});
+ assert.equal(bounded.action,'ASK_QUESTION');assert.deepEqual(bounded.topics,['修改对象范围或缩小任务范围']);
+ const upstream=deriveCreativeInteraction(state,{status:'needs_input',stage:'script',missing:['creative'],expectedRevision:9});
+ assert.equal(upstream.action,'CONTINUE_WORKFLOW');assert.deepEqual(upstream.required_stages,['creative']);
+ const approval=deriveCreativeInteraction(state,{status:'needs_input',stage:'script',approval_required:['creative'],expectedRevision:9});
+ assert.equal(approval.action,'CONTINUE_WORKFLOW');assert.deepEqual(approval.required_stages,['creative']);
 });

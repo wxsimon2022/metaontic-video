@@ -43,7 +43,7 @@ export function profileContext(state:any) {
 export function profileInstructions(state:any,role:string) {
  const spec = state.project_spec;
  const dimensionSpec = spec?.creative_profile?.styles?.includes(spec.style_profile) ? {...spec, style_profile:null} : spec;
- return legacyProfileInstructions(state,role)+dimensionInstructions(dimensionSpec,role)
+ return legacyProfileInstructions(state,role)+dimensionInstructions({...dimensionSpec,original_idea:state.source_brief||dimensionSpec?.original_idea},role)
  + (['creative','screenwriter','storyboard','reviewer'].includes(role) ? '\n'+cinematicProfile(state.project_spec?.work_type) : '');}
 function legacyProfileInstructions(state:any,role:string) {
   const p=resolveProfile(state.project_spec);

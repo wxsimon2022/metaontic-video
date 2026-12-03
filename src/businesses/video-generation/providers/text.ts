@@ -6,6 +6,7 @@ import { lockedSpeech, type LockedLine } from '../prompts/locked-dialogue.js';
 import { writingProfileInstructions } from '../../film-production/profiles/index.js';
 import { SCRIPT_GENERATION_GUIDANCE } from '../prompts/script-generation.js';
 import { normalizeScriptContract } from '../workflow/script-capture.js';
+import { commercialProductRules, isCommercialRequest, resolveCommercialStrategy, resolveProductCategory } from '../../../agents/skills/commercial-product.js';
 /** providers/text：写脚本用的文本模型。走与视频同一个中转站的 OpenAI 兼容 /v1/chat/completions，
  *  同一把 API密钥；只负责把一段想法写成剧本与分镜表，不参与视频/图片生成，也不代替分镜解析。 */
 import { assertConfigured, resolveApiKey, resolveBaseUrl, resolveTextModel, textConfig } from './connection.js';
@@ -35,6 +36,7 @@ export function scriptPrompt(brief: any) {
   const ratio = String(brief?.ratio || '16:9');
   const idea = String(brief?.idea ?? '').trim();
   if (idea.length > MAX_BRIEF_CHARS) throw new Error('创意超过 4000 字符，请缩小范围或分章，并逐字保留用户指定对白及硬约束。本次未请求文本模型。');
+  if(String(brief?.productInfo||'').length>6000)throw new Error('商品资料超过6000字符，请仅提供与本次创作相关的商品信息。本次未请求文本模型。');
   if (!idea) throw new Error('请先写下想拍什么，再让文本模型写脚本。');
   const seconds = Math.min(total, MAX_TOTAL_SECONDS);
   const durationPlan = seconds <= 15
@@ -42,16 +44,22 @@ export function scriptPrompt(brief: any) {
     : seconds <= 60
       ? '围绕一条主线递进；每段带来新信息、行动或观察，不为段数强行换地点。'
       : '按章节和场次推进；每章有独立进展，跟踪人物、道具、时间和未解决事项，不重复事件填时长。';
+  const commercial=isCommercialRequest({idea,work_type:brief.work_type,purpose:brief.creative_profile?.purpose,format:brief.creative_profile?.format,creative_profile:brief.creative_profile,productInfo:brief.productInfo});
+  const effectiveWorkType=brief.work_type||(commercial?'COMMERCIAL':undefined);
   const creative = resolveCreativeProfile(brief.creative_profile, {
-    durationMs: seconds * 1000, workType: brief.work_type, primaryStyle: brief.style_profile, segmentCount: segments,
+    durationMs: seconds * 1000, workType: effectiveWorkType, primaryStyle: brief.style_profile, segmentCount: segments,
   });
+  const commercialInput=`${idea}\n${brief.productInfo||''}`;
+  const productCategory=resolveProductCategory(commercialInput);
+  const commercialStrategy=resolveCommercialStrategy(commercialInput,productCategory);
   return [
     SCRIPT_GENERATION_GUIDANCE,
-    composePromptRules('quick', writingProfileInstructions(brief?.work_type), creative.selected.styles ? '' : visualStyleInstructions(brief?.style_profile, 'quick'), creative, {
+    composePromptRules('quick', writingProfileInstructions(effectiveWorkType), creative.selected.styles ? '' : visualStyleInstructions(brief?.style_profile, 'quick'), creative, {
       queryText: idea, duration: seconds, aspectRatio: ratio, mode: 'text-to-video',
       hardConstraints: brief.lockedConstraints || [],
       personCount: brief.personCount,
     }),
+    ...(commercial?[commercialProductRules('quick',productCategory,commercialStrategy),'商品创作需要在制作说明中列出“资料来源/待核实项/已采用卖点”，将用户提供信息与创作假设分开；卖点必须能回指原始商品资料。商品资料如下，未提供的字段保持未知：',String(brief.productInfo||'未单独提供商品资料')]:[]),
     '本入口只输出完整 Markdown 剧本与制作分镜；不调用 film_project，不输出 JSON、任务信封或“文件已保存”等声明。',
     `【想法】${idea}`,
     ...(brief.lockedDialogue?.length ? ['以下为按顺序锁定的原话；在场次正文及对应分镜台词列使用同样的说话人、引号及原文，一句只说一次。', ...brief.lockedDialogue.map((line: LockedLine) => lockedSpeech(line))] : []),
@@ -65,6 +73,7 @@ export function scriptPrompt(brief: any) {
     '画面写清主体与必要稳定特征、位置/朝向/持物、动作起点→过程→环境或道具反馈→结束状态，以及必要的光线、构图和声音。用“先、随后、最后”说明段内推进；不写“同上”，不堆形容词，不重复展示同一信息。',
     '台词写原话并标明说话人；无对白写“—”。对白自然、完整，不解释画面。预算包括发声、停顿、动作与反应；音画并行不重复计时。环境声、动作声和音乐按需安排，不默认铺满配乐。',
     '开头尽快建立具体动作、问题或观察；结尾以结果、反应或前文细节回收。表后写「## 制作说明」，用2–4条短句交代段间衔接、声音连续性和主要制作风险。',
+    ...(commercial?['另增加「## 商品资料与主张依据」：逐项标注用户提供/已核验/素材可观察/推断/待核实；只输出与本片有关的信息，推断不得作为广告事实，卖点回指具体资料。']:[]),
     '再写「## 待确认事项」。没有待确认内容时只写“无”；确有问题时逐条列出，不能把问题藏在普通正文段落里。',
     '交稿前检查主题是否能从事件看出、每段是否有新内容、动作和对白是否放得进时长、剧本与分镜是否一致、总时长是否闭合。若长度超出本次输出能力，保持故事完整并提示分章续写，不用重复内容填充。',
     '只输出 Markdown，不解释过程、不寒暄、不用代码块包裹。',

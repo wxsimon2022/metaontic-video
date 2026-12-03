@@ -1,7 +1,9 @@
 import { renderScript } from '../scripts/script.document.js';
+import { renderProductBible } from '../../../agents/skills/commercial-product.js';
 /** 审批展示与机器数据分开；不截断关键内容，不改变批准绑定的版本。 */
 const LABELS:Record<string,string>={
  target_model:'生成模型',
+ product_bible:'商品档案', product_name:'商品名称', category:'商品类别', brand:'品牌', facts:'商品事实', field:'信息项', value:'信息内容', source:'信息来源', source_ref:'来源引用', selling_points:'可用卖点', fact_ids:'依据事实', target_audience:'目标人群假设', hypothesis:'假设', reference_asset_ids:'参考素材', locked_attributes:'锁定属性', prohibited_changes:'禁止改变',
  capability_warnings:'能力限制与待验证项',
  story_assessment:'叙事质量分析',
  narrative_coherence:'叙事连贯性',
@@ -232,8 +234,8 @@ const LABELS:Record<string,string>={
 };
 const META=new Set(['schema_version','project_id','task_id','agent_id','input_revision','input_revisions','source_revisions','revision','output_revision','approved_creative_revision','based_on_creative_revision','approval_required','creative_id','script_id','document_source','reviewed_revisions','profile_ref','dimension_profile_ref','execution_provenance']);
 /** 只翻译展示标签与明确的枚举；台词、正文、提示词与专名逐字保留。 */
-const ENUM_FIELDS=new Set(['review_status','status','severity','generation_mode','responsible_agent','review_scope','work_type','review_stage','continuity_rules','shot_size','factual_status']);
-const VALUES:Record<string,string>={IDENTITY_LOCK:'身份保持一致',COSTUME_LOCK:'服装保持一致',VOICE_LOCK:'声音保持一致',RELATIONSHIP_LOCK:'人物关系保持一致',ELS:'大远景',LS:'远景',FS:'全景',MLS:'中远景',MS:'中景',MCU:'中近景',CU:'近景',ECU:'特写',CONCERN:'需要关注',FINAL_REVIEW:'全片终审',DRAMA:'剧情短片',COMEDY:'情景喜剧',LIFESTYLE:'生活记录／氛围片',DOCUMENTARY:'纪录／知识片',COMMERCIAL:'产品广告',PROMOTIONAL:'品牌／地域宣传',PASS:'通过',PASS_WITH_WARNINGS:'通过，附注意事项',REVISE_REQUIRED:'需要修改',BLOCKED:'暂不可继续',NOT_EVALUATED:'尚未评估',CRITICAL:'严重',MAJOR:'重要',MINOR:'一般',INFO:'提示',OPEN:'待处理',IN_PROGRESS:'处理中',RESOLVED:'已处理，待复核',VERIFIED:'已复核',WONT_FIX:'保留现状',creative:'创意方案',script:'正式剧本',assets:'人物与场景',shots:'导演分镜',prompts:'生成提示词',review:'质量审核',director:'总导演',screenwriter:'编剧',character:'人物设计',scene:'场景设计',storyboard:'分镜设计','prompt-engineer':'提示词设计',reviewer:'审核',text_to_video:'文生视频',image_to_video:'图生视频',first_last_frame:'首尾帧生成'};
+const ENUM_FIELDS=new Set(['review_status','status','severity','generation_mode','responsible_agent','review_scope','work_type','review_stage','continuity_rules','shot_size','factual_status','source']);
+const VALUES:Record<string,string>={IDENTITY_LOCK:'身份保持一致',COSTUME_LOCK:'服装保持一致',VOICE_LOCK:'声音保持一致',RELATIONSHIP_LOCK:'人物关系保持一致',ELS:'大远景',LS:'远景',FS:'全景',MLS:'中远景',MS:'中景',MCU:'中近景',CU:'近景',ECU:'特写',CONCERN:'需要关注',FINAL_REVIEW:'全片终审',DRAMA:'剧情短片',COMEDY:'情景喜剧',LIFESTYLE:'生活记录／氛围片',DOCUMENTARY:'纪录／知识片',COMMERCIAL:'产品广告',PROMOTIONAL:'品牌／地域宣传',PASS:'通过',PASS_WITH_WARNINGS:'通过，附注意事项',REVISE_REQUIRED:'需要修改',BLOCKED:'暂不可继续',NOT_EVALUATED:'尚未评估',CRITICAL:'严重',MAJOR:'重要',MINOR:'一般',INFO:'提示',OPEN:'待处理',IN_PROGRESS:'处理中',RESOLVED:'已处理，待复核',VERIFIED:'已核验',USER_PROVIDED:'用户提供（未独立核验）',OBSERVED:'素材中可观察',INFERRED:'推断',CREATIVE:'创作发挥',UNKNOWN:'未知',creative:'创意方案',script:'正式剧本',assets:'人物与场景',shots:'导演分镜',prompts:'生成提示词',review:'质量审核',director:'总导演',screenwriter:'编剧',character:'人物设计',scene:'场景设计',storyboard:'分镜设计','prompt-engineer':'提示词设计',reviewer:'审核',text_to_video:'文生视频',image_to_video:'图生视频',first_last_frame:'首尾帧生成'};
 /** 创意结构按时间推进展示，避免将每段拆成一长列协议字段。 */
 function storyStructure(items:any[],depth:number):string {
  let elapsed:number|null=0;
@@ -261,6 +263,7 @@ function storyStructure(items:any[],depth:number):string {
 }
 export function readable(value:any,depth=0,field=''):string {
  if(value==null)return '待补充';
+ if(field==='product_bible')return renderProductBible(value);
  if(typeof value==='boolean')return value?'是':'否';
  if(typeof value!=='object')return ENUM_FIELDS.has(field)?VALUES[String(value)]||String(value):String(value);
  if(Array.isArray(value)&&['structure','narrative_beats'].includes(field))return value.length?storyStructure(value,depth):'无';

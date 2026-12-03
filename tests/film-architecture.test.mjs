@@ -19,6 +19,9 @@ export * from './src/businesses/film-production/evaluation/story-evaluation.ts';
 export * from './src/businesses/film-production/roles/index.ts';
 export * from './src/businesses/film-production/roles/context.composer.ts';
 export * from './src/businesses/film-production/contracts/index.ts';
+export * from './src/businesses/film-production/contracts/fields.ts';
+export {readable} from './src/businesses/film-production/approvals/approval.presenter.ts';
+export * from './src/agents/skills/commercial-product.ts';
 export * from './src/businesses/video-generation/providers/capabilities.ts';
 export * from './src/businesses/video-generation/providers/capability-observations.ts';
 export * from './src/agents/core/token-budget.ts';
@@ -183,4 +186,33 @@ test('已知文本上下文预留输出预算，超限不发请求，未知容�
  let calls=0;
  await assert.rejects(()=>api.runIndependentReview({},ready(),{modelProfile:{context_window:1000},complete:async()=>{calls++;}}),/REVIEW_CONTEXT_BUDGET_EXCEEDED/);
  assert.equal(calls,0);
+});
+
+test('信息分级只根据来源标记和当前批准记录分类，不把推断当用户确认',()=>{
+ const state={project_id:'p',revision:4,source_brief:'乡村老人聊天',duration_ms:15000,
+  project_spec:{title:'院子里的闲聊',target_duration_ms:15000,work_type:'COMEDY',aspect_ratio:null,hard_constraints:['不改对白'],provenance:{title:'USER_SPECIFIED',target_duration_ms:'USER_SPECIFIED',work_type:'USER_SPECIFIED',aspect_ratio:'UNKNOWN'}},
+  artifacts:{creative:{revision:2,stale:false,data:{assumptions:['两人是邻居']}},script:{revision:3,stale:true,data:{screenplay:'旧稿'}}},approvals:{creative:2,script:3}};
+ const ledger=api.creativeInformationLedger(state);
+ assert.deepEqual(ledger.locked.fields,['title','target_duration_ms','work_type']);
+ assert.deepEqual(ledger.locked.constraints,['不改对白']);
+ assert.deepEqual(ledger.locked.approvedArtifacts,[{stage:'creative',revision:2}]);
+ assert.deepEqual(ledger.inferred.assumptions,['两人是邻居']);
+ assert.ok(ledger.unknown.includes('aspect_ratio'));
+ assert.deepEqual(ledger.conflicts,[]);
+});
+
+test('商品 Product Bible 保留来源，未经核验的推断不能成为卖点依据',()=>{
+ const bible={schema_version:'1',product_name:'民勤蜜瓜',category:'农产品',brand:'',facts:[
+  {id:'f1',field:'外观',value:'浅绿色椭圆果实',source:'OBSERVED',source_ref:'asset://product-front'},
+  {id:'f2',field:'价格',value:'用户未提供',source:'UNKNOWN'},
+ ],selling_points:[{id:'sp1',text:'展示果实外观与切面',fact_ids:['f1']}],reference_asset_ids:['asset://product-front'],locked_attributes:['果皮颜色与形状'],prohibited_changes:['不添加产地认证与甜度承诺']};
+ assert.doesNotThrow(()=>api.validateProductBible(bible));
+ assert.match(api.readable({product_bible:bible}),/素材中可观察/);
+ const saved=api.commitArtifact({revision:0,status:'CREATIVE_WRITING',duration_ms:15000,approvals:{},artifacts:{}},'creative',{theme:'真实展示',logline:'以一个使用动作说明外观',product_bible:bible},0);
+ assert.equal(saved.artifacts.creative.revision,1);assert.deepEqual(saved.artifacts.creative.data.product_bible,bible);
+ assert.throws(()=>api.validateProductBible({...bible,selling_points:[{id:'sp2',text:'更甜',fact_ids:['f2']}]}),/UNSUPPORTED_PRODUCT_CLAIM_SOURCE/);
+ assert.throws(()=>api.validateProductBible({...bible,facts:[{id:'f3',field:'功效',value:'改善睡眠',source:'VERIFIED'}]}),/VERIFIED_PRODUCT_FACT_REQUIRES_EVIDENCE/);
+ const prompt=api.roleInstructions({project_spec:{work_type:'COMMERCIAL',profile_revision:'1'},source_brief:'民勤蜜瓜短视频',duration_ms:15000,artifacts:{},approvals:{}},'screenwriter');
+ assert.match(prompt,/商品商业创作/);assert.match(prompt,/商品功效、参数、价格/);
+ assert.match(api.submissionContract('script').instructions,/product_claim_refs/);
 });

@@ -405,7 +405,7 @@ for(const shared of [true,false]) test(`text character image creates no video an
  assert.equal(before.kind,'ask');assert.match(before.displayReason.zh,/单独计费/);
  const image=await api.prepareImageTool(h.config).execute({operation:'create_character',prompt:'短发青年，蓝色衬衫',style:'二维动画'},h.exec);
  assert.equal(image.reviewRequired,true);assert.equal(h.videos,0);
- const post=h.calls.find(x=>x.url.endsWith('/tasks/doubao'));assert.equal(post.body.image,undefined);assert.match(post.body.prompt,/短发青年/);
+ const post=h.calls.find(x=>x.url.endsWith('/tasks/doubao'));assert.equal(post.body.image,undefined);assert.match(post.body.prompt,/短发青年/);assert.match(post.body.prompt,/浅灰色纯色无缝背景/);assert.match(post.body.prompt,/用户.*明确指定.*其他背景/);
  assert.equal(post.key,shared?'Bearer b':'Bearer image-only');
  await api.prepareImageTool(h.config).execute({taskId:image.taskId},h.exec);assert.equal(h.images,1);
 }));

@@ -48,6 +48,26 @@ test('文本模型写脚本：空想法、缺密钥、上游报错与空正文�
   await assert.rejects(() => api.writeScript(config, { idea: 'x' }, { fetcher: async () => { throw new Error('socket hang up'); } }), /socket hang up/);
 });
 
+test('商品广告在同一写作请求动态加载商业规则和商品原始资料',()=>{
+  const prompt=api.scriptPrompt({idea:'15秒民勤蜜瓜展示广告，保留绿色椭圆外观',productInfo:'用户资料：品牌未知；包装标签参考图可读；未提供甜度、产地认证和价格。',totalSeconds:15,segments:1,ratio:'9:16',creative_profile:{genres:['product_sales'],narrative:['product_demo']}});
+  assert.match(prompt,/商品事实分来源记录/);
+  assert.match(prompt,/农产品：让产品与真实提供的产地/);
+  assert.match(prompt,/用户资料：品牌未知/);
+  assert.match(prompt,/商品资料与主张依据/);
+  assert.match(prompt,/不臆造地理环境、等级、甜度或有机认证/);
+  const normal=api.scriptPrompt({idea:'清晨湖面的视频',totalSeconds:15,segments:1,ratio:'16:9'});
+  assert.doesNotMatch(normal,/商品事实分来源记录/);
+  assert.equal(api.resolveCommercialStrategy('真人普通话口播介绍商品'),'TALKING_HEAD');
+  assert.equal(api.resolveCommercialStrategy('民勤蜜瓜商品短视频','agriculture'),'AGRICULTURAL_PRODUCT');
+  const safe=api.ensureCommercialEvidenceSection('# 商品展示\n\n## 待确认事项\n无',true);
+  assert.equal(safe.added,true);assert.match(safe.script,/未提供依据的功效、参数、价格、产地/);
+  assert.ok(safe.script.indexOf('商品资料与主张依据')<safe.script.indexOf('待确认事项'));
+  assert.equal(api.ensureCommercialEvidenceSection(safe.script,true).added,false);
+  const preserved=api.preserveProductInfoText(safe.script,'品牌未知\n价格：未提供',true);
+  assert.equal(preserved.added,true);assert.match(preserved.script,/> 品牌未知\n> 价格：未提供/);
+  assert.equal(api.preserveProductInfoText(preserved.script,'品牌未知\n价格：未提供',true).added,false);
+});
+
 function sseResponse(chunks, { status = 200, headers = { 'content-type': 'text/event-stream' } } = {}) {
   const payload = chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('') + 'data: [DONE]\n\n';
   return new Response(payload, { status, headers });

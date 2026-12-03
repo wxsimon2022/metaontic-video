@@ -15,7 +15,7 @@ import { withFilmDiagnostics } from './validation/budget.validator.js';
 import { hasContentProfile } from './profiles/profile.resolver.js';
 import { approvalPreview, approvalPage } from './approvals/approval.presenter.js';
 import { checkSubmission } from './contracts/submission.js';
-import { projectResponse } from './production.responses.js';
+import { deriveCreativeInteraction, projectResponse } from './production.responses.js';
 import { resolveModel } from '../video-generation/providers/connection.js';
 import { createProjectSpec, configureProfile } from './projects/project.service.js';
 import { profileContext } from './profiles/index.js';
@@ -142,9 +142,12 @@ export const filmDirectorBusiness: BusinessModule = {
           if (args.action === 'next') {
             const task=taskFor();
             const response=respond(state,task,'compact');
-            return {...task,...(response.approval_material?{approval_material:response.approval_material,continuation:response.continuation}: {})};
+            return {...task,interaction:response.interaction,...(response.approval_material?{approval_material:response.approval_material,continuation:response.continuation}: {})};
           }
-          if (args.action === 'route') return boundedTask({...routeIntent(state,args.intent,args.entityIds),model_profile:currentCapabilities(),execution_plan:executionContext()});
+          if (args.action === 'route') {
+            const routed=routeIntent(state,args.intent,args.entityIds);
+            return boundedTask({...routed,interaction:deriveCreativeInteraction(state,routed),model_profile:currentCapabilities(),execution_plan:executionContext()});
+          }
           if (['revise','schedule','task_result','verify_issue','configure_profile','chapter_plan','chapter_submit','independent_review'].includes(args.action) && state.revision!==args.expectedRevision) throw Error('REVISION_CONFLICT');
           if(args.action==='chapter_plan')state=defineChapters(state,args.payload,args.expectedRevision);
           if(args.action==='chapter_submit')state=submitChapter(state,args.stage,args.chapterId,args.payload,JSON.parse(args.continuity||'null'),args.expectedRevision);

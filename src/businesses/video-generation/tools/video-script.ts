@@ -10,15 +10,17 @@ import { readProject } from '../workflow/project.js';
 import { normalizeScriptContract } from '../workflow/script-capture.js';
 import { validateStoryboardPlan } from '../workflow/storyboard-shots.js';
 import { buildProjectPlanning, normalizeProjectRatio } from '../workflow/project-spec.js';
+import { ensureCommercialEvidenceSection, isCommercialRequest, preserveProductInfoText } from '../../../agents/skills/commercial-product.js';
 
 /** 使用插件设置的文本模型生成脚本；文本调用按渠道实际用量计费，不单独弹费用审批。 */
 export function scriptTool(config: any) {
   return {
     name: 'video_script',
-    description: '在已prepare的普通短片项目里调用插件设置页选定的文本模型生成完整脚本与分镜，不弹文本调用审批；普通对话仍由当前会话模型处理。按文本模型渠道实际用量计费。脚本严格使用项目保存的时长、画幅、清晰度和真实生成计划，输出前会校验分镜表行数与逐段时长；只生成待审核材料，不代表已批准或允许生成视频。',
+    description: '在已prepare的普通短片项目里调用插件设置页选定的文本模型生成完整脚本与分镜，不弹文本调用审批；普通对话仍由当前会话模型处理。可附用户提供的商品资料原文productInfo，商品规则按品类动态加载到同一次请求。按文本模型渠道实际用量计费。脚本严格使用项目保存的时长、画幅、清晰度和真实生成计划，输出前会校验分镜表行数与逐段时长；只生成待审核材料，不代表已批准或允许生成视频。',
     parameters: { type: 'object', properties: {
       projectId: { type: 'string', description: 'video_project(action:prepare)返回的项目ID；脚本计划绑定该项目，不能用另一份时长或画幅覆盖。' },
       idea: { type: 'string', minLength: 1, maxLength: 4000, description: '用户确认后的创意与约束' },
+      productInfo: { type: 'string', maxLength: 6000, description: '可选商品资料原文，只传用户明确提供的信息；未知信息留空，图片是否可读由当前真实模型能力决定。' },
       lockedDialogue: { type: 'array', maxItems: 100, description: '用户明确要求逐字保留的对白，按原顺序逐句传说话人和原话；未提供时不猜。', items: { type: 'object', properties: { speaker: { type: 'string' }, text: { type: 'string' } }, required: ['speaker', 'text'] } },
       totalSeconds: { type: 'integer', minimum: MIN_SECONDS, description: '可选，必须与项目已确认时长一致；以项目保存值为准。' },
       segmentSeconds: { type: 'integer', minimum: 4, maximum: 30, description: '可选；项目会按当前模型真实单段上限归一，传入值不会另建一套计划。' },
@@ -31,7 +33,8 @@ export function scriptTool(config: any) {
       render(_args: any, value: any) {
         const plan = Array.isArray(value?.plan) ? value.plan.map((step: any) => `${step.seconds}秒`).join(' + ') : '';
         const header = [`文本模型：${String(value?.model || '未注明')}`, `目标时长：${Number(value?.totalSeconds) || 0} 秒`, `生成计划：${plan || '未注明'}`, `画幅/清晰度：${String(value?.ratio || '')} / ${String(value?.resolution || '')}`];
-        return [{ type: 'text', text: `${header.join('\n')}\n\n${String(value?.script || '')}` }];
+        const note=value?.commercialDisclosureStatus==='SAFE_DISCLOSURE_ADDED'?'\n注意：脚本未提供可追溯商品资料清单，已加入安全占位说明，商品主张需按原始资料核对。':'';
+        return [{ type: 'text', text: `${header.join('\n')}${note}\n\n${String(value?.script || '')}` }];
       },
     },
     isConcurrencySafe() { return false; },
@@ -59,11 +62,14 @@ export function scriptTool(config: any) {
       const lockedDialogue = checkedDialogue(args.lockedDialogue, totalSeconds);
       const startedAt = Date.now();
       try {
+        const creativeProfile=args.creativeProfile === undefined ? undefined : JSON.parse(args.creativeProfile);
+        const commercial=isCommercialRequest({idea:args.idea,productInfo:args.productInfo,creative_profile:creativeProfile});
         const result = await writeScript(live, {
           idea: args.idea,
+          productInfo: args.productInfo,
           lockedDialogue,
           style_profile: args.styleProfile,
-          creative_profile: args.creativeProfile === undefined ? undefined : JSON.parse(args.creativeProfile),
+          creative_profile: creativeProfile,
           totalSeconds,
           segmentSeconds: planning.segmentSeconds,
           plan: planning.steps,
@@ -83,7 +89,10 @@ export function scriptTool(config: any) {
         if (result.truncated) {
           throw new Error('文本模型输出已被截断，脚本分镜不完整，不能进入分镜或审核。本次未交付半截脚本；请重新生成。更长内容请使用专业 film_project 分章流程。');
         }
-        const script = normalizeScriptContract(result.script, { ensurePendingSection: true });
+        const normalized = normalizeScriptContract(result.script, { ensurePendingSection: true });
+        const disclosure=ensureCommercialEvidenceSection(normalized,commercial);
+        const preservedInfo=preserveProductInfoText(disclosure.script,args.productInfo,commercial);
+        const script=preservedInfo.script;
         const { rows } = validateStoryboardPlan(script, planning.steps, totalSeconds);
         assertLockedDialogue(lockedDialogue, rows.flatMap(row => row.dialogue.map(entry => entry.line)));
         return {
@@ -97,6 +106,7 @@ export function scriptTool(config: any) {
           plan: planning.steps,
           ratio,
           resolution,
+          ...(commercial?{commercialDisclosureStatus:disclosure.added?'SAFE_DISCLOSURE_ADDED':'MODEL_SECTION_PRESENT',productInfoPreserved:preservedInfo.added}:{}),
           truncated: false,
         };
       } catch (error) {

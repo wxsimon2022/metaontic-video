@@ -101,7 +101,7 @@ test('全部角色使用已提供的完整版本且职责独立',()=>{
  const blocks=[...readFileSync('docs/engineering/agent-prompts.md','utf8').matchAll(/```markdown\n([\s\S]*?)\n```/g)].map(m=>m[1]);
  assert.equal(blocks.length,9);
  for(const [i,role] of ['director','creative','screenwriter','character','scene','storyboard','prompt-engineer','reviewer'].entries()) {
-  assert.ok(api.roleInstructions(initial(),role).startsWith(blocks[i+1]));
+  assert.ok(api.roleInstructions(initial(),role).startsWith(blocks[i+1]),`prompt source drift: ${role}`);
   assert.ok(api.roleInstructions(initial(),role).includes('共同约束'));
   assert.match(api.roleInstructions(initial(),role),/当前工具数据适配/);
  }

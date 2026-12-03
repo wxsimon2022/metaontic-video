@@ -11,12 +11,12 @@ const IMAGE_MODELS = [IMAGE_MODEL];
 export function prepareImageTool(liveConfig, progress = {}) {
   return {
     name: 'video_prepare_image',
-    description: 'A/B 模式：Seedream支持operation=create_character按文字生成角色参考图（不需要原图），或默认convert_reference把真人参考图转为非真人角色。纯文生视频先询问是否出角色图，明确图片单独计费；同意后生成，逐张展示并审核后才能用于视频。须先说明图片调用单独计费并确认风格；返回 imageUrl，可交给 video_generate/video_extend 的参考图或首尾帧。不能识别图片是否真人，由助手看图或根据用户说明判断；失败禁止改用原真人图生成视频。',
+    description: 'A/B 模式：Seedream支持operation=create_character按文字生成角色定妆参考图（不需要原图），或默认convert_reference把真人参考图转为非真人角色。角色定妆图默认使用浅灰色纯色背景；用户明确指定其他背景时按用户要求。纯文生视频先询问是否出角色图，明确图片单独计费；同意后生成，逐张展示并审核后才能用于视频。须先说明图片调用单独计费并确认风格；返回 imageUrl，可交给 video_generate/video_extend 的参考图或首尾帧。不能识别图片是否真人，由助手看图或根据用户说明判断；失败禁止改用原真人图生成视频。',
     parameters: {
       type: 'object',
       properties: {
         operation: { type: 'string', enum: ['convert_reference', 'create_character'], description: '默认convert_reference转换已有图；create_character根据已确认的人物设定与风格文生角色图，不需要image。' },
-        prompt: { type: 'string', description: 'create_character必填：已审核的人物/主体外形、服饰与稳定特征，不填视频动作剧情或对白。' },
+        prompt: { type: 'string', description: 'create_character必填：已审核的人物/主体外形、服饰与稳定特征；默认浅灰色纯色背景，只有用户明确指定时才使用其他背景；不填视频动作剧情或对白。' },
         taskId: { type: 'string', description: '查询已提交图片任务并取件，不重新提交或扣取新的生成费用；填写时无需 image/style。' },
         seed: { type: 'integer', description: '可选随机种子。用户要求重新出图时使用不同 seed 并确认费用；相同参数的重复调用会复用已提交任务。' },
         image: { type: 'string', description: 'convert_reference使用的原图公网URL、base64、本机路径或latest；create_character不填。' },
@@ -59,7 +59,7 @@ export function prepareImageTool(liveConfig, progress = {}) {
         const appearance = characterType === 'realistic'
           ? '采用真人写实摄影风格，自然的皮肤纹理、真实的人体比例与柔和光影，不使用卡通、插画或动画造型。'
           : '采用明显的非真人插画或动画造型，不要输出摄影或看起来仍是真人的照片。';
-        prompt = `生成一张角色参考图。角色设定：${character}。已确认风格：${style}。${appearance}清晰呈现角色的脸部、发型、服装及体型特征；画面仅一位对应角色，背景简洁，不画人物多视图拼图、分身或额外人物，不添加文字、字幕、Logo或水印。`;
+        prompt = `生成一张用于统一人物素材库的角色定妆参考图。角色设定：${character}。已确认风格：${style}。${appearance}清晰呈现角色的脸部、发型、服装及体型特征；画面仅一位对应角色。背景默认采用均匀、低对比的浅灰色纯色无缝背景，不出现纹理、渐变、场景物件或环境景观；若用户在角色设定或已确认要求中明确指定了其他背景，则严格采用该指定背景。不要画人物多视图拼图、分身或额外人物，不添加文字、字幕、Logo或水印。`;
       } else {
         input = await resolveImageInput(args?.image, '真人参考图');
         prompt = `将参考照片中的真人转换为明显的非真人艺术角色，风格：${style}。保留服装、发型、姿态、构图和场景关系，使用清晰的绘画或动画材质与造型，不要输出摄影、写实皮肤或看起来仍是真人照片的画面。不添加文字。`;

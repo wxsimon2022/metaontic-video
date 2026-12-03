@@ -20,13 +20,14 @@ catch (error) { throw new Error(`V8.6 test bundle load failed: ${error.name}: ${
 const positiveExamples=api.cinematicLibrary.filter(item=>item.exampleType!=='negative');
 const negativeExamples=api.cinematicLibrary.filter(item=>item.exampleType==='negative');
 
-test('V8.6 provides 30 authored core examples, 10 reusable skill examples and 30 reviewed negative patterns', () => {
-  assert.equal(positiveExamples.length,40);
-  assert.equal(positiveExamples.filter(item=>item.id.startsWith('core-')).length,30);
+test('V8.6 provides 35 authored core examples, 10 reusable skill examples and 30 reviewed negative patterns', () => {
+  assert.equal(positiveExamples.length,45);
+  assert.equal(positiveExamples.filter(item=>item.id.startsWith('core-')).length,35);
   assert.equal(positiveExamples.filter(item=>item.id.startsWith('skill-')).length,10);
+  assert.equal(positiveExamples.filter(item=>item.genre==='product-ad'||item.genre==='commercial').length,14);
   assert.equal(negativeExamples.length,30);
-  assert.equal(api.cinematicLibrary.length,70);
-  assert.equal(new Set(api.cinematicLibrary.map(item=>item.id)).size,70);
+  assert.equal(api.cinematicLibrary.length,75);
+  assert.equal(new Set(api.cinematicLibrary.map(item=>item.id)).size,75);
   assert.deepEqual(api.validateLibrary(),[]);
   assert.deepEqual(api.validateCreativeExamples(api.cinematicLibrary),[]);
   assert.ok(positiveExamples.every(item=>item.source==='original-authored'&&item.validationStatus==='REVIEWED'));
