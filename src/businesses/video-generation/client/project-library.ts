@@ -31,7 +31,7 @@ export function createProjectLibrary({ h, t }: any) {
         onError:event => { event.currentTarget.hidden = true; } }) : null);
   }
 
-  function ProjectItem({ row, active, selectProject }: any) {
+  function ProjectItem({ row, active, selectProject, openConversation }: any) {
     const date = new Date(row.updatedAt);
     const time = row.updatedAt > 0 && Number.isFinite(date.getTime())
       ? h('time', { dateTime:date.toISOString() }, dateFormat.format(date)) : null;
@@ -42,11 +42,13 @@ export function createProjectLibrary({ h, t }: any) {
       h('span', { className:'mov-project-copy' },
         h('strong', { className:'mov-project-title' }, title(row)),
         h('span', { className:'mov-project-meta' }, row.workType ? h('span', null, workType(row.workType)) : null, time,
-          row.status ? h('span', { className:'mov-ws-status', 'data-status':row.status }, stateTitle(row.status)) : null))));
+          row.status ? h('span', { className:'mov-ws-status', 'data-status':row.status }, stateTitle(row.status)) : null))),
+      h('button', { type:'button', className:'mov-project-actions mov-wb-button mov-ws-icon-button mov-panel-open',
+        title:t('panelOpenConversation'), 'aria-label':t('panelOpenConversation'), onClick:() => openConversation(row.sessionId || row.id) }, icon('next')));
   }
 
   return function ProjectLibrary({ rows, search, setSearch, library, setLibrary, selected, selectProject,
-    showCreate, failed, loading, retry }: any) {
+    openConversation, showCreate, failed, loading, retry }: any) {
     const options = (key: string) => [...new Set<string>(rows.map(row => row[key]).filter(Boolean))];
     const types = options('workType').sort((a,b) => workType(a).localeCompare(workType(b)));
     const statuses = options('status').sort((a,b) => stateTitle(a).localeCompare(stateTitle(b)));
@@ -99,7 +101,7 @@ export function createProjectLibrary({ h, t }: any) {
       loading && !rows.length ? h('div', { className:'mov-ws-empty', role:'status' },
         h('span', { className:'mov-panel-spinner', 'aria-hidden':true }), t('projectLibraryLoading'))
         : filtered.length ? h('ul', { className:'mov-project-results', 'data-mode':library.mode },
-          filtered.slice(0, effective.limit).map(row => h(ProjectItem, { key:row.id, row, active:selected === row.id, selectProject })))
+          filtered.slice(0, effective.limit).map(row => h(ProjectItem, { key:row.id, row, active:selected === row.id, selectProject, openConversation })))
           : searching ? empty('search', t('panelNoMatch'), t('projectLibraryNoMatchDetail'), action(t('projectLibraryClear'), clear))
             : !failed ? empty('folder', t('panelNoProjects'), t('projectLibraryEmptyDetail'), action(t('panelNewCreation'), showCreate)) : null,
       filtered.length > effective.limit ? h('footer', { className:'mov-project-load' },
@@ -134,6 +136,9 @@ export const PROJECT_LIBRARY_CSS = `
 .mov-project-meta{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--ws-space-2);row-gap:var(--ws-space-1);font-size:var(--ws-font-caption);color:var(--home-muted)}
 .mov-project-actions:has([aria-expanded=true]){z-index:2}
 .mov-project-actions{position:absolute;right:var(--ws-space-2);bottom:var(--ws-space-2)}
+.mov-project-actions.mov-panel-open{opacity:0;color:var(--home-muted)}
+.mov-project-item:hover .mov-project-actions.mov-panel-open,.mov-project-item:focus-within .mov-project-actions.mov-panel-open{opacity:1}
+@media(hover:none){.mov-project-actions.mov-panel-open{opacity:1}}
 .mov-project-results[data-mode=list]{gap:0;border:1px solid var(--home-border);border-radius:var(--ws-radius-media);background:var(--home-surface)}
 .mov-project-results[data-mode=list] .mov-project-item{border:0;border-radius:0;background:transparent}
 .mov-project-results[data-mode=list] .mov-project-item + .mov-project-item{border-top:1px solid var(--home-border)}

@@ -173,9 +173,16 @@ export function createVideoClient(require) {
           sessions, workbenchSessions, requestWorkbench, currentSession: ctx.uiSession?.adapter?.current,
             conversation: ctx.get('uiConversation'),
             workspaces: ctx.get('workspaces'),
-            createWorkbenchSession: (workspaceId: string) => ctx.get('uiWorkspace')?.connectWorkspace?.(workspaceId, {
-              agentPreset: 'video-director',
-            }),
+            startWorkbenchSession: (workspaceId: string, prompt: string) => {
+              const workspace = ctx.get('uiWorkspace');
+              if (typeof workspace?.startSession !== 'function') throw new Error('workspace_session_unavailable');
+              workspace.startSession(workspaceId, { agentPreset: 'video-director', prompt });
+            },
+            openWorkbenchSession: (sessionId: string) => {
+              const workspace = ctx.get('uiWorkspace');
+              if (typeof workspace?.openSession !== 'function') throw new Error('workspace_session_unavailable');
+              workspace.openSession(sessionId);
+            },
             openSettings: () => ctx.get('pluginNavigation')?.openBundle(PLUGIN_PACKAGE),
             form,
             // 面板顶部的更新入口：与设置页同一套两步确认，点左侧栏的「有更新」进来就能更新。
