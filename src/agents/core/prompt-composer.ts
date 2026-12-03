@@ -4,7 +4,23 @@ import { cinematicRules } from '../contracts/cinematic-rules.js';
 import { renderExampleLessons, type ExampleQuery } from '../examples/core.js';
 
 /** Each block has an explicit owner; callers supply only the selected strategy and visual style. */
-export function composePromptRules(task: string, genre = '', style = '', profile?: ReturnType<typeof resolveCreativeProfile>, exampleContext: Partial<ExampleQuery> = {}) {
+export interface PromptCompositionOptions {
+  /** Evaluation-only ablations. Omitted sections retain production defaults. */
+  disabledSections?: Array<'cinematic' | 'genre' | 'style' | 'profile' | 'performance' | 'examples'>;
+  /** Only explicitly resolved ACTIVE local experience rules; never loads a library implicitly. */
+  activeExperienceRules?: Array<{ experienceId:string; validationStatus:string; optimizationRule:string }>;
+  experienceCharBudget?: number;
+}
+
+export function composePromptRules(task: string, genre = '', style = '', profile?: ReturnType<typeof resolveCreativeProfile>, exampleContext: Partial<ExampleQuery> = {}, options: PromptCompositionOptions = {}) {
+  const disabled = new Set(options.disabledSections || []);
+  let experienceBudget = Math.max(0, options.experienceCharBudget ?? 1200);
+  const experienceRules = (options.activeExperienceRules || []).filter(item => item.validationStatus === 'ACTIVE')
+    .map(item => `【已验证经验 ${item.experienceId}】${item.optimizationRule}`).filter(rule => {
+      if (rule.length > experienceBudget) return false;
+      experienceBudget -= rule.length;
+      return true;
+    });
   const extraSkills = ['creative', 'screenwriter', 'quick'].includes(task) ? profile?.requiredSkills : undefined;
   const selected = profile?.selected;
   const exampleRules = renderExampleLessons({
@@ -14,12 +30,13 @@ export function composePromptRules(task: string, genre = '', style = '', profile
     mood: selected?.mood?.[0] || exampleContext.mood,
   });
   return [...new Set([
-    cinematicRules(task, extraSkills),
-    genre,
-    style,
-    profile && creativeProfileRules(profile, task),
-    profile && ['screenwriter', 'character', 'storyboard', 'quick'].includes(task) && performanceForGenres(profile.genre),
-    exampleRules,
+    !disabled.has('cinematic') && cinematicRules(task, extraSkills),
+    !disabled.has('genre') && genre,
+    !disabled.has('style') && style,
+    !disabled.has('profile') && profile && creativeProfileRules(profile, task),
+    !disabled.has('performance') && profile && ['screenwriter', 'character', 'storyboard', 'quick'].includes(task) && performanceForGenres(profile.genre),
+    !disabled.has('examples') && exampleRules,
+    experienceRules.length ? `【本地适用经验】仅用于修正对应问题，不覆盖用户硬约束。\n${experienceRules.join('\n')}` : '',
   ].filter(Boolean))].join('\n');
 }
 

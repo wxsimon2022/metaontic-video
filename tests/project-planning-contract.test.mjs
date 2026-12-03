@@ -112,6 +112,29 @@ test('prepare 持久化画幅与清晰度，分镜使用项目画幅而不是脚
   assert.match(svg, /全片约 10 秒/);
 }));
 
+test('重建普通项目 prepare 会清除旧作品类型标识，脚本工具不再暴露该参数', () => withHome(async (dir) => {
+  const { exec, tool } = projectFixture(dir);
+  const prepared = await tool.execute({ action:'prepare',subjectType:'scenery',duration:10,ratio:'9:16',resolution:'480p' },exec);
+  const project=await api.readProject(prepared.projectId,exec);
+  project.planning.workType='UNRECOGNIZED_PROJECT_TYPE';
+  project.approved={scriptHash:'old'};
+  project.storyboard={path:'old.svg'};
+  await api.writeProject(project);
+
+  assert.equal(tool.parameters.properties.workType,undefined);
+  const scriptProperties=api.scriptTool(baseConfig).parameters.properties;
+  assert.equal(scriptProperties.workType,undefined);
+  assert.deepEqual([...scriptProperties.styleProfile.enum].sort(),api.availableDimensions().style_profile.map(item=>item.id).sort());
+  const validProfilePrompt=api.scriptPrompt({idea:'一段生活喜剧',totalSeconds:10,creative_profile:{genres:['comedy'],styles:['cinematic']}});
+  assert.match(validProfilePrompt,/生活喜剧|类型 comedy/u);
+  const rebuilt=await tool.execute({action:'prepare',projectId:prepared.projectId,duration:10,ratio:'9:16',resolution:'480p'},exec);
+  const saved=await api.readProject(prepared.projectId,exec);
+  assert.equal(rebuilt.status,'prepared');
+  assert.equal(Object.hasOwn(saved.planning,'workType'),false);
+  assert.equal(saved.approved,null);
+  assert.equal(saved.storyboard,null);
+}));
+
 test('普通项目拒绝超过 60 秒的 prepare', () => withHome(async (dir) => {
   const { exec, tool } = projectFixture(dir);
   await assert.rejects(() => tool.execute({ action: 'prepare', subjectType: 'scenery', duration: 61, ratio: '16:9', resolution: '480p' }, exec), /普通短片最长60秒/);
@@ -158,4 +181,25 @@ test('video_script 按项目 9:16 计划生成并通过分镜契约', () => with
   } finally {
     globalThis.fetch = oldFetch;
   }
+}));
+
+test('video_script ignores a legacy unrecognized project workType instead of forwarding it to prompt resolution', () => withHome(async (dir) => {
+  const config={...baseConfig,textModel:'mock-text'};
+  const {exec,tool}=projectFixture(dir,config);
+  const prepared=await tool.execute({action:'prepare',subjectType:'scenery',duration:10,ratio:'9:16',resolution:'480p'},exec);
+  const project=await api.readProject(prepared.projectId,exec);
+  project.planning.workType='UNRECOGNIZED_PROJECT_TYPE';
+  await api.writeProject(project);
+  const originalFetch=globalThis.fetch;
+  let request;
+  try {
+    globalThis.fetch=async(_url,options)=>{
+      request=JSON.parse(options.body);
+      return Response.json({model:'mock-text',choices:[{message:{content:scriptTable('| 1 | 河岸水波 | 10秒 |')},finish_reason:'stop'}]});
+    };
+    const result=await api.scriptTool(config).execute({projectId:prepared.projectId,idea:'只观察河岸水波'},exec);
+    assert.equal(result.truncated,false);
+    assert.doesNotMatch(JSON.stringify(request.messages),/UNRECOGNIZED_PROJECT_TYPE/);
+    assert.doesNotMatch(JSON.stringify(request.messages),/【作品类型 UNRECOGNIZED_PROJECT_TYPE】/);
+  } finally { globalThis.fetch=originalFetch; }
 }));

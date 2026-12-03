@@ -30,6 +30,7 @@ import { preflightGate } from './workflow/approval.js';
 import { ffmpegInstallOptions } from './media/ffmpeg.js';
 import { isManualKey, connectionLabel } from './providers/connection.js';
 import { scriptTool } from './tools/video-script.js';
+import { evaluationTool } from '../../agents/evaluation/tool.js';
 
 
 /**
@@ -83,6 +84,9 @@ function applyVideoBusiness(runtime: BusinessRuntime) {
   // 雪藏功能：默认不注册，不进入对外技能和提示词，仅供内部显式启用。
   if (process.env.METAONTIC_VIDEO_INTERNAL_HYPERFRAMES === '1') {
     runtime.defer(register(jsonSafeTool(hyperframesTool(config, deps))));
+  }
+  if (process.env.METAONTIC_VIDEO_INTERNAL_EVALUATION === '1') {
+    runtime.defer(register(jsonSafeTool(evaluationTool())));
   }
   // 配置工具依赖宿主的 settings 服务；没有该服务时插件其余功能照常可用。
   const cleanup = ctx.inject(['settings'], settingsCtx =>
