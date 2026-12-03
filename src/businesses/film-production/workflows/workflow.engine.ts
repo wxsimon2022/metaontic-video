@@ -1,3 +1,4 @@
+import { assertSeedancePrompt, compileSeedancePrompt } from '../../video-generation/providers/seedance-prompt.js';
 import { resolveCreativeProfile } from '../../../agents/core/creative-profile.js';
 import { chapterTask } from '../chapters/chapter.service.js';
 import { promptMetrics, boundedTask, scopedInputs } from '../roles/context.composer.js';
@@ -73,7 +74,19 @@ export function compileProduction(state: any, plan: any[], ratio: string, resolu
     const covered=shots.filter(s=>s.start_ms<end && s.end_ms>start);
     if(state.schema_version==='3.1.0' && covered.some(s=>s.start_ms<start||s.end_ms>end)) throw Error('SHOT_SPLIT_REQUIRES_STORYBOARD_REVISION');
     if(!independent && state.schema_version==='3.1.0' && new Set(covered.map(s=>s.location_id)).size>1) throw Error('MULTI_LOCATION_SEGMENT_REQUIRES_REPLAN');
-    const prompt=covered.map(s=>`[${Math.max(start,s.start_ms)-start}–${Math.min(end,s.end_ms)-start}ms] ${prompts.find(p=>p.shot_id===s.shot_id).prompt}`).join('\n');
+    const events=covered.map(s=>`[${Math.max(start,s.start_ms)-start}–${Math.min(end,s.end_ms)-start}ms] ${prompts.find(p=>p.shot_id===s.shot_id).prompt}`).join('\n');
+    const constraints = [...new Set<string>((spec?.hard_constraints || []).filter(value => typeof value === 'string' && value.trim()))]
+      .filter(value => !events.includes(value));
+    const prompt = constraints.length && events
+      ? events + '\n【已批准项目约束】只应用本段相关要求，不提前重演其他段事件。\n' + constraints.join('\n')
+      : events;
+    if (state.schema_version === '3.1.0' && events && capabilities?.seedance_family) {
+      const mode = part.kind === 'extend' ? 'extend' : 'generate';
+      assertSeedancePrompt(compileSeedancePrompt({
+        model: capabilities.model_name, mode, creativeIntent: prompt, seconds: part.seconds, ratio, resolution,
+        generateAudio: true, referenceAssets: mode === 'extend' ? ['reference_video'] : [],
+      }));
+    }
     const result={index:index+1,start_ms:start,end_ms:end,shot_ids:covered.map(s=>s.shot_id),prompt};start=end;return result;
   });
   if (start!==state.duration_ms || segments.some(s=>!s.prompt)) throw Error('PRODUCTION_DURATION_MISMATCH');

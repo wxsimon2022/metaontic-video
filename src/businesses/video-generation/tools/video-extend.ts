@@ -273,7 +273,7 @@ export function extendTool(liveConfig, deps, ctx) {
           characterReferences: state.characterReferences,
         }),
         buildStep: async ({ step, state }) => {
-          const { body, seconds } = buildRequestBody(config, {
+          const { body, seconds, notes: validationNotes } = buildRequestBody(config, {
             ...lastOptions,
             ...args,
             characterReferences: state.characterReferences,
@@ -283,6 +283,7 @@ export function extendTool(liveConfig, deps, ctx) {
             direction,
             wording,
           }, state.referenceUrl);
+          notes.push(...validationNotes);
           return { body, seconds };
         },
         advanceCursor: (cursor, seconds) => {

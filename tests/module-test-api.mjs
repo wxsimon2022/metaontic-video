@@ -13,6 +13,7 @@ export * from './src/platform/migration/bundle-host.ts';
 export * from './src/platform/migration/bundle-inventory.ts';
 export * from './src/platform/migration/bundle-identity.ts';
 export * from './src/businesses/video-generation/providers/text.ts';
+export * from './src/businesses/video-generation/providers/seedance-prompt.ts';
 export * from './src/businesses/film-production/profiles/index.ts';
 export {projectTool} from './src/businesses/video-generation/tools/video-project.ts';
 export {scriptTool} from './src/businesses/video-generation/tools/video-script.ts';

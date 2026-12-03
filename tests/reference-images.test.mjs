@@ -13,7 +13,8 @@ function harness() {
     isVolcengine: config => config.connectionMode === 'volcengine',
     ref: (config, key, fallback) => config[key] ?? fallback,
     imageTargetSize: () => null,
-    buildGenerationPrompt: ({ prompt }) => prompt,
+    compileSeedancePrompt: api.compileSeedancePrompt,
+    assertSeedancePrompt: api.assertSeedancePrompt,
     parseExtraParams: config => config.extraParams ?? {},
     resolveImageInput: async (value, label) => {
       resolved.push({ value, label });

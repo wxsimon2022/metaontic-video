@@ -1,3 +1,4 @@
+import { compileSeedancePrompt, seedanceRatioNotice } from '../providers/seedance-prompt.js';
 import { estimateSegmentCosts } from '../tools/video-estimate.js';
 import { characterChoiceGate } from './character-choice.js';
 /** workflow/approval：从宿主入口拆出的独立职责模块。 */
@@ -187,6 +188,7 @@ export async function preflightGate(ctx, config, exec) {
   let effectiveArgs = rawArgs;
   // 续做入口就是「每段确认」那一关：这一步拿到暂停记录里的进度，确认框才说得清是第几段。
   let resumeSegment = null;
+  let savedBody = false;
   if (resumeDirOf(rawArgs.resume)) {
     try {
       const saved = await readPauseFile(resumeDirOf(rawArgs.resume));
@@ -196,6 +198,7 @@ export async function preflightGate(ctx, config, exec) {
         return { kind: 'ask', reason: '请确认已看过转换后的全部图片，图片已呈现非真人风格且符合要求，并同意使用这些图片重试视频一次。视频重试按实际调用计费；图片不合适请拒绝，插件不会自动重画。' };
       }
 
+      savedBody = Boolean(saved.operationState?.[Number(saved.done) || 0]?.originalBody);
       effectiveArgs = await estimateArgsFor(config, exec.name, rawArgs);
       const remaining = effectiveArgs.remainingPlan;
       if (remaining?.length === 0) return { kind: 'allow' };
@@ -258,13 +261,32 @@ export async function preflightGate(ctx, config, exec) {
       costZh = `本段基础估价约¥${measured.segments[0].cny.toFixed(4)}，剩余计划${plan.length}段合计约¥${measured.cny.toFixed(4)}（价目日期${measured.priceDate}，倍率1，最低用量补足未计入）`;
       costEn = `This segment ~CNY ${measured.segments[0].cny.toFixed(4)}; remaining ${plan.length} segments ~CNY ${measured.cny.toFixed(4)} (base estimate, multiplier 1; minimum billing excluded)`;
     } catch (error) { costZh = `无法可靠估价（${error?.message || error}）`; costEn = 'A reliable cost estimate is unavailable'; }
+    const nextIndex = resumeSegment?.done ?? 0;
+    const nextFrame = effectiveArgs.shotFrames?.[nextIndex];
+    const isExtension = plan[0]?.kind === 'extend' || exec.name === 'video_extend';
+    const mode = isExtension ? 'extend' : 'generate';
+    const model = resolveModel(config);
+    const firstFrame = Boolean(nextFrame?.firstFrameUrl || effectiveArgs.firstFrameUrl);
+    const ratioNotice = seedanceRatioNotice(model, ratio, mode, firstFrame);
+    const nextPrompt = effectiveArgs.segmentPrompts?.[nextIndex] || effectiveArgs.prompt;
+    let validationNotice = '';
+    if (!savedBody && typeof nextPrompt === 'string' && Number.isInteger(plan[0]?.seconds)) {
+      const compiled = compileSeedancePrompt({
+        model, mode, creativeIntent: nextPrompt, seconds: plan[0].seconds, ratio, resolution, generateAudio: audio,
+        referenceAssets: isExtension ? ['reference_video'] : firstFrame ? ['first_frame'] : [],
+      });
+      const error = compiled.issues.find(issue => issue.level === 'ERROR');
+      if (error) return { kind: 'deny', reason: error.message };
+      validationNotice = compiled.issues.filter(issue => issue.level === 'WARNING' && issue.code !== 'SEEDANCE_ADAPTIVE_RATIO')
+        .map(issue => issue.message).join('');
+    }
     const summary = `${effectiveArgs.productionStrategy==='independent_shots'?'独立镜头生成，每镜计费、人物一致性需参考图；':'连续续拍；'}${resolveModel(config)} · ${ratio} · ${resolution} · ${audio ? '有音频' : '无音频'} · 本段${plan[0]?.seconds ?? '未知'}秒 · 剩余${plan.map(s => s.seconds).join('+')}秒`;
     return {
       kind: 'ask',
-      reason: `${resumeLead?.zh || ''}制作确认：${connectionLabel(config)} ${summary}；${costZh}。按当前 API密钥在渠道的实际用量计费。`,
+      reason: `${resumeLead?.zh || ''}制作确认：${connectionLabel(config)} ${summary}；${costZh}。按当前 API密钥在渠道的实际用量计费。${ratioNotice}${validationNotice}`,
       displayReason: {
-        zh: `${resumeLead?.zh || ''}${summary}；${costZh}。图片及重做另计，按当前 API密钥在渠道的实际用量计费。点「允许」开始本段制作，拒绝则保留已有成果。`,
-        en: `${resumeLead?.en || ''}${summary}. ${costEn}. Images and retries cost extra; billed by actual usage. Allow to start this segment; reject to keep existing results.`,
+        zh: `${resumeLead?.zh || ''}${summary}；${costZh}。图片及重做另计，按当前 API密钥在渠道的实际用量计费。点「允许」开始本段制作，拒绝则保留已有成果。${ratioNotice}${validationNotice}`,
+        en: `${resumeLead?.en || ''}${summary}. ${costEn}. Images and retries cost extra; billed by actual usage. Allow to start this segment; reject to keep existing results.${ratioNotice ? ' Seedance 2.5 requires adaptive aspect ratio for this task. Output inherits the source, so the target ratio is not guaranteed.' : ''}${validationNotice ? ' Review prompt validation warnings before allowing this request.' : ''}`,
       },
     };
   }

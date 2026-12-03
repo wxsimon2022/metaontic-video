@@ -54,6 +54,7 @@ test('compose all five axes with bounded selections, traceable version and no in
   assert.equal(legacy.richness, 'deep');
   assert.equal(api.resolveCreativeProfile(undefined).richness, 'standard');
   assert.equal(api.resolveCreativeProfile(undefined).genre[0], 'free');
+  assert.deepEqual(api.resolveCreativeProfile(undefined, { workType: 'DOCUMENTARY' }).genre, ['DOCUMENTARY']);
   assert.equal(api.CREATIVE_PROFILE_OPTIONS.genres.length, 18);
 });
 

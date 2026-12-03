@@ -31,6 +31,8 @@ function harness({ serviceAvailable = true } = {}) {
   const mocks = {estimateArgsFor:context.estimateArgsFor, ffmpegConsentGate:context.ffmpegConsentGate};
   context.RELAY_PRESET = context.relayPreset();
   context.resolveResolution = api.resolveResolution;
+  context.seedanceRatioNotice = api.seedanceRatioNotice;
+  context.compileSeedancePrompt = api.compileSeedancePrompt;
   vm.runInContext(source,context);
   Object.assign(context,mocks);
   return context;

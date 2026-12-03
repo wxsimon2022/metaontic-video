@@ -97,7 +97,7 @@ export function videoTool(liveConfig, deps, ctx) {
             '可选：人物形象 / 主体参考图（每项是公网 URL、base64（data URI 或纯 base64）、本机图片路径，'
             + '或 `latest` / `latest:2` 这种「用户最近上传的图片」简写）。'
             + '想把某个人的长相、发型、服装固定下来时用它，图片以 role=reference_image 传给上游。'
-            + '三种接入方式均按顺序提交全部参考图：2.0最多9张、2.5最多30张，不能与首尾帧混用；中转需支持原生content角色格式。C火山直连另支持asset://素材。'
+            + '三种接入方式均按顺序提交全部参考图：2.0最多9张、2.5最多30张、2.5 flash最多10张，不能与首尾帧混用；中转需支持原生content角色格式。C火山直连另支持asset://素材。'
             + '本地图片单张不超过 8 MB，支持 jpg/jpeg/png/webp/bmp/gif/tiff。',
         },
         segmentSeconds: {
@@ -120,7 +120,7 @@ export function videoTool(liveConfig, deps, ctx) {
         ratio: {
           type: 'string',
           enum: ['16:9', '9:16', '4:3', '3:4', '1:1', 'adaptive'],
-          description: '画面比例；seedance 2.5 延长时会自动改用 adaptive。',
+          description: '目标画面比例；Seedance 2.5 首帧、首尾帧及续拍时上游必用 adaptive，随首帧或原视频比例，费用确认会提示。',
         },
         generateAudio: {
           type: 'boolean',
@@ -330,7 +330,9 @@ export function videoTool(liveConfig, deps, ctx) {
               notes.push(...generated.notes);
           }
           else {
-            ({ body, seconds } = buildRequestBody(config, stepArgs, state.referenceUrl));
+            const extension = buildRequestBody(config, stepArgs, state.referenceUrl);
+            ({ body, seconds } = extension);
+            notes.push(...extension.notes);
           }
           return { body, seconds };
         },

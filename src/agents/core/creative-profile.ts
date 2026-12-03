@@ -35,8 +35,8 @@ function selections(input: unknown): Selection {
 }
 
 const legacyGenres: Record<string, string> = {
-  DRAMA: 'short_drama', COMEDY: 'comedy', COMMERCIAL: 'product_sales',
-  DOCUMENTARY: 'rural_documentary', PROMOTIONAL: 'landscape_promo', LIFESTYLE: 'free',
+  DRAMA: 'short_drama', COMEDY: 'comedy', COMMERCIAL: 'commercial_ad',
+  DOCUMENTARY: 'DOCUMENTARY', PROMOTIONAL: 'PROMOTIONAL', LIFESTYLE: 'LIFESTYLE',
 };
 
 export function resolveCreativeProfile(input: unknown, context: {

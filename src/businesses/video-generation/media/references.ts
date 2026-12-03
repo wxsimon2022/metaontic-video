@@ -8,6 +8,7 @@ import { stat, mkdir, rename, rm, open, readdir, readFile } from 'node:fs/promis
 import { probeMedia, runProcess, resolveBinary } from './ffmpeg.js';
 import { uniqueSuffix } from '../utils/files.js';
 import { isOmniExtendModel } from '../providers/connection.js';
+import { videoCapabilities } from '../providers/capabilities.js';
 
 /** 允许上传的图片类型：扩展名 → MIME。 */
 const IMAGE_EXT_TO_MIME = {
@@ -369,7 +370,7 @@ export function validateImageRoles(args, model) {
   if (refs.length && (args.firstFrameUrl || args.lastFrameUrl)) {
     throw new Error('首尾帧与参考图模式互斥，请选择一种；如需组合，用参考图模式并在提示词指定首尾画面。');
   }
-  const limit = isOmniExtendModel(model) ? 30 : 9;
+  const limit = videoCapabilities(model).reference_image_limit ?? (isOmniExtendModel(model) ? 30 : 9);
   if (refs.length > limit) throw new Error(`当前模型最多支持 ${limit} 张参考图。`);
   if (refs.some((value) => typeof value !== 'string' || !value.trim())) throw new Error('每张参考图必须是非空字符串。');
   return { refs, limit };

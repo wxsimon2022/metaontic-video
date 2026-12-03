@@ -7,7 +7,7 @@ import { resolveModel, parseExtraParams, isOmniExtendModel, isVolcengine, snapsh
 import { clampInteger } from '../../../shared/utils/validation.js';
 import { MIN_SEGMENT_SECONDS, ref, resolveResolution } from '../config.js';
 import { modelMaxSeconds } from '../workflow/planning.js';
-import { buildExtensionPrompt, buildGenerationPrompt } from '../prompts/generation.js';
+import { assertSeedancePrompt, compileSeedancePrompt, type VideoPromptSpecification } from './seedance-prompt.js';
 import { validateImageRoles, imageTargetSize, resolveImageInput } from '../media/references.js';
 import { type TaskResult } from './types.js';
 import { waitForCompletion } from './transport.js';
@@ -42,24 +42,26 @@ export function buildRequestBody(config, args, referenceVideoUrl) {
   const direction = args.direction === 'forward' ? 'forward' : 'backward';
   const wording = args.wording === 'after' ? 'after' : 'extend';
 
-  const content = [
-    { type: 'text', text: buildExtensionPrompt({ prompt, seconds, startAt, mode, direction, wording, transitionDescription: args.transitionDescription, generateAudio: args.generateAudio ?? ref(config, 'generateAudio', true) }) },
-    { type: 'video_url', video_url: { url: referenceVideoUrl }, role: 'reference_video' },
-    ...(args.characterReferences || []).map(item => ({ type: 'image_url', image_url: { url: item.image_url.url }, role: 'reference_image' })),
-  ];
-  if (args.characterReferences?.length) {
-    content[0].text = `固定主体外观以图片1至图片${args.characterReferences.length}中的最初角色设定为准，保持对应主体的面部、发型、服饰与体型；图片仅约束主体外观，不重演图片中的动作或强制恢复其背景。视频1负责本段动作、机位与声音衔接。\n${content[0].text}`;
-  }
-
+  const ratio = args.ratio || ref(config, 'ratio', 'adaptive');
+  const resolution = resolveResolution(config, args);
+  const generateAudio = args.generateAudio ?? ref(config, 'generateAudio', true);
+  const characters = args.characterReferences || [];
+  const compiled = compileSeedancePrompt({
+    model, mode: 'extend', creativeIntent: prompt, seconds, ratio, resolution, generateAudio,
+    referenceAssets: ['reference_video', ...characters.map(() => 'reference_image' as const)],
+    startAt, transitionMode: mode, direction, wording, transitionDescription: args.transitionDescription,
+  });
+  assertSeedancePrompt(compiled);
   const body = { ...parseExtraParams(config) };
   body.model = model;
-  body.content = content;
   body.duration = seconds;
-  body.ratio = args.ratio || ref(config, 'ratio', 'adaptive');
-
-  body.resolution = resolveResolution(config, args);
-
-  const generateAudio = args.generateAudio ?? ref(config, 'generateAudio', true);
+  body.ratio = compiled.requestRatio;
+  body.resolution = resolution;
+  body.content = [
+    { type: 'text', text: compiled.prompt },
+    { type: 'video_url', video_url: { url: referenceVideoUrl }, role: 'reference_video' },
+    ...characters.map(item => ({ type: 'image_url', image_url: { url: item.image_url.url }, role: 'reference_image' })),
+  ];
   if (typeof generateAudio === 'boolean') body.generate_audio = generateAudio;
 
   const watermark = args.watermark ?? ref(config, 'watermark', false);
@@ -70,10 +72,9 @@ export function buildRequestBody(config, args, referenceVideoUrl) {
   if (args.seed != null && Number.isFinite(Number(args.seed))) body.seed = Number(args.seed);
 
   if (isOmniExtendModel(model)) {
-    body.ratio = 'adaptive';
     body.omni_reference_task_type = 'extend';
   }
-  return { body, seconds };
+  return { body, seconds, notes: compiled.issues.filter(issue => issue.level === 'WARNING').map(issue => issue.message) };
 }
 
 export async function buildGenerationBody(config, args, seconds, options: { signal?: AbortSignal } = {}) {
@@ -83,12 +84,21 @@ export async function buildGenerationBody(config, args, seconds, options: { sign
   const frameSize = imageTargetSize(ratio);
   const fit = frameSize ? { size: frameSize, config, signal: options.signal } : null;
 
-  // 文本项 + 可选图片，形状由上游决定，这里只保证顺序与字段名
-  const content: Array<Record<string, unknown>> = [
-    { type: 'text', text: buildGenerationPrompt({ prompt, seconds, model: resolveModel(config), generateAudio: args.generateAudio ?? ref(config, 'generateAudio', true), hasImageReference: Boolean(args.firstFrameUrl || args.lastFrameUrl || refs.length) }) },
-  ];
+  const model = resolveModel(config);
+  const resolution = resolveResolution(config, args);
+  const generateAudio = args.generateAudio ?? ref(config, 'generateAudio', true);
+  const assets: VideoPromptSpecification['referenceAssets'] = [];
+  if (String(args.firstFrameUrl ?? '').trim()) assets.push('first_frame');
+  if (String(args.lastFrameUrl ?? '').trim()) assets.push('last_frame');
+  for (const _ of refs) assets.push('reference_image');
+  const compiled = compileSeedancePrompt({
+    model, mode: 'generate', creativeIntent: prompt, seconds, ratio, resolution, generateAudio, referenceAssets: assets,
+  });
+  assertSeedancePrompt(compiled);
+  // Asset resolution starts only after local prompt and parameter validation.
+  const content: Array<Record<string, unknown>> = [{ type: 'text', text: compiled.prompt }];
   const images = [];
-  const notes: string[] = [];
+  const notes = compiled.issues.filter(issue => issue.level === 'WARNING').map(issue => issue.message);
 
   const addImage = async (value, role, label) => {
     const resolved = isVolcengine(config) && /^asset:\/\//.test(String(value))
@@ -114,14 +124,12 @@ export async function buildGenerationBody(config, args, seconds, options: { sign
   }
 
   const body = { ...parseExtraParams(config) };
-  body.model = resolveModel(config);
+  body.model = model;
   body.content = content;
   body.duration = seconds;
-  body.ratio = isOmniExtendModel(body.model) && content.some((item) => item.role === 'first_frame' || item.role === 'last_frame') ? 'adaptive' : ratio;
+  body.ratio = compiled.requestRatio;
+  body.resolution = resolution;
 
-  body.resolution = resolveResolution(config, args);
-
-  const generateAudio = args.generateAudio ?? ref(config, 'generateAudio', true);
   if (typeof generateAudio === 'boolean') body.generate_audio = generateAudio;
 
   const watermark = args.watermark ?? ref(config, 'watermark', false);
