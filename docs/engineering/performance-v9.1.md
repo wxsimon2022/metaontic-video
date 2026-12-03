@@ -8,7 +8,7 @@
 
 | 指标 | 本轮结果 | 口径 |
 |---|---:|---|
-| 自动化测试 | 938 通过，0 失败 | `node --test tests/*.test.mjs`；Mock/本地逻辑验证 |
+| 自动化测试 | 939 通过，0 失败 | `node --test tests/*.test.mjs`；Mock/本地逻辑验证 |
 | typecheck 与构建 | 通过 | `npm run build` |
 | npm 包 | 4.6.2；918,910 B 压缩、2,158,961 B 解包、38 个文件 | 最终 `npm pack --dry-run --json`；不是旧版对照实验 |
 | 构建产物 | `dist/index.js` 987,342 B；`dist/client.js` 910,324 B | 本轮最终构建后文件大小 |
@@ -48,10 +48,10 @@
 
 - `npm run typecheck`：通过。
 - `npm run build`：通过。
-- `node --test tests/*.test.mjs`：938 项通过，0 失败。
+- `node --test tests/*.test.mjs`：939 项通过，0 失败。
 - `git diff --check`：通过。
 - `npm pack --pack-destination /private/tmp`：通过；包内不包含本地说明书/PDF/配图。
-- `npm run install:local -- desktop`：通过，安装到本机 DSH desktop profile；安装脚本验证版本 4.6.2、构建 ID `fa3930fdb49a` 和构建文件哈希。
+- `npm run install:local -- desktop`：通过，安装到本机 DSH desktop profile；最终提示词更新后安装脚本验证版本 4.6.2、构建 ID `4cacdebede6b` 和构建文件哈希。
 - 未改版本号、`releaseNotes`、标签或远端；未发布。
 - 磁盘安装哈希不代表正在运行的 Harness 已热替换；当前无可用宿主信号确认运行时加载状态。按项目开发约定，只有 Harness 明确返回 `restart-required` 或确证不支持热加载时才提示重启。
 
