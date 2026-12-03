@@ -1,0 +1,1221 @@
+{
+  "version": "8.3.0",
+  "scope": "本地编译与校验，未调用模型；被阻断的方案没有可提交的提示词。",
+  "cases": [
+    {
+      "id": "five-second-product",
+      "originalInput": "玻璃瓶留在同一位置，固定近景，侧光沿瓶肩移过，标签保持清晰。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "玻璃瓶留在同一位置，固定近景，侧光沿瓶肩移过，标签保持清晰。",
+            "seconds": 5,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": []
+          },
+          "before": "生成 5 秒视频。\n玻璃瓶留在同一位置，固定近景，侧光沿瓶肩移过，标签保持清晰。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": "生成 5 秒视频。\n玻璃瓶留在同一位置，固定近景，侧光沿瓶肩移过，标签保持清晰。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 5,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [],
+          "findings": [],
+          "promptChanged": false,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "dog-run",
+      "originalInput": "同一只小狗沿院内石板路跑到门边停稳。机位平移跟随，只有脚步和环境声，无对白。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "同一只小狗沿院内石板路跑到门边停稳。机位平移跟随，只有脚步和环境声，无对白。",
+            "seconds": 10,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": []
+          },
+          "before": "生成 10 秒视频。\n同一只小狗沿院内石板路跑到门边停稳。机位平移跟随，只有脚步和环境声，无对白。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n仅执行已审核的声音安排；无对白时不新增人声，环境声与配乐按原方案。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": "生成 10 秒视频。\n同一只小狗沿院内石板路跑到门边停稳。机位平移跟随，只有脚步和环境声，无对白。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n仅执行已审核的声音安排；无对白时不新增人声，环境声与配乐按原方案。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 10,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [],
+          "findings": [],
+          "promptChanged": false,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "rural-comedy",
+      "originalInput": "[0–7000ms] 两位老人听到木凳响，互看一眼。\n[7000–15000ms] 一人抬手指椅子，另一人起身发现响声来自自己。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "[0–7000ms] 两位老人听到木凳响，互看一眼。\n[7000–15000ms] 一人抬手指椅子，另一人起身发现响声来自自己。",
+            "seconds": 15,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": []
+          },
+          "before": "生成 15 秒视频。\n[0–7000ms] 两位老人听到木凳响，互看一眼。\n[7000–15000ms] 一人抬手指椅子，另一人起身发现响声来自自己。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": "生成 15 秒视频。\n镜头1： 两位老人听到木凳响，互看一眼。\n镜头2： 一人抬手指椅子，另一人起身发现响声来自自己。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 15,
+            "explicitRanges": [
+              {
+                "start": 0,
+                "end": 7000
+              },
+              {
+                "start": 7000,
+                "end": 15000
+              }
+            ],
+            "status": "CHECKED"
+          },
+          "actionCheck": [],
+          "findings": [],
+          "promptChanged": true,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "couple",
+      "originalInput": "妻子：“汤快凉了。”\n丈夫：“我给你盛一碗。”\n分先后说完，两人保留动作和停顿。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "妻子：“汤快凉了。”\n丈夫：“我给你盛一碗。”\n分先后说完，两人保留动作和停顿。",
+            "seconds": 15,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": []
+          },
+          "before": "生成 15 秒视频。\n妻子：“汤快凉了。”\n丈夫：“我给你盛一碗。”\n分先后说完，两人保留动作和停顿。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": "生成 15 秒视频。\n妻子：“汤快凉了。”\n丈夫：“我给你盛一碗。”\n分先后说完，两人保留动作和停顿。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 15,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [],
+          "findings": [],
+          "promptChanged": false,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "sales",
+      "originalInput": "展示350毫升保温杯开盖、盛水与关盖的过程，不编造保温数据。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "展示350毫升保温杯开盖、盛水与关盖的过程，不编造保温数据。",
+            "seconds": 15,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": [],
+            "lockedConstraints": [
+              "禁止虚构保温时间。"
+            ]
+          },
+          "before": "生成 15 秒视频。\n展示350毫升保温杯开盖、盛水与关盖的过程，不编造保温数据。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": "生成 15 秒视频。\n展示350毫升保温杯开盖、盛水与关盖的过程，不编造保温数据。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。\n禁止虚构保温时间。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 15,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [],
+          "findings": [],
+          "promptChanged": true,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "mandarin",
+      "originalInput": "讲述人：“今天，我只讲一件事。”\n标准普通话，固定中景，话后停顿，不添加字幕。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "讲述人：“今天，我只讲一件事。”\n标准普通话，固定中景，话后停顿，不添加字幕。",
+            "seconds": 15,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": []
+          },
+          "before": "生成 15 秒视频。\n讲述人：“今天，我只讲一件事。”\n标准普通话，固定中景，话后停顿，不添加字幕。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": "生成 15 秒视频。\n讲述人：“今天，我只讲一件事。”\n标准普通话，固定中景，话后停顿，不添加字幕。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 15,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [],
+          "findings": [],
+          "promptChanged": false,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "oasis",
+      "originalInput": "从沙丘边缘沿真实河道缓慢升高，从前景沙脊过渡到绿洲全貌。无建筑。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "从沙丘边缘沿真实河道缓慢升高，从前景沙脊过渡到绿洲全貌。无建筑。",
+            "seconds": 15,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": []
+          },
+          "before": "生成 15 秒视频。\n从沙丘边缘沿真实河道缓慢升高，从前景沙脊过渡到绿洲全貌。无建筑。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": "生成 15 秒视频。\n从沙丘边缘沿真实河道缓慢升高，从前景沙脊过渡到绿洲全貌。无建筑。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 15,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [],
+          "findings": [],
+          "promptChanged": false,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "dance-reference",
+      "originalInput": "参考图的人原地两步重心转换再停稳，保持外貌、服装和全身构图。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-5-260628",
+            "mode": "generate",
+            "creativeIntent": "参考图的人原地两步重心转换再停稳，保持外貌、服装和全身构图。",
+            "seconds": 15,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": [
+              "first_frame"
+            ]
+          },
+          "before": "生成 15 秒视频。\n参考图的人原地两步重心转换再停稳，保持外貌、服装和全身构图。\n按本段事件顺序推进；如有时间区间，以本段0秒为起点，区间连续，不遗漏停顿与反应时间。\n以已指定参考画面为视觉锚点，按明确的素材角色与动作要求执行；保持已确定的主体外观，只描述实际变化的动作、环境与摄影机。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": "生成 15 秒视频。\n参考图的人原地两步重心转换再停稳，保持外貌、服装和全身构图。\n按本段事件顺序推进；如有时间区间，以本段0秒为起点，区间连续，不遗漏停顿与反应时间。\n以已指定参考画面为视觉锚点，按明确的素材角色与动作要求执行；保持已确定的主体外观，只描述实际变化的动作、环境与摄影机。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-5-260628",
+              "seedance_family": "2.5",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 30000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 30,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "adaptive"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 15,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [],
+          "findings": [
+            {
+              "level": "WARNING",
+              "code": "SEEDANCE_ADAPTIVE_RATIO",
+              "message": "Seedance 2.5 此任务必须提交 adaptive，输出比例继承首帧或原视频，不能保证等于目标画幅。"
+            }
+          ],
+          "promptChanged": false,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "product-reference",
+      "originalInput": "图片1保持产品包装，图片2仅约束场景；瓶身转动少量角度后停住。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "图片1保持产品包装，图片2仅约束场景；瓶身转动少量角度后停住。",
+            "seconds": 15,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": [
+              "reference_image",
+              "reference_image"
+            ]
+          },
+          "before": "生成 15 秒视频。\n图片1保持产品包装，图片2仅约束场景；瓶身转动少量角度后停住。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n以已指定参考画面为视觉锚点，按明确的素材角色与动作要求执行；保持已确定的主体外观，只描述实际变化的动作、环境与摄影机。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": "生成 15 秒视频。\n图片1保持产品包装，图片2仅约束场景；瓶身转动少量角度后停住。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n以已指定参考画面为视觉锚点，按明确的素材角色与动作要求执行；保持已确定的主体外观，只描述实际变化的动作、环境与摄影机。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 15,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [],
+          "findings": [],
+          "promptChanged": false,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "three-speakers",
+      "originalInput": "阿杰说{等一下。}\n小叶说{门开了。}\n老人说{让它开着。}\n他们按顺序说话，结束后保留反应。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "阿杰说{等一下。}\n小叶说{门开了。}\n老人说{让它开着。}\n他们按顺序说话，结束后保留反应。",
+            "seconds": 15,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": []
+          },
+          "before": "生成 15 秒视频。\n阿杰说{等一下。}\n小叶说{门开了。}\n老人说{让它开着。}\n他们按顺序说话，结束后保留反应。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": "生成 15 秒视频。\n阿杰说{等一下。}\n小叶说{门开了。}\n老人说{让它开着。}\n他们按顺序说话，结束后保留反应。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 15,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [],
+          "findings": [],
+          "promptChanged": false,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "overlong-dialogue",
+      "originalInput": "人物说{今天我们邀请所有伙伴来到院子里看看这把祖父留下来的木椅是怎样被重新修好的。}",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "人物说{今天我们邀请所有伙伴来到院子里看看这把祖父留下来的木椅是怎样被重新修好的。}",
+            "seconds": 5,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": []
+          },
+          "before": "生成 5 秒视频。\n人物说{今天我们邀请所有伙伴来到院子里看看这把祖父留下来的木椅是怎样被重新修好的。}\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": null,
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 5,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [],
+          "findings": [
+            {
+              "level": "ERROR",
+              "code": "SEEDANCE_DIALOGUE_BUDGET",
+              "message": "本段原台词按自然中文口速初估明显超时。请由用户选择延长或精简原话，未自动删词。"
+            }
+          ],
+          "promptChanged": false,
+          "status": "LOCAL_BLOCKED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "complex-action",
+      "originalInput": "【动作】一边提篮子一边用同只手推门。\n【动作】转身。\n【动作】跨过门槛。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "【动作】一边提篮子一边用同只手推门。\n【动作】转身。\n【动作】跨过门槛。",
+            "seconds": 5,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": []
+          },
+          "before": "生成 5 秒视频。\n【动作】一边提篮子一边用同只手推门。\n【动作】转身。\n【动作】跨过门槛。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": "生成 5 秒视频。\n【动作】一边提篮子一边用同只手推门。\n【动作】转身。\n【动作】跨过门槛。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 5,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [
+            {
+              "level": "WARNING",
+              "code": "SEEDANCE_ACTION_COMPLEXITY",
+              "message": "已标注动作存在并行要求或短段动作较多。请复核重心、接触和放手先后，不自动改写已确认动作。"
+            }
+          ],
+          "findings": [
+            {
+              "level": "WARNING",
+              "code": "SEEDANCE_ACTION_COMPLEXITY",
+              "message": "已标注动作存在并行要求或短段动作较多。请复核重心、接触和放手先后，不自动改写已确认动作。"
+            }
+          ],
+          "promptChanged": false,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "camera-conflict",
+      "originalInput": "【运镜】固定机位、环绕\n人物保持不动。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "【运镜】固定机位、环绕\n人物保持不动。",
+            "seconds": 10,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": []
+          },
+          "before": "生成 10 秒视频。\n【运镜】固定机位、环绕\n人物保持不动。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": null,
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 10,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [
+            {
+              "level": "ERROR",
+              "code": "SEEDANCE_CAMERA_CONFLICT",
+              "message": "同一运镜行同时要求固定和移动，请明确当前镜头的单一主要机位要求。"
+            }
+          ],
+          "findings": [
+            {
+              "level": "ERROR",
+              "code": "SEEDANCE_CAMERA_CONFLICT",
+              "message": "同一运镜行同时要求固定和移动，请明确当前镜头的单一主要机位要求。"
+            }
+          ],
+          "promptChanged": false,
+          "status": "LOCAL_BLOCKED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "unsupported-parameter",
+      "originalInput": "保持构图。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "保持构图。",
+            "seconds": 15,
+            "ratio": "9:16",
+            "resolution": "8k",
+            "generateAudio": true,
+            "referenceAssets": []
+          },
+          "before": "生成 15 秒视频。\n保持构图。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": null,
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 15,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [],
+          "findings": [
+            {
+              "level": "ERROR",
+              "code": "SEEDANCE_SPEC",
+              "message": "当前画幅或清晰度不受插件支持，请先重新确认规格。"
+            }
+          ],
+          "promptChanged": false,
+          "status": "LOCAL_BLOCKED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "ratio-only",
+      "originalInput": "固定全景，两人递伞，接稳后才松手。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-0-mini-260615",
+            "mode": "generate",
+            "creativeIntent": "固定全景，两人递伞，接稳后才松手。",
+            "seconds": 15,
+            "ratio": "16:9",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": []
+          },
+          "before": "生成 15 秒视频。\n固定全景，两人递伞，接稳后才松手。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": "生成 15 秒视频。\n固定全景，两人递伞，接稳后才松手。\n按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-0-mini-260615",
+              "seedance_family": "2.0",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 15000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 9,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "16:9"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 15,
+            "explicitRanges": [],
+            "status": "NO_STRUCTURED_RANGES"
+          },
+          "actionCheck": [],
+          "findings": [],
+          "promptChanged": false,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        }
+      ]
+    },
+    {
+      "id": "documentary-60",
+      "originalInput": "记录修车师开工到交车，不虚构采访；环境声自然。",
+      "stages": [
+        {
+          "specification": {
+            "model": "doubao-seedance-2-5-260628",
+            "mode": "generate",
+            "creativeIntent": "[0–30000ms] 清早摆放工具，检查车轮与手边零件。环境只取实声。",
+            "seconds": 30,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": []
+          },
+          "before": "生成 30 秒视频。\n[0–30000ms] 清早摆放工具，检查车轮与手边零件。环境只取实声。\n按本段事件顺序推进；如有时间区间，以本段0秒为起点，区间连续，不遗漏停顿与反应时间。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "after": "生成 30 秒视频。\n[0–30000ms] 清早摆放工具，检查车轮与手边零件。环境只取实声。\n按本段事件顺序推进；如有时间区间，以本段0秒为起点，区间连续，不遗漏停顿与反应时间。\n【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-5-260628",
+              "seedance_family": "2.5",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 30000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 30,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "9:16"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 30,
+            "explicitRanges": [
+              {
+                "start": 0,
+                "end": 30000
+              }
+            ],
+            "status": "CHECKED"
+          },
+          "actionCheck": [],
+          "findings": [],
+          "promptChanged": false,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        },
+        {
+          "specification": {
+            "model": "doubao-seedance-2-5-260628",
+            "mode": "extend",
+            "creativeIntent": "[0–30000ms] 承接修理台光线和持物手，装回车轮后交车。",
+            "seconds": 30,
+            "ratio": "9:16",
+            "resolution": "720p",
+            "generateAudio": true,
+            "referenceAssets": [
+              "reference_video"
+            ]
+          },
+          "before": "向后延长视频1。生成 30 秒续拍画面，接在视频1最后一帧之后。\n【本段新增内容】[0–30000ms] 承接修理台光线和持物手，装回车轮后交车。\n【过渡画面】承接视频1末尾人物的动作阶段和视线，同机位顺势进入本段新动作，环境声与配乐自然延续，不重复上一段动作或台词。\n【接缝状态】以视频1实际可见的接触、持物手、物件位置、视线和动作阶段为准；保持已有主体外观与服装，不为恢复旧姿态让物件回手、人物跳位或动作倒放。\n【镜头与光线】接缝匹配视频1结尾的机位、景别与运动，接缝之外按已审核脚本执行，不自行压暗或偏色。\n【声音】接续视频1结尾，环境声与配乐按已审核方案交接；未要求新增配乐时沿用原方案。【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n【必要限制】仅输出新增续拍片段，不重复上一段动作或台词，不复用原视频画面；不添加未批准的角色、道具或情节。未要求字幕时不生成字幕。本段已审核的运镜、切镜与声音安排优先。\n本段第一帧必须紧接视频1最后一帧，保持同一构图、人物大小、左右位置、头部朝向、视线、手部位置和动作阶段。动作保持原有方向和速度，不重复前段动作、不定格等待、不从画面另一侧重新入场；不擅自切镜或重新居中。",
+          "after": "向后延长视频1。生成 30 秒续拍画面，接在视频1最后一帧之后。\n【本段新增内容】[0–30000ms] 承接修理台光线和持物手，装回车轮后交车。\n【过渡画面】承接视频1末尾人物的动作阶段和视线，同机位顺势进入本段新动作，环境声与配乐自然延续，不重复上一段动作或台词。\n【接缝状态】以视频1实际可见的接触、持物手、物件位置、视线和动作阶段为准；保持已有主体外观与服装，不为恢复旧姿态让物件回手、人物跳位或动作倒放。\n【镜头与光线】接缝匹配视频1结尾的机位、景别与运动，接缝之外按已审核脚本执行，不自行压暗或偏色。\n【声音】接续视频1结尾，环境声与配乐按已审核方案交接；未要求新增配乐时沿用原方案。【对白执行】仅在本段已指定对白时发声，按指定语言、说话人和先后顺序清晰自然地说出本段台词；一人说完另一人再接，不抢话、不串台。台词以{}、音效以<>、音乐以()区分；如有发音文本映射，{}内为实际朗读文本，展示原文只用于已要求的字幕，不把映射说明读出来。每句完整说完，保留句内停顿、人物反应及结尾留白，不为赶时长加速、吞字或截断，不复述上一段。无对白时不新增人声；未要求字幕时不生成字幕。\n【必要限制】仅输出新增续拍片段，不重复上一段动作或台词，不复用原视频画面；不添加未批准的角色、道具或情节。未要求字幕时不生成字幕。本段已审核的运镜、切镜与声音安排优先。\n本段第一帧必须紧接视频1最后一帧，保持同一构图、人物大小、左右位置、头部朝向、视线、手部位置和动作阶段。动作保持原有方向和速度，不重复前段动作、不定格等待、不从画面另一侧重新入场；不擅自切镜或重新居中。",
+          "modelEvidence": {
+            "local": {
+              "model_name": "doubao-seedance-2-5-260628",
+              "seedance_family": "2.5",
+              "profile_revision": "adapter-1",
+              "capability_status": "ADAPTER_DEFINED",
+              "generation_modes": [
+                "TEXT_TO_VIDEO",
+                "IMAGE_TO_VIDEO"
+              ],
+              "supported_durations_ms": {
+                "min": 4000,
+                "max": 30000,
+                "step": 1000
+              },
+              "supported_aspect_ratios": [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1"
+              ],
+              "native_audio_supported": true,
+              "reference_image_supported": true,
+              "reference_video_supported": true,
+              "reference_image_limit": 30,
+              "prompt_length_limit": null,
+              "verified_at": null,
+              "source": "local_adapter_contract",
+              "caveat": "渠道可用性及实际画面效果仍需验证；未知模型不推断能力。"
+            },
+            "requestRatio": "adaptive"
+          },
+          "userConstraints": {
+            "authoredContentRetained": true,
+            "explicitConstraintsRetained": true
+          },
+          "timeline": {
+            "seconds": 30,
+            "explicitRanges": [
+              {
+                "start": 0,
+                "end": 30000
+              }
+            ],
+            "status": "CHECKED"
+          },
+          "actionCheck": [],
+          "findings": [
+            {
+              "level": "WARNING",
+              "code": "SEEDANCE_ADAPTIVE_RATIO",
+              "message": "Seedance 2.5 此任务必须提交 adaptive，输出比例继承首帧或原视频，不能保证等于目标画幅。"
+            },
+            {
+              "level": "WARNING",
+              "code": "SEEDANCE_PROMPT_GUIDANCE",
+              "message": "提示词长于方舟建议量级，宜复核重复细节；保留原话与必要约束，不强制截断。"
+            }
+          ],
+          "promptChanged": false,
+          "status": "LOCAL_COMPILED",
+          "modelCalls": 0
+        }
+      ]
+    }
+  ]
+}
