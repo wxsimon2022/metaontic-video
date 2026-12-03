@@ -69,6 +69,10 @@ export const STYLE = `
 .mov-wb-center{padding:20px clamp(16px,2.5cqi,28px) 28px;background:var(--wb-bg)}
 .mov-wb-center-head,.mov-wb-inspector-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;margin-bottom:12px}
 .mov-wb-center-head h2{font-size:20px;line-height:1.4;font-weight:600;letter-spacing:-.01em;margin:0;overflow-wrap:anywhere}
+.mov-wb-model-picker{display:flex;align-items:center;gap:7px;color:var(--wb-muted);font-size:12px;white-space:nowrap}
+.mov-wb-model-picker select{max-width:min(300px,32vw);height:30px;padding:0 26px 0 9px;border:1px solid var(--wb-line);border-radius:7px;background:var(--wb-bg);color:var(--wb-text);font:inherit;cursor:pointer}
+.mov-wb-model-picker select:disabled{opacity:.65;cursor:wait}
+@media(max-width:640px){.mov-wb-model-picker>span{display:none}.mov-wb-model-picker select{max-width:42vw}}
 .mov-wb-inspector-toggle.mov-wb-button{padding:0;width:32px;flex:none}
 .mov-wb-inspector{padding:16px 14px 24px;border-left:var(--wb-border-width) solid var(--wb-line);background:var(--wb-inspector)}
 .mov-wb-inspector-section{margin:0;padding:12px 0;border:0;border-bottom:var(--wb-border-width) solid var(--wb-line);border-radius:0;background:transparent;box-shadow:none}

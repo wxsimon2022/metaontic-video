@@ -24,10 +24,14 @@ export function workbenchConversationMessages(chat: any) {
 }
 
 export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock }: any) {
-  function Workbench({ sessionId, useChat, useInput, useSession, inputActions, loadEarlier, useVideoExecutions, previewTitle, updatedAt, savedProject }: any) {
+  function Workbench({ sessionId, useChat, useInput, useSession, inputActions, modelDirectory, loadEarlier, useVideoExecutions, previewTitle, updatedAt, savedProject }: any) {
     const chat = useChat(snapshot => snapshot);
     const draft = useInput?.(snapshot => snapshot.draft) || '';
     const phase = useInput?.(snapshot => snapshot.phase);
+    const modelState = React.useSyncExternalStore(
+      modelDirectory?.store?.subscribe ? listener => modelDirectory.store.subscribe(listener) : () => () => {},
+      () => modelDirectory?.store?.getSnapshot?.() || null, () => null,
+    );
     const hasMore = useSession?.(snapshot => snapshot?.hasMore);
     const [loading, setLoading] = React.useState(false);
     const [error, setError] = React.useState(false);
@@ -46,6 +50,20 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
     const [shotLimit, setShotLimit] = React.useState(12);
     const { film, production, video, previews, shots, assets } = React.useMemo(() => savedProject ? projectFromRecords(savedProject, chat) : collectProjectWorkbench(chat), [savedProject, chat]);
     const nativeInput = typeof inputActions?.setDraft === 'function' && typeof inputActions?.submit === 'function';
+    const modelOptions = (modelState?.groups || []).flatMap((group: any) => (group.models || []).map((model: any) => ({
+      provider:group.id, providerName:group.name, model,
+    })));
+    const selectedModelIndex = modelOptions.findIndex((item: any) => item.provider === modelState?.current?.provider && item.model.id === modelState?.current?.model);
+    const chooseConversationModel = async event => {
+      const selectedOption = modelOptions[Number(event.target.value)];
+      if (!selectedOption || !modelDirectory) return;
+      try {
+        const result = await modelDirectory.select({ provider:selectedOption.provider, model:selectedOption.model.id,
+          ...(selectedOption.model.reasoning?.defaultEffort ? { reasoningEffort:selectedOption.model.reasoning.defaultEffort } : {}) });
+        if (!result?.ok) setFeedback(t('workbenchModelChangeFailed'));
+        else setFeedback(t('workbenchModelChanged'));
+      } catch { setFeedback(t('workbenchModelChangeFailed')); }
+    };
     const canWrite = nativeInput && !['adjudicating', 'submitting', 'sending'].includes(phase);
     const messages = React.useMemo(() => workbenchConversationMessages(chat), [chat]);
     React.useEffect(() => {
@@ -286,6 +304,16 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
       h('header', { className:'mov-wb-center-head' },
         h('h2', null, showTabs ? t('workbenchStudio_' + tab) : title),
         h('div', { className:'mov-wb-actions' },
+          modelDirectory ? h('label', { className:'mov-wb-model-picker' }, [
+            h('span', { key:'label' }, t('workbenchConversationModel')),
+            h('select', { key:'select', value:selectedModelIndex < 0 ? '' : String(selectedModelIndex),
+              disabled:modelState?.status === 'loading' || modelState?.status === 'selecting' || modelOptions.length === 0,
+              onChange:chooseConversationModel, 'aria-label':t('workbenchConversationModel') }, [
+              selectedModelIndex < 0 ? h('option', { key:'current', value:'' }, modelState?.status === 'loading' ? t('workbenchModelLoading') : t('workbenchModelChoose')) : null,
+              ...modelOptions.map((item: any, index: number) => h('option', { key:`${item.provider}:${item.model.id}`, value:String(index) },
+                item.providerName ? `${item.providerName} · ${item.model.name}` : item.model.name)),
+            ]),
+          ]) : null,
           summary ? h('span', { className:'mov-wb-state', 'data-phase':sourceVideo?.phase || '' }, summary) : null,
           inspectable && !inspectorOpen ? h('button', { type:'button', className:'mov-wb-button mov-wb-inspector-toggle',
             title:t('workbenchInspectorOpen'), 'aria-label':t('workbenchInspectorOpen'), onClick:() => setInspectorChoice(true) }, workbenchIcon(h, 'inspector')) : null)),

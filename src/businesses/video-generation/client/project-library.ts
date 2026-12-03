@@ -15,7 +15,7 @@ export function filterProjectLibrary(rows: any[], search: string, { type, status
     });
 }
 
-export function createProjectLibrary({ React, h, t }: any) {
+export function createProjectLibrary({ h, t }: any) {
   const icon = (name: string) => workbenchIcon(h, name);
   const title = (row: any) => row.title || t('panelUntitled');
   const workType = (id: string) => ['DRAMA', 'COMEDY', 'LIFESTYLE', 'DOCUMENTARY', 'COMMERCIAL', 'PROMOTIONAL'].includes(id)
