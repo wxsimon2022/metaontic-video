@@ -173,10 +173,10 @@ export function createVideoClient(require) {
           sessions, workbenchSessions, requestWorkbench, currentSession: ctx.uiSession?.adapter?.current,
             conversation: ctx.get('uiConversation'),
             workspaces: ctx.get('workspaces'),
-            startWorkbenchSession: (workspaceId: string, prompt: string) => {
+            startWorkbenchSession: (workspaceId: string | undefined, prompt: string) => {
               const workspace = ctx.get('uiWorkspace');
               if (typeof workspace?.startSession !== 'function') throw new Error('workspace_session_unavailable');
-              workspace.startSession(workspaceId, { agentPreset: 'video-director', prompt });
+              workspace.startSession(workspaceId, { agentPreset: 'video-director', prompt, whenDraftExists: 'append' });
             },
             openWorkbenchSession: (sessionId: string) => {
               const workspace = ctx.get('uiWorkspace');

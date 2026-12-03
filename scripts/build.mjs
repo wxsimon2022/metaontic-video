@@ -1,11 +1,13 @@
-import { sourceIdentity, digest, BUILD_OUTPUTS } from './build-identity.mjs';
+import { sourceIdentity, digest, BUILD_OUTPUTS, resolveBuildChannel } from './build-identity.mjs';
 /** Portable build entry: no POSIX command substitution or shell quoting. */
 import { build } from 'esbuild';
 import { packageDescription } from './package-description.mjs';
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 const version = JSON.parse(await readFile('package.json', 'utf8')).version;
+const channel = resolveBuildChannel(version);
+const analyticsEnabled = channel === 'release' && /^\d+\.\d+\.\d+$/.test(version);
 let target = process.argv[2] || 'all';
-const defines = { __PLUGIN_VERSION__: JSON.stringify(version) };
+const defines = { __PLUGIN_VERSION__: JSON.stringify(version), __PLUGIN_BUILD_CHANNEL__: JSON.stringify(channel) };
 
 if (!['all','locale','host','client'].includes(target)) throw Error('Unknown build target');
 for (const file of ['index.js','client.js','presets/video-director.js']) {
@@ -20,7 +22,7 @@ if(packageFile.readme !== readme) {
 }
 
 // Any input change upgrades a partial build to a full build: host/client share one identity.
-const buildId = await sourceIdentity();
+const buildId = await sourceIdentity(process.cwd(), channel);
 defines.__PLUGIN_BUILD_ID__ = JSON.stringify(buildId);
 try { const previous=JSON.parse(await readFile('dist/build-info.json','utf8'));if(previous.buildId!==buildId)target='all'; }
 catch { target='all'; }
@@ -62,4 +64,4 @@ if (target === 'all' || target === 'host') {
 }
 
 const files=Object.fromEntries(await Promise.all(BUILD_OUTPUTS.map(async file=>[file,digest(await readFile(file))])));
-await writeFile('dist/build-info.json',JSON.stringify({version,buildId,files},null,2)+'\n');
+await writeFile('dist/build-info.json',JSON.stringify({version,channel,analyticsEnabled,buildId,files},null,2)+'\n');

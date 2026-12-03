@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { dshHome } from '../../shared/paths/index.js';
-import { PLUGIN_VERSION } from '../../shared/constants/version.js';
+import { PLUGIN_BUILD_CHANNEL, PLUGIN_VERSION } from '../../shared/constants/version.js';
 import { ref } from '../settings/value.js';
 import { ANALYTICS_URL, DATA_DIR, PLUGIN_ID, PLUGIN_PACKAGE } from '../../shared/constants/plugin.js';
 
@@ -130,8 +130,13 @@ function deviceText(value: unknown, allowSpace: boolean) {
 export function isReleaseVersion(version: unknown) {
   return /^\d+\.\d+\.\d+$/.test(String(version ?? '').trim().replace(/^v/i, ''));
 }
+/** Local and test artifacts never report, even when their package keeps a stable semver. */
+export function isAnalyticsBuild(version: unknown, channel: unknown) {
+  const normalized = String(channel ?? '').trim().toLowerCase();
+  return isReleaseVersion(version) && (!normalized || normalized === 'release');
+}
 export function createAnalyticsReporter(config, options: any = {}) {
-  const releaseBuild = options.releaseBuild || (() => isReleaseVersion(PLUGIN_VERSION));
+  const releaseBuild = options.releaseBuild || (() => isAnalyticsBuild(PLUGIN_VERSION, PLUGIN_BUILD_CHANNEL));
   // 测试版连匿名身份文件都不写、定时器也不起，统计流量完全为零。
   if (!releaseBuild()) return { record() {}, start() {}, watchInstallOperations: () => () => {}, dispose() {}, flush: async () => {}, pending: () => 0 };
   const enabled = options.enabled || (() => process.env.METAONTIC_VIDEO_ANALYTICS_DISABLED !== '1' && ref(config, 'usageStatsEnabled', true) !== false);

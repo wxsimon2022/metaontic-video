@@ -384,10 +384,10 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     const supported = typeof sessions?.retain === 'function' && typeof conversation?.binding === 'function';
     const visible = rows.filter(row => row.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
     const startNativeConversation = (prompt:string) => {
-      const workspaceItems = workspaceSnapshot?.items || [];
-      const workspace = workspaceItems.find(item => item.sessionIds?.includes(currentSessionId)) || workspaceItems[0];
-      const workspaceId = workspace?.workspaceId;
-      if (!workspaceId || typeof startWorkbenchSession !== 'function') throw new Error('workspace_unavailable');
+      const workspaceId = currentSessionId
+        ? workspaceSnapshot?.items?.find(item => item.sessionIds?.includes(currentSessionId))?.workspaceId
+        : undefined;
+      if (typeof startWorkbenchSession !== 'function') throw new Error('workspace_unavailable');
       startWorkbenchSession(workspaceId, prompt);
     };
     const begin = () => {
