@@ -44,7 +44,10 @@ const tasks: Record<string, readonly (keyof typeof rules)[]> = {
   designer: ['intent', 'execution', 'quality'],
 };
 
-export function cinematicRules(task: string) {
-  const keys = tasks[task];
+export function cinematicRules(task: string, extraSkills: readonly string[] = []) {
+  const taskKeys = tasks[task];
+  if (!taskKeys) return '';
+  const skills = extraSkills.filter((key): key is keyof typeof rules => Object.hasOwn(rules, key));
+  const keys = [...new Set([...taskKeys, ...skills])];
   return keys ? '【影视执行规则】\n' + keys.map(key => '· ' + rules[key]).join('\n') : '';
 }

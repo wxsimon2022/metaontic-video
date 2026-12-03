@@ -40,7 +40,10 @@ export function profileContext(state:any) {
   const profile=resolveProfile(state.project_spec);
   return {resolved_profiles:resolveDimensions(state.project_spec),status:hasContentProfile(state.project_spec)?'SELECTED':state.project_spec&&Object.hasOwn(state.project_spec,'work_type')?'UNSELECTED':'LEGACY_GENERIC',profile,available_profiles:profile?[]:availableProfiles()};
 }
-export function profileInstructions(state:any,role:string) {return legacyProfileInstructions(state,role)+dimensionInstructions(state.project_spec,role)
+export function profileInstructions(state:any,role:string) {
+ const spec = state.project_spec;
+ const dimensionSpec = spec?.creative_profile?.styles?.includes(spec.style_profile) ? {...spec, style_profile:null} : spec;
+ return legacyProfileInstructions(state,role)+dimensionInstructions(dimensionSpec,role)
  + (['creative','screenwriter','storyboard','reviewer'].includes(role) ? '\n'+cinematicProfile(state.project_spec?.work_type) : '');}
 function legacyProfileInstructions(state:any,role:string) {
   const p=resolveProfile(state.project_spec);

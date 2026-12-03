@@ -1,3 +1,4 @@
+import { resolveCreativeProfile } from '../../../agents/core/creative-profile.js';
 import { chapterTask } from '../chapters/chapter.service.js';
 import { promptMetrics, boundedTask, scopedInputs } from '../roles/context.composer.js';
 import { narrativeDiagnostics } from '../validation/content.validator.js';
@@ -62,6 +63,10 @@ export function compileProduction(state: any, plan: any[], ratio: string, resolu
     plan=shots.map(s=>({kind:'generate',seconds:s.duration_ms/1000}));
     if(plan.length>MAX_SEGMENTS)throw Error('TOO_MANY_INDEPENDENT_SHOTS');
   }
+  resolveCreativeProfile(spec?.creative_profile, {
+    durationMs: state.duration_ms, primaryStyle: spec?.style_profile,
+    productionStrategy: spec?.production_strategy, segmentCount: plan.length, hardConstraints: spec?.hard_constraints,
+  });
   let start=0;
   const segments=plan.map((part,index)=>{
     const end=start+part.seconds*1000;

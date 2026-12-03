@@ -1,3 +1,4 @@
+import { resolveCreativeProfile } from '../../../agents/core/creative-profile.js';
 import { composePromptRules } from '../../../agents/core/prompt-composer.js';
 import { visualStyleInstructions } from '../../film-production/profiles/profile.composer.js';
 import { lockedSpeech, type LockedLine } from '../prompts/locked-dialogue.js';
@@ -40,9 +41,12 @@ export function scriptPrompt(brief: any) {
     : seconds <= 60
       ? '围绕一条主线递进；每段带来新信息、行动或观察，不为段数强行换地点。'
       : '按章节和场次推进；每章有独立进展，跟踪人物、道具、时间和未解决事项，不重复事件填时长。';
+  const creative = resolveCreativeProfile(brief.creative_profile, {
+    durationMs: seconds * 1000, workType: brief.work_type, primaryStyle: brief.style_profile, segmentCount: segments,
+  });
   return [
     SCRIPT_GENERATION_GUIDANCE,
-    composePromptRules('quick', writingProfileInstructions(brief?.work_type), visualStyleInstructions(brief?.style_profile, 'quick')),
+    composePromptRules('quick', writingProfileInstructions(brief?.work_type), creative.selected.styles ? '' : visualStyleInstructions(brief?.style_profile, 'quick'), creative),
     '本入口只输出完整 Markdown 剧本与制作分镜；不调用 film_project，不输出 JSON、任务信封或“文件已保存”等声明。',
     `【想法】${idea}`,
     ...(brief.lockedDialogue?.length ? ['以下为按顺序锁定的原话；在场次正文及对应分镜台词列使用同样的说话人、引号及原文，一句只说一次。', ...brief.lockedDialogue.map((line: LockedLine) => lockedSpeech(line))] : []),

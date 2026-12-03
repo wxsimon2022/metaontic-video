@@ -21,9 +21,11 @@ export function resolveDimensions(spec:any={}) {
   profiles[dim]={id,revision:'1',label:selected.label,criterion:selected.criterion};
  }
  const conflicts:string[]=[];
- const fact=profiles.genre?.id==='documentary'||profiles.format?.id==='interview'||spec.work_type==='DOCUMENTARY';
+ const creativeGenres = [spec.creative_profile?.genres].flat();
+ const documentary = creativeGenres.some(id => ['portrait_documentary','rural_documentary','nature_documentary','interview'].includes(id));
+ const fact=profiles.genre?.id==='documentary'||profiles.format?.id==='interview'||spec.work_type==='DOCUMENTARY'||documentary;
  if(fact&&spec.narrative_mode==='FICTION')conflicts.push('纪录或真实访谈不能将虚构材料标为真实事实；重现请明确标注并选择 MIXED。');
- if(profiles.style_profile?.id==='stylized_animation'&&profiles.genre?.id==='documentary')warnings.push('动画重现必须标 DRAMATIZATION，不能声称为真实拍摄。');
+ if(profiles.style_profile?.id==='stylized_animation'&&fact)warnings.push('动画重现必须标 DRAMATIZATION，不能声称为真实拍摄。');
  return {status:conflicts.length?'PROFILE_CONFLICT':Object.keys(profiles).length?'RESOLVED':'UNSELECTED',revision:'1',profiles,tone:spec.tone||null,visual_style:spec.visual_style||null,warnings,conflicts,fact_provenance_required:fact,available_profiles:availableDimensions()};
 }
 export function assertDimensions(spec:any) {
@@ -33,7 +35,7 @@ export function assertDimensions(spec:any) {
 }
 export function hasContentProfile(spec:any) {
  const r=assertDimensions(spec);
- return !!spec?.work_type||['genre','format','purpose'].some(k=>r.profiles[k]);
+ return !!spec?.work_type||!!spec?.creative_profile?.genres?.length||['genre','format','purpose'].some(k=>r.profiles[k]);
 }
 export function validateDimensionReview(value:any,spec:any) {
  const r=assertDimensions(spec);const selected=Object.entries(r.profiles);

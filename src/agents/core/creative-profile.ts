@@ -1,0 +1,122 @@
+import { CREATIVE_GENRES } from '../genres/creative-profiles.js';
+import { VISUAL_STYLES } from '../styles/index.js';
+import { CINEMATOGRAPHY_PROFILES, MOOD_PROFILES, NARRATIVE_PROFILES } from './creative-dimensions.js';
+
+export const CREATIVE_PROFILE_REVISION = '8.2.0';
+
+const REGISTRY = {
+  genres: CREATIVE_GENRES,
+  styles: VISUAL_STYLES,
+  narrative: NARRATIVE_PROFILES,
+  cinematography: CINEMATOGRAPHY_PROFILES,
+  mood: MOOD_PROFILES,
+};
+export const CREATIVE_PROFILE_OPTIONS = Object.fromEntries(
+  Object.entries(REGISTRY).map(([dimension, options]) => [dimension, Object.keys(options)]),
+);
+type Dimension = keyof typeof REGISTRY;
+type Selection = Partial<Record<Dimension, string[]>>;
+
+function selections(input: unknown): Selection {
+  if (input === undefined || input === null) return {};
+  if (typeof input !== 'object' || Array.isArray(input)) throw Error('INVALID_CREATIVE_PROFILE');
+  const result: Selection = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (!Object.hasOwn(REGISTRY, key)) throw Error('UNKNOWN_CREATIVE_DIMENSION:' + key);
+    const dimension = key as Dimension;
+    const values = Array.isArray(value) ? value : [value];
+    const limit = key === 'narrative' || key === 'mood' ? 1 : 2;
+    if (values.length > limit || values.some(id => typeof id !== 'string' || !Object.hasOwn(REGISTRY[dimension], id))) {
+      throw Error('INVALID_CREATIVE_SELECTION:' + key);
+    }
+    if (values.length) result[dimension] = [...new Set<string>(values)];
+  }
+  return result;
+}
+
+const legacyGenres: Record<string, string> = {
+  DRAMA: 'short_drama', COMEDY: 'comedy', COMMERCIAL: 'product_sales',
+  DOCUMENTARY: 'rural_documentary', PROMOTIONAL: 'landscape_promo', LIFESTYLE: 'free',
+};
+
+export function resolveCreativeProfile(input: unknown, context: {
+  durationMs?: number;
+  workType?: string;
+  primaryStyle?: string;
+  productionStrategy?: string;
+  segmentCount?: number;
+  hasReferences?: boolean;
+  hardConstraints?: string[];
+  softPreferences?: string[];
+} = {}) {
+  const selected = selections(input);
+  const styles = selected.styles || [];
+  const shots = selected.cinematography || [];
+  const genres = selected.genres || [];
+  const duration = Number(context.durationMs);
+  if (styles.length && context.primaryStyle && styles[0] !== context.primaryStyle)
+    throw Error('CREATIVE_PROFILE_CONFLICT:主视觉风格与已选 style_profile 不一致，请核对后再提交。');
+  if (shots.includes('fixed') && shots.some(id => CINEMATOGRAPHY_PROFILES[id].movement))
+    throw Error('CREATIVE_PROFILE_CONFLICT:固定机位与移动运镜同时用于同一范围，请明确选其一或分别指定镜头。');
+  if (shots.includes('single_take') && (shots.includes('shot_reverse_shot') || selected.narrative?.includes('montage') ||
+      context.productionStrategy === 'independent_shots'))
+    throw Error('CREATIVE_PROFILE_CONFLICT:一镜到底与需剪辑的方案冲突，请明确保留哪项。');
+  if (shots.includes('single_take') && context.segmentCount > 1)
+    throw Error('CREATIVE_PROFILE_CONFLICT:已确认计划需要多次生成，无法按一次连续镜头交付；请核对时长、模型或镜头要求。');
+  if (shots.some(id => CINEMATOGRAPHY_PROFILES[id].movement) &&
+      context.hardConstraints?.some(value => /^(固定机位|不运镜|禁止运镜)[。！!]?$/u.test(value.trim())))
+    throw Error('CREATIVE_PROFILE_CONFLICT:已锁定固定机位，不能使用移动运镜。');
+  const legacyGenre = context.workType && legacyGenres[context.workType];
+  const richness = duration > 0 && duration <= 10000 ? 'simple' : duration > 60000 ? 'deep' : 'standard';
+  return {
+    version: CREATIVE_PROFILE_REVISION,
+    selected,
+    genre: genres.length ? genres : [legacyGenre || 'free'],
+    style: styles.length ? styles : context.primaryStyle ? [context.primaryStyle] : [],
+    richness,
+    requiredSkills: [...new Set(genres.flatMap(id => CREATIVE_GENRES[id].skills))],
+    lockedConstraints: context.hardConstraints || [],
+    inferredPreferences: context.softPreferences || [],
+    hasReferences: context.hasReferences === true,
+    creativeFreedom: '仅细化用户留白且不会改变已确认内容的表现细节。',
+  };
+}
+
+type CreativeProfile = ReturnType<typeof resolveCreativeProfile>;
+
+export function creativeProfileRules(profile: CreativeProfile, task: string) {
+  const { selected } = profile;
+  const writing = ['director', 'creative', 'screenwriter', 'quick'].includes(task);
+  const visual = ['scene', 'storyboard', 'prompt-engineer', 'quick'].includes(task);
+  const review = task === 'reviewer';
+  const lines = [
+    ...(writing || review ? (selected.genres || []).map(id => {
+      const item = CREATIVE_GENRES[id];
+      return `【类型 ${id}】${item.name}。${review ? item.quality : item.narrative}`;
+    }) : []),
+    ...(visual || review ? (selected.styles || []).map(id => {
+      const item = VISUAL_STYLES[id];
+      return `【视觉风格 ${id}】${item.label}。${review ? item.criterion : item.visual}`;
+    }) : []),
+    ...(writing || visual || review ? (selected.narrative || []).map(id => `【叙事 ${id}】${NARRATIVE_PROFILES[id]}`) : []),
+    ...(visual || review ? (selected.cinematography || []).map(id => {
+      const camera = CINEMATOGRAPHY_PROFILES[id];
+      return `【摄影 ${id}】${camera.purpose}。${camera.framing}${camera.continuity}`;
+    }) : []),
+    ...(writing || visual || review || task === 'character' ?
+      (selected.mood || []).map(id => `【情绪 ${id}】${MOOD_PROFILES[id]}`) : []),
+  ];
+  if (writing || visual) {
+    const budget = {
+      simple: '优先一个动作及清晰落点，保持完整主体，不额外安排机位切换。',
+      standard: '围绕一个明确表达目标安排必要行动和反应，镜头只在有观察价值时变化。',
+      deep: '按已有层次分配场次和节拍，保持跨章节人物、道具与因果连续。',
+    };
+    lines.push(`【丰富度 ${profile.richness}】${budget[profile.richness]}`);
+    if (profile.hasReferences && visual) lines.push('已有参考素材时保留其确定的身份与空间锚点，只设计获准变化。');
+    lines.push('不默认慢推、浅景深、夕阳、夸张表演、反转、产品环绕、纪录片航拍、配乐或复杂运镜。每个新增细节都须服务已确认画面。');
+  }
+  if (!lines.length) return '';
+  if (profile.lockedConstraints.length) lines.unshift(`【锁定约束优先】${JSON.stringify(profile.lockedConstraints)}`);
+  return [`【创作配置 ${profile.version}】用户硬约束和实际模型能力先核对，默认规则不得覆盖；有冲突先说明。`, ...new Set(lines)].join('\n');
+}
