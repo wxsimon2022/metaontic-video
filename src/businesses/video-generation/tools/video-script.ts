@@ -1,3 +1,4 @@
+import { assertLockedDialogue, checkedDialogue } from '../prompts/locked-dialogue.js';
 import { snapshotConfig, resolveTextApiKey, resolveTextModel } from '../providers/connection.js';
 import { writeScript } from '../providers/text.js';
 import { MIN_SECONDS } from '../config.js';
@@ -16,6 +17,7 @@ export function scriptTool(config: any) {
     parameters: { type: 'object', properties: {
       projectId: { type: 'string', description: 'video_project(action:prepare)返回的项目ID；脚本计划绑定该项目，不能用另一份时长或画幅覆盖。' },
       idea: { type: 'string', minLength: 1, maxLength: 4000, description: '用户确认后的创意与约束' },
+      lockedDialogue: { type: 'array', maxItems: 100, description: '用户明确要求逐字保留的对白，按原顺序逐句传说话人和原话；未提供时不猜。', items: { type: 'object', properties: { speaker: { type: 'string' }, text: { type: 'string' } }, required: ['speaker', 'text'] } },
       totalSeconds: { type: 'integer', minimum: MIN_SECONDS, description: '可选，必须与项目已确认时长一致；以项目保存值为准。' },
       segmentSeconds: { type: 'integer', minimum: 4, maximum: 30, description: '可选；项目会按当前模型真实单段上限归一，传入值不会另建一套计划。' },
       ratio: { type: 'string', enum: ['16:9', '9:16'] },
@@ -52,10 +54,12 @@ export function scriptTool(config: any) {
       const ratio = planning.ratio;
       const resolution = planning.resolution;
       const workType = String(args.workType || planning.workType || '').trim();
+      const lockedDialogue = checkedDialogue(args.lockedDialogue, totalSeconds);
       const startedAt = Date.now();
       try {
         const result = await writeScript(live, {
           idea: args.idea,
+          lockedDialogue,
           totalSeconds,
           segmentSeconds: planning.segmentSeconds,
           plan: planning.steps,
@@ -70,7 +74,8 @@ export function scriptTool(config: any) {
           throw new Error('文本模型输出已被截断，脚本分镜不完整，不能进入分镜或审核。本次未交付半截脚本；请重新生成。更长内容请使用专业 film_project 分章流程。');
         }
         const script = normalizeScriptContract(result.script, { ensurePendingSection: true });
-        validateStoryboardPlan(script, planning.steps, totalSeconds);
+        const { rows } = validateStoryboardPlan(script, planning.steps, totalSeconds);
+        assertLockedDialogue(lockedDialogue, rows.flatMap(row => row.dialogue.map(entry => entry.line)));
         return {
           projectId: project.id,
           script,

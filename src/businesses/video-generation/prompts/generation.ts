@@ -18,9 +18,10 @@ export function buildExtensionPrompt({
   const forward = direction === 'forward';
   if (transitionDescription !== undefined && typeof transitionDescription !== 'string') throw new Error('过渡描述必须是文字。');
   // 逐段已审核的单行标记优先于整次调用的通用过渡，不改写对白或剧情。
-  const embedded = String(prompt || '').match(/【过渡画面】([^\r\n]*)/)?.[1]?.trim();
+  const transitionLine = /^[ \t]*【过渡画面】([^\r\n]*)(?:\r?\n|$)/m;
+  const embedded = String(prompt || '').match(transitionLine)?.[1]?.trim();
   const explicitTransition = embedded || String(transitionDescription || '').trim();
-  const plotPrompt = String(prompt || '').replace(/【过渡画面】[^\r\n]*/g, '').trim();
+  const plotPrompt = String(prompt || '').replace(transitionLine, '').trim();
   const transitionText = explicitTransition || (forward
     ? '本段末尾的动作、视线和声音逐步进入视频1开头的状态，保持叙事连续，不复制视频1已发生的内容。'
     : mode === 'closeup'

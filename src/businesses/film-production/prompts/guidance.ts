@@ -1,5 +1,6 @@
+import { cinematicRules } from '../../../agents/contracts/cinematic-rules.js';
 /** 运行时总则保持精简；具体创作方法由当前阶段的 Agent 提示词按需注入。 */
-export const CREATIVE_GUIDANCE = `【创作总则】
+export const CREATIVE_GUIDANCE = `${cinematicRules('director')}\n【创作总则】
 用户明确要求与已批准内容优先。按当前阶段职责工作，不越级改写上游；局部修改保留未指定内容。
 让主题落在具体事件、人物选择、可见证据或观察变化上。每段应推进内容或有意留白，避免空泛形容、重复画面、无依据反转和说教旁白。
 动作写清主体、对象、顺序、反馈与结束状态；保持人物、对白、场景、道具和时间连续。时长包含对白、动作、反应、停顿和转场；超载先做取舍，不强迫快说或增加生成段。

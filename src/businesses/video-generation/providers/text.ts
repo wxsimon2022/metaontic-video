@@ -1,3 +1,5 @@
+import { cinematicRules } from '../../../agents/contracts/cinematic-rules.js';
+import { lockedSpeech, type LockedLine } from '../prompts/locked-dialogue.js';
 import { writingProfileInstructions } from '../../film-production/profiles/index.js';
 import { SCRIPT_GENERATION_GUIDANCE } from '../prompts/script-generation.js';
 import { normalizeScriptContract } from '../workflow/script-capture.js';
@@ -28,7 +30,8 @@ export function scriptPrompt(brief: any) {
   const segments = planned.length;
   const total = Number(brief?.totalSeconds) || planned.reduce((sum, step) => sum + step.seconds, 0);
   const ratio = String(brief?.ratio || '16:9');
-  const idea = String(brief?.idea ?? '').trim().slice(0, MAX_BRIEF_CHARS);
+  const idea = String(brief?.idea ?? '').trim();
+  if (idea.length > MAX_BRIEF_CHARS) throw new Error('创意超过 4000 字符，请缩小范围或分章，并逐字保留用户指定对白及硬约束。本次未请求文本模型。');
   if (!idea) throw new Error('请先写下想拍什么，再让文本模型写脚本。');
   const seconds = Math.min(total, MAX_TOTAL_SECONDS);
   const durationPlan = seconds <= 15
@@ -38,9 +41,11 @@ export function scriptPrompt(brief: any) {
       : '按章节和场次推进；每章有独立进展，跟踪人物、道具、时间和未解决事项，不重复事件填时长。';
   return [
     SCRIPT_GENERATION_GUIDANCE,
+    cinematicRules('quick'),
     writingProfileInstructions(brief?.work_type),
     '本入口只输出完整 Markdown 剧本与制作分镜；不调用 film_project，不输出 JSON、任务信封或“文件已保存”等声明。',
     `【想法】${idea}`,
+    ...(brief.lockedDialogue?.length ? ['以下为按顺序锁定的原话；在场次正文及对应分镜台词列使用同样的说话人、引号及原文，一句只说一次。', ...brief.lockedDialogue.map((line: LockedLine) => lockedSpeech(line))] : []),
     `【画幅】${ratio}`,
     `【时长】${seconds} 秒；固定 ${segments} 个生成段。${durationPlan}`,
     `【固定分段计划】${planned.map((step, index) => `第${index + 1}段 ${step.seconds} 秒`).join('；')}。脚本分镜表必须严格按这份计划逐段对应，不得自行合并或拆分。`,
