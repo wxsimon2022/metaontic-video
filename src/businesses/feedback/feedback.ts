@@ -4,8 +4,8 @@ import path from 'node:path';
 import { dshHome } from '../../shared/paths/index.js';
 import { DATA_DIR } from '../../shared/constants/plugin.js';
 import { acquireFileLock } from '../../shared/utils/file-lock.js';
-import type { IssueCategory } from './schema.js';
-import { getExperiment, type Experiment } from './engine.js';
+import type { IssueCategory } from '../evaluation/schema.js';
+import { getExperiment, type Experiment } from '../evaluation/engine.js';
 
 export type FeedbackSource='user'|'developer'|'ab_experiment'|'deterministic'|'multimodal';
 export interface CreativeFeedback {feedbackId:string;projectId:string;videoArtifactId:string;generationTaskId?:string;promptSnapshotId?:string;modelId?:string;modelVersion?:string;satisfaction:'satisfied'|'needs_changes'|'unsatisfied';issueCategories:IssueCategory[];issueDescriptions:string[];timestamps:string[];userComment:string;preservedRequirements:string[];requestedChanges:string[];source:FeedbackSource;createdAt:string;authorization:'local_only'|'explicit_candidate_consent';}

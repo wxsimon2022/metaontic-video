@@ -1,7 +1,7 @@
-import { composePromptRules } from '../core/prompt-composer.js';
-import { CREATIVE_PROFILE_REVISION } from '../core/creative-profile.js';
-import { EXAMPLE_REGISTRY_REVISION } from '../examples/core.js';
-import { SEEDANCE_PROMPT_REVISION } from '../../businesses/video-generation/providers/seedance-prompt.js';
+import { composePromptRules } from '../../agents/core/prompt-composer.js';
+import { CREATIVE_PROFILE_REVISION } from '../../agents/core/creative-profile.js';
+import { EXAMPLE_REGISTRY_REVISION } from '../../agents/examples/core.js';
+import { SEEDANCE_PROMPT_REVISION } from '../video-generation/providers/seedance-prompt.js';
 import { EVALUATION_ENGINE_VERSION, createPromptSnapshot } from './engine.js';
 
 export const EVALUATION_ABLATIONS = {

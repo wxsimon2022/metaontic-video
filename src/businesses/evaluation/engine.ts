@@ -4,7 +4,7 @@ import path from 'node:path';
 import { dshHome } from '../../shared/paths/index.js';
 import { DATA_DIR } from '../../shared/constants/plugin.js';
 import { acquireFileLock } from '../../shared/utils/file-lock.js';
-import { estimateSegmentCosts } from '../../businesses/video-generation/tools/video-estimate.js';
+import { estimateSegmentCosts } from '../video-generation/tools/video-estimate.js';
 import { EVALUATION_CASES, BASE_DIMENSIONS, type EvaluationCase, type EvaluationDimension, type EvaluationIssue, type EvaluationResult, type HardConstraintResult, type HardConstraintSeverity, type PromptSnapshot, type ScoreEntry } from './schema.js';
 
 export const EVALUATION_ENGINE_VERSION='8.7.0';
