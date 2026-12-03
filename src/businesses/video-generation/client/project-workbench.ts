@@ -265,7 +265,7 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
         h('h2', null, showTabs ? t('workbenchStudio_' + tab) : title),
         h('div', { className:'mov-wb-actions' },
           summary ? h('span', { className:'mov-wb-state', 'data-phase':sourceVideo?.phase || '' }, summary) : null,
-          openSession && previewTitle === undefined ? button('panelOpenConversation', openSession) : null,
+          openSession ? button(previewTitle === undefined ? 'panelOpenConversation' : 'commerceContinueChat', openSession) : null,
           inspectable && !inspectorOpen ? h('button', { type:'button', className:'mov-wb-button mov-wb-inspector-toggle',
             title:t('workbenchInspectorOpen'), 'aria-label':t('workbenchInspectorOpen'), onClick:() => setInspectorChoice(true) }, workbenchIcon(h, 'inspector')) : null)),
       feedback ? h('p', { role:'status', className:'mov-wb-hint' }, feedback) : null,
@@ -273,6 +273,9 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
       h('div', { className:'mov-wb-content' }, panels[tab] || overview),
       hasContent && canWrite && editId && ['overview','creative','script','storyboard','assets'].includes(tab)
         ? h('section', { className:'mov-wb-context' }, draftForm(true)) : null,
+      previewTitle !== undefined && !hasContent && canWrite ? h('section', { className:'mov-wb-context mov-commerce-chat-entry' },
+        h('p', { className:'mov-wb-muted' }, t('commerceChatLinkedHint')),
+        draftForm(false)) : null,
       hasMore && loadEarlier ? h('div', { className:'mov-wb-footer' }, button(loading ? 'assetLoading' : 'assetLoadEarlier', async () => {
         setLoading(true); setError(false);
         try { await loadEarlier(); } catch { setError(true); } finally { setLoading(false); }
