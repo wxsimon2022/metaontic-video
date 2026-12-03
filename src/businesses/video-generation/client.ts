@@ -172,8 +172,9 @@ export function createVideoClient(require) {
           inject: () => ({
           sessions, workbenchSessions, requestWorkbench, currentSession: ctx.uiSession?.adapter?.current,
             conversation: ctx.get('uiConversation'),
-            startSession: (prompt: string) => ctx.get('uiWorkspace')?.startSession(undefined, {
-              agentPreset: 'video-director', ...(prompt ? { prompt, whenDraftExists: 'append' } : {}),
+            workspaces: ctx.get('workspaces'),
+            createWorkbenchSession: (workspaceId: string) => ctx.get('uiWorkspace')?.connectWorkspace?.(workspaceId, {
+              agentPreset: 'video-director',
             }),
             openSettings: () => ctx.get('pluginNavigation')?.openBundle(PLUGIN_PACKAGE),
             form,
