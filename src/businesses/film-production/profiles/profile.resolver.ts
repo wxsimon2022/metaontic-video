@@ -35,7 +35,6 @@ export function hasContentProfile(spec:any) {
  const r=assertDimensions(spec);
  return !!spec?.work_type||['genre','format','purpose'].some(k=>r.profiles[k]);
 }
-export { dimensionInstructions } from './profile.composer.js';
 export function validateDimensionReview(value:any,spec:any) {
  const r=assertDimensions(spec);const selected=Object.entries(r.profiles);
  if(!selected.length)return;

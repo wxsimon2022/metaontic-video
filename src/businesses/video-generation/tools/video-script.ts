@@ -1,3 +1,4 @@
+import { PROFILE_REGISTRY } from '../../film-production/profiles/profile.registry.js';
 import { assertLockedDialogue, checkedDialogue } from '../prompts/locked-dialogue.js';
 import { snapshotConfig, resolveTextApiKey, resolveTextModel } from '../providers/connection.js';
 import { writeScript } from '../providers/text.js';
@@ -22,6 +23,7 @@ export function scriptTool(config: any) {
       segmentSeconds: { type: 'integer', minimum: 4, maximum: 30, description: '可选；项目会按当前模型真实单段上限归一，传入值不会另建一套计划。' },
       ratio: { type: 'string', enum: ['16:9', '9:16'] },
       workType: { type: 'string', description: '已解析的作品类型/创作 profile 标识' },
+      styleProfile: { type: 'string', enum: Object.keys(PROFILE_REGISTRY.style_profile), description: '用户已明确选择的视觉风格，可独立于作品类型；未指定时省略。' },
     }, required: ['projectId', 'idea'] },
     output: {
       schema: { type: 'object' },
@@ -60,6 +62,7 @@ export function scriptTool(config: any) {
         const result = await writeScript(live, {
           idea: args.idea,
           lockedDialogue,
+          style_profile: args.styleProfile,
           totalSeconds,
           segmentSeconds: planning.segmentSeconds,
           plan: planning.steps,

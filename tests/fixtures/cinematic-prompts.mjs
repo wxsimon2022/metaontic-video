@@ -1,0 +1,17 @@
+export const cinematicCases = [
+  { id: 'rural-comedy', duration: 15, type: 'COMEDY', input: '两位农村老人坐在院门口争论凳子为什么响，最后发现声音来自自己的凳子。不增加人物。', focus: '铺垫、停顿与反应' },
+  { id: 'couple-dialogue', duration: 15, type: 'DRAMA', input: '两人坐在餐桌旁，保持以下原话。', dialogue: [{ speaker: '妻子', text: '汤快凉了。' }, { speaker: '丈夫', text: '我给你盛一碗。' }], focus: '逐句保留与反应' },
+  { id: 'minqin-melon', duration: 15, type: 'COMMERCIAL', input: '展示民勤蜜瓜，从一只完整瓜过渡到切开后近景，不虚构糖度、认证或产量。', focus: '真实产品与证据' },
+  { id: 'skincare', duration: 15, type: 'COMMERCIAL', input: '玻璃瓶护肤品室内静物，原包装不变，只展示泵头和质地，不夸大功效。', focus: '标签、材质与可见使用' },
+  { id: 'mandarin', duration: 15, input: '单人普通话口播，固定中景，不加字幕。', dialogue: [{ speaker: '讲述人', text: '今天，我只讲一件事。' }], focus: '语速、视线、停顿' },
+  { id: 'oasis', duration: 15, type: 'PROMOTIONAL', input: '沙漠绿洲航拍，只表现参考地貌，不添加建筑或游客。', focus: '空间层次、航拍起终点' },
+  { id: 'dog', duration: 10, type: 'LIFESTYLE', input: '一只小狗沿院内石板路跑到门边停住，无对白，只留脚步和环境声。', focus: '单个动作轨迹与停稳' },
+  { id: 'reference-dance', duration: 15, route: 'image', input: '参考图同一人完成两步重心转移再停稳，全身可见，服装不变。', focus: '参考外观与完整动作' },
+  { id: 'rural-documentary', duration: 60, route: 'professional', type: 'DOCUMENTARY', input: '60秒两章记录乡村修车师开工和交车；无真实采访，不编造受访原话。', focus: '证据、环境声与章节推进' },
+  { id: 'five-second-product', duration: 5, type: 'COMMERCIAL', input: '固定机位拍一个玻璃水杯，5秒内光扫过杯壁，禁止切镜。', focus: '单镜落点无强制切镜' },
+  { id: 'speech-overflow', duration: 5, input: '固定机位，5秒内按原文朗读。', dialogue: [{ speaker: '讲述人', text: '今天我们邀请所有伙伴来到院子里看看这把祖父留下来的木椅是怎样被重新修好的。' }], focus: '保护原话，冲突前阻断' },
+  { id: 'edit-one-line', duration: 15, route: 'local-edit', type: 'DRAMA', input: '只把第二句对白改成“等我回来。”其他对白和镜头不变。', focus: '稳定实体与局部失效' },
+  { id: 'ratio-only', duration: 15, route: 'direction', input: '原来的故事和人物不动，只把画幅改成9:16。', focus: '保留剧本，核对规格' },
+  { id: 'complete-prompt', duration: 15, route: 'direction', input: '沿用完整提示词：一只瓷杯放在窗台，固定近景，窗帘缓慢掠过杯影，自然结束，无字幕。', focus: '按原文作为制作候选' },
+  { id: 'simple-idea', duration: 15, input: '想拍放学后等雨停。', focus: '明确意图，补可信的小事件' },
+];

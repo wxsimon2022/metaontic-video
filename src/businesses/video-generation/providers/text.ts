@@ -1,4 +1,5 @@
-import { cinematicRules } from '../../../agents/contracts/cinematic-rules.js';
+import { composePromptRules } from '../../../agents/core/prompt-composer.js';
+import { visualStyleInstructions } from '../../film-production/profiles/profile.composer.js';
 import { lockedSpeech, type LockedLine } from '../prompts/locked-dialogue.js';
 import { writingProfileInstructions } from '../../film-production/profiles/index.js';
 import { SCRIPT_GENERATION_GUIDANCE } from '../prompts/script-generation.js';
@@ -41,8 +42,7 @@ export function scriptPrompt(brief: any) {
       : '按章节和场次推进；每章有独立进展，跟踪人物、道具、时间和未解决事项，不重复事件填时长。';
   return [
     SCRIPT_GENERATION_GUIDANCE,
-    cinematicRules('quick'),
-    writingProfileInstructions(brief?.work_type),
+    composePromptRules('quick', writingProfileInstructions(brief?.work_type), visualStyleInstructions(brief?.style_profile, 'quick')),
     '本入口只输出完整 Markdown 剧本与制作分镜；不调用 film_project，不输出 JSON、任务信封或“文件已保存”等声明。',
     `【想法】${idea}`,
     ...(brief.lockedDialogue?.length ? ['以下为按顺序锁定的原话；在场次正文及对应分镜台词列使用同样的说话人、引号及原文，一句只说一次。', ...brief.lockedDialogue.map((line: LockedLine) => lockedSpeech(line))] : []),
@@ -142,6 +142,10 @@ export async function writeScript(config: any, brief: any, options: any = {}) {
   assertConfigured(cfg, apiKey);
   const model = resolveTextModel(cfg);
   if (!model) throw new Error('请在设置页填写文本模型，再让文本模型写脚本。');
+  const messages = options.taskMessages || [
+    { role: 'system', content: '你只输出 Markdown 剧本正文，不解释过程，不使用代码块。' },
+    { role: 'user', content: scriptPrompt(brief) },
+  ];
   const fetcher = options.fetcher || fetch;
   const idleMs = Number(options.idleTimeoutMs) > 0 ? Number(options.idleTimeoutMs) : TEXT_IDLE_TIMEOUT_MS;
   const idleSeconds = Math.max(1, Math.round(idleMs / 1000));
@@ -171,10 +175,7 @@ export async function writeScript(config: any, brief: any, options: any = {}) {
         const modelLimit = Number(options.modelProfile?.max_output_tokens ?? options.modelProfile?.maxOutputTokens);
         return Number.isFinite(modelLimit) && modelLimit > 0 ? Math.min(requested, Math.floor(modelLimit)) : requested;
       })(),
-        ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}), messages: options.taskMessages || [
-        { role: 'system', content: '你只输出 Markdown 剧本正文，不解释过程，不使用代码块。' },
-        { role: 'user', content: scriptPrompt(brief) },
-      ] }),
+        ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}), messages }),
       signal: controller.signal,
     });
   } catch (error: any) {

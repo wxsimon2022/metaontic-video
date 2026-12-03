@@ -76,7 +76,7 @@ export function buildSegmentExecutionPrompt({ prompt, kind, index, count }) {
   ].join('\n');
 }
 
-export function buildGenerationPrompt({ prompt, seconds, model = '', generateAudio = true }) {
+export function buildGenerationPrompt({ prompt, seconds, model = '', generateAudio = true, hasImageReference = false }) {
   const timing = isOmniExtendModel(model)
     ? '按本段事件顺序推进；如有时间区间，以本段0秒为起点，区间连续，不遗漏停顿与反应时间。'
     : '按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。';
@@ -84,6 +84,7 @@ export function buildGenerationPrompt({ prompt, seconds, model = '', generateAud
     `生成 ${seconds} 秒视频。`,
     String(prompt).trim(),
     timing,
+    ...(hasImageReference ? ['以已指定参考画面为视觉锚点，按明确的素材角色与动作要求执行；保持已确定的主体外观，只描述实际变化的动作、环境与摄影机。'] : []),
     speechExecution(String(prompt), generateAudio),
     '人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。',
   ].join('\n');

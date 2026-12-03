@@ -85,7 +85,7 @@ export async function buildGenerationBody(config, args, seconds, options: { sign
 
   // 文本项 + 可选图片，形状由上游决定，这里只保证顺序与字段名
   const content: Array<Record<string, unknown>> = [
-    { type: 'text', text: buildGenerationPrompt({ prompt, seconds, model: resolveModel(config), generateAudio: args.generateAudio ?? ref(config, 'generateAudio', true) }) },
+    { type: 'text', text: buildGenerationPrompt({ prompt, seconds, model: resolveModel(config), generateAudio: args.generateAudio ?? ref(config, 'generateAudio', true), hasImageReference: Boolean(args.firstFrameUrl || args.lastFrameUrl || refs.length) }) },
   ];
   const images = [];
   const notes: string[] = [];

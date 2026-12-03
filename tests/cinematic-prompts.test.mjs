@@ -1,0 +1,153 @@
+import './no-network-analytics.mjs';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { cinematicCases } from './fixtures/cinematic-prompts.mjs';
+
+const { outputFiles } = await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export { cinematicRules } from './src/agents/contracts/cinematic-rules.ts';
+    export { roleInstructions } from './src/businesses/film-production/roles/index.ts';
+    export { scriptPrompt, writeScript } from './src/businesses/video-generation/providers/text.ts';
+    export { scriptTool } from './src/businesses/video-generation/tools/video-script.ts';
+    export { checkedDialogue, assertLockedDialogue } from './src/businesses/video-generation/prompts/locked-dialogue.ts';
+    export { buildGenerationPrompt, buildExtensionPrompt } from './src/businesses/video-generation/prompts/generation.ts';
+    export { availableDimensions, hasContentProfile } from './src/businesses/film-production/profiles/profile.resolver.ts';
+    export { createProjectSpec, configureProfile } from './src/businesses/film-production/projects/project.service.ts';
+    export { WORKFLOW_DECISION_GUIDANCE } from './src/businesses/video-generation/prompts/orchestration.ts';
+  ` }, bundle: true, write: false, platform: 'node', format: 'esm',
+});
+const api = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
+
+for (const item of cinematicCases) {
+  test(`V8.1 prompt fixture ${item.id}`, () => {
+    if (item.route === 'image') {
+      const prompt = api.buildGenerationPrompt({ prompt: item.input, seconds: item.duration, model: 'seedance-2-0', hasImageReference: true });
+      assert.ok(prompt.includes(item.input));
+      assert.match(prompt, /参考画面为视觉锚点.*保持已确定的主体外观/);
+      assert.match(prompt, /不依赖精确时间戳/);
+      return;
+    }
+    if (item.route === 'direction') {
+      assert.match(api.cinematicRules('director'), /单改画幅保留剧情和对白/);
+      assert.match(api.WORKFLOW_DECISION_GUIDANCE, /先原样作为制作方案候选/);
+      return;
+    }
+    if (item.route === 'professional' || item.route === 'local-edit') {
+      const state = { duration_ms: item.duration * 1000, script_policy: 'canonical_v1', project_spec: { work_type: item.type, profile_revision: '1' } };
+      const prompt = api.roleInstructions(state, 'screenwriter');
+      assert.match(prompt, /canonical_v1/);
+      assert.match(prompt, item.route === 'professional' ? /真实环境|可核实细节/ : /局部修改.*revise/);
+      return;
+    }
+    if (item.id === 'speech-overflow') {
+      assert.throws(() => api.checkedDialogue(item.dialogue, item.duration), /等待用户选择延长视频或明确同意精简对白/);
+      return;
+    }
+    const prompt = api.scriptPrompt({ idea: item.input, totalSeconds: item.duration, ratio: '9:16',
+      work_type: item.type, lockedDialogue: api.checkedDialogue(item.dialogue, item.duration),
+      plan: [{ kind: 'generate', seconds: item.duration }] });
+    assert.ok(prompt.includes(item.input));
+    assert.ok(prompt.includes(`第1段 ${item.duration} 秒`));
+    assert.match(prompt, /恰好 1 行/);
+    for (const line of item.dialogue || []) assert.ok(prompt.includes(`${line.speaker}：“${line.text}”`));
+    if (item.type === 'COMMERCIAL') assert.match(prompt, /锁产品外观与标签/);
+    if (item.id === 'oasis') assert.match(prompt, /航拍时说明起点、方向与终点/);
+  });
+}
+
+test('continuation keeps a literal transition marker in dialogue', () => {
+  const line = '妻子：“【过渡画面】只是标题。”';
+  const prompt = api.buildExtensionPrompt({ prompt: `【过渡画面】保持固定机位\n${line}`, seconds: 5 });
+  assert.ok(prompt.includes(line));
+  assert.ok(prompt.includes('保持固定机位'));
+});
+
+test('direct composer refuses overflow rather than silently losing a locked suffix', () => {
+  assert.throws(() => api.scriptPrompt({ idea: '甲'.repeat(4000) + '不加旁白' }), /分章.*硬约束/);
+});
+
+test('ordered exact dialogue checks reject paraphrases, missing attribution and swapped order', () => {
+  const lines = cinematicCases[1].dialogue;
+  const first = '妻子：“汤快凉了。”';
+  const last = '丈夫：“我给你盛一碗。”';
+  assert.doesNotThrow(() => api.assertLockedDialogue(lines, [first, last]));
+  for (const invalid of [[last, first], ['妻子：“汤要凉了。”', last], [first, '我给你盛一碗。']]) {
+    assert.throws(() => api.assertLockedDialogue(lines, invalid), /锁定对白/);
+  }
+});
+
+test('real script tool sends one Mock text request per eligible run and zero for speech overflow', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'cinematic-dialogue-'));
+  const previousHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = root;
+  t.after(async () => {
+    if (previousHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previousHome;
+    await rm(root, { recursive: true, force: true });
+  });
+  const id = '11111111-1111-4111-8111-111111111111';
+  const sessionId = 'v81-mock';
+  const owner = createHash('sha256').update(sessionId).digest('hex');
+  const dir = path.join(root, 'metaontic-video', 'projects');
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, id + '.json'), JSON.stringify({
+    version: 1, id, owner, duration: 15, planning: { duration: 15, ratio: '9:16', resolution: '720p', steps: [{ kind: 'generate', seconds: 15 }] },
+  }));
+  const lines = cinematicCases[1].dialogue;
+  let calls = 0;
+  let second = '丈夫：“我给你盛一碗。”';
+  t.mock.method(globalThis, 'fetch', async (_url, request) => {
+    calls++;
+    assert.match(request.body, /逐字|锁定/);
+    const draft = `# 晚饭\n\n## 故事与场景剧本\n\n两人坐在餐桌旁。\n\n| 镜号 | 画面 | 时长 | 台词 |\n| --- | --- | --- | --- |\n| 1 | 两人坐在餐桌旁 | 15秒 | 妻子：“汤快凉了。” ${second} |\n`;
+    return Response.json({ choices: [{ message: { content: draft }, finish_reason: 'stop' }] });
+  });
+  const tool = api.scriptTool({ connectionMode: 'metaontic', metaonticApiKey: 'mock-key', textModel: 'mock-text' });
+  const exec = { agent: { session: { id: sessionId } } };
+  const args = { projectId: id, idea: '两人坐在餐桌旁。', lockedDialogue: lines };
+  await tool.execute(args, exec);
+  assert.equal(calls, 1);
+  second = '丈夫：“给你盛碗。”';
+  await assert.rejects(tool.execute(args, exec), /锁定对白/);
+  assert.equal(calls, 2);
+  await assert.rejects(tool.execute({ ...args, lockedDialogue: [{ speaker: '妻子', text: '字'.repeat(90) }] }, exec), /未请求文本模型/);
+  assert.equal(calls, 2);
+});
+
+test('same video type supports independently selected styles in quick text composition', () => {
+  const idea = '展示350毫升玻璃杯，不改标签。';
+  const brief = { idea, work_type: 'COMMERCIAL', totalSeconds: 15 };
+  const plain = api.scriptPrompt(brief);
+  assert.doesNotMatch(plain, /【视觉风格 /);
+  for (const id of ['cinematic', 'realistic', 'commercial', 'nostalgic', 'minimalist', 'science_fiction']) {
+    const prompt = api.scriptPrompt({ ...brief, style_profile: id });
+    assert.ok(prompt.includes(idea));
+    assert.match(prompt, /【作品类型 COMMERCIAL】/);
+    assert.ok(prompt.includes('【视觉风格 ' + id + '】'));
+  }
+  assert.throws(() => api.scriptPrompt({ ...brief, style_profile: 'missing' }), /UNKNOWN_PROFILE_DIMENSION/);
+});
+
+test('professional style is an independent dimension and style-only revision retains approvals', () => {
+  assert.ok(api.availableDimensions().style_profile.some(profile => profile.id === 'minidv'));
+  assert.equal(api.hasContentProfile({ style_profile: 'commercial' }), false);
+  const projectSpec = api.createProjectSpec('作品', '保持已有台词', 15000, {
+    work_type: 'DOCUMENTARY', genre: 'documentary', style_profile: 'nostalgic',
+  });
+  const state = {
+    revision: 3, duration_ms: 15000, project_spec: projectSpec, approvals: { creative: 1, script: 2 },
+    artifacts: { creative: { revision: 1 }, script: { revision: 2 }, shots: { revision: 3 } },
+  };
+  const changed = api.configureProfile(state, { style_profile: 'science_fiction', change_scope: 'visual_only' }, 3);
+  assert.deepEqual(changed.approvals, state.approvals);
+  assert.equal(changed.project_spec.genre, 'documentary');
+  assert.equal(changed.project_spec.work_type, 'DOCUMENTARY');
+  assert.equal(changed.artifacts.shots.stale, true);
+  assert.match(api.roleInstructions(changed, 'storyboard'), /【视觉风格 science_fiction】/);
+  assert.match(api.roleInstructions(changed, 'storyboard'), /事实门禁/);
+});

@@ -1,4 +1,7 @@
-import { resolveDimensions, assertDimensions, hasContentProfile, dimensionInstructions, validateDimensionReview } from './profile.resolver.js';
+import talkingHead from '../../../agents/genres/talking-head.js';
+import { dimensionInstructions } from './profile.composer.js';
+import { cinematicGenres } from '../../../agents/genres/index.js';
+import { resolveDimensions, assertDimensions, hasContentProfile, validateDimensionReview } from './profile.resolver.js';
 export { availableDimensions, resolveDimensions, hasContentProfile } from './profile.resolver.js';
 import drama from './legacy/drama.js';
 import comedy from './legacy/comedy.js';
@@ -24,18 +27,9 @@ export function profileRevision(workType:string) {
   return REGISTRY[workType].revision;
 }
 /** 普通脚本写作交Markdown；复用同一配置，不冒充专业项目的审批和JSON提交。 */
-const cinematicProfiles: Record<string, string> = {
- DRAMA: '场次用目标→遇阻→行动结果推进；允许反应镜、留白与有根据的反转。光向与视线连续，结尾回应开场而非新增人物。',
- COMEDY: '由人物关系或行动反差制造笑点，留出铺垫、停顿与反应。用可见动作兑现笑点，不套用摔倒、夸张音效或密集切镜。',
- COMMERCIAL: '通过具体使用过程表现可证实的价值；锁产品外观与标签，侧逆光或细节近景服务材质。留出看清产品与使用结果的时间，不演出未证实的前后功效。',
- DOCUMENTARY: '以真实环境、自然动作与可核实细节推进；方言与原声有依据才纳入。保留环境声和适当停顿，旁白补背景，不代述真实人物心理。',
- PROMOTIONAL: '先认真实地理/地点边界，按远近层次和连续运动展现尺度。航拍说明起点、方向与终点；音乐跟随画面节奏，不为好看虚构地貌。',
- LIFESTYLE: '用自然手势、空间和生活声形成体验，静观察也可成立。以细节发现收束，不硬塞冲突、旁白或反转。',
-};
-
-const taskSpecificProfiles = '按用户任务选择专业分支：口播先排原稿发声、停顿、视线、手势和清晰收音；动作或舞蹈写支撑脚、重心、发力路径、节拍与停稳，取景保全肢体和参考身份；自由创作按原想法选择结构，不强加上述分支。';
+const taskSpecificProfiles = `按用户任务选择专业分支：${talkingHead}；动作或舞蹈写支撑脚、重心、发力路径、节拍与停稳，取景保全肢体和参考身份；自由创作按原想法选择结构，不强加上述分支。`;
 function cinematicProfile(workType?: string) {
- return [workType && cinematicProfiles[workType], taskSpecificProfiles].filter(Boolean).join('\n');
+ return [workType && cinematicGenres[workType], taskSpecificProfiles].filter(Boolean).join('\n');
 }
 export function writingProfileInstructions(workType?:string) {
   if(!workType)return '作品类型未指定：尊重想法中的内容形式，不默认剧情、强加人物冲突或反转。' + cinematicProfile();
