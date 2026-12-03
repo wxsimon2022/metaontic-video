@@ -1,3 +1,4 @@
+import { renderShotPerformance } from '../validation/performance.validator.js';
 import { assertSeedancePrompt, compileSeedancePrompt } from '../../video-generation/providers/seedance-prompt.js';
 import { resolveCreativeProfile } from '../../../agents/core/creative-profile.js';
 import { chapterTask } from '../chapters/chapter.service.js';
@@ -74,7 +75,11 @@ export function compileProduction(state: any, plan: any[], ratio: string, resolu
     const covered=shots.filter(s=>s.start_ms<end && s.end_ms>start);
     if(state.schema_version==='3.1.0' && covered.some(s=>s.start_ms<start||s.end_ms>end)) throw Error('SHOT_SPLIT_REQUIRES_STORYBOARD_REVISION');
     if(!independent && state.schema_version==='3.1.0' && new Set(covered.map(s=>s.location_id)).size>1) throw Error('MULTI_LOCATION_SEGMENT_REQUIRES_REPLAN');
-    const events=covered.map(s=>`[${Math.max(start,s.start_ms)-start}–${Math.min(end,s.end_ms)-start}ms] ${prompts.find(p=>p.shot_id===s.shot_id).prompt}`).join('\n');
+    const events=covered.map(s=>{
+      const prompt = prompts.find(p=>p.shot_id===s.shot_id).prompt;
+      const performance = renderShotPerformance(s, state.artifacts.assets.data, state.artifacts.script.data);
+      return `[${Math.max(start,s.start_ms)-start}–${Math.min(end,s.end_ms)-start}ms] ${prompt}${performance ? '\n'+performance : ''}`;
+    }).join('\n');
     const constraints = [...new Set<string>((spec?.hard_constraints || []).filter(value => typeof value === 'string' && value.trim()))]
       .filter(value => !events.includes(value));
     const prompt = constraints.length && events

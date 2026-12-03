@@ -98,3 +98,19 @@ test('removed or unknown connections cannot reuse old credentials', () => {
   }
   assert.equal(h.resolveApiKey({ metaonticApiKey: 'manual' }), 'manual');
 });
+
+test('2.5 fee confirmation discloses inherited ratio and denies conflicting prompt before asking', async () => {
+  const h = harness();
+  h.resolveModel = () => 'doubao-seedance-2-5-260628';
+  const config = { connectionMode: 'metaontic', metaonticApiKey: 'mock' };
+  const exec = { name: 'video_extend', arguments: {
+    resume: '/tmp/progress', ratio: '9:16', resolution: '720p', prompt: '承接原视频。'
+  } };
+  const gate = await h.preflightGate({}, config, exec);
+  assert.equal(gate.kind, 'ask');
+  assert.match(gate.displayReason.zh, /adaptive.*继承首帧或原视频/);
+  exec.arguments.prompt = '【运镜】固定、环绕\n只保留原动作。';
+  const invalid = await h.preflightGate({}, config, exec);
+  assert.equal(invalid.kind, 'deny');
+  assert.match(invalid.reason, /同时要求固定和移动/);
+});

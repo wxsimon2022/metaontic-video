@@ -1,3 +1,4 @@
+import { validatePerformance } from '../validation/performance.validator.js';
 import { evaluateStory } from '../evaluation/story-evaluation.js';
 import { validateReviewProvenance } from '../reviews/review.provenance.js';
 import { normalizeScript } from '../scripts/script.document.js';
@@ -31,6 +32,7 @@ export function validateArtifact(stage: string, value: any, state: any) {
   }
   validateV31(stage,value,state);
   validateReferences(stage,value,state);
+  validatePerformance(stage,value,state);
   validateProfileArtifact(stage,value,state);
   validateContentEvidence(stage,value,state);
   if (stage === 'creative') {

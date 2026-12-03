@@ -1,3 +1,4 @@
+import { performanceForGenres } from '../skills/performance.js';
 import { creativeProfileRules, resolveCreativeProfile } from './creative-profile.js';
 import { cinematicRules } from '../contracts/cinematic-rules.js';
 
@@ -9,6 +10,7 @@ export function composePromptRules(task: string, genre = '', style = '', profile
     genre,
     style,
     profile && creativeProfileRules(profile, task),
+    profile && ['screenwriter', 'character', 'storyboard', 'quick'].includes(task) && performanceForGenres(profile.genre),
   ].filter(Boolean))].join('\n');
 }
 
