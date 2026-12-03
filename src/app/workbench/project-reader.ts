@@ -9,7 +9,7 @@ import { nextTask } from '../../businesses/film-production/workflows/workflow.en
 import { assertCompiledProduction } from '../../businesses/film-production/production.binding.js';
 import { currentProductionApproval } from '../../businesses/video-generation/workflow/project.js';
 import { sessionOwner } from '../../businesses/video-generation/workflow/project.repository.js';
-import { classifyFeedbackText, createFeedback, saveFeedback } from '../../businesses/feedback/feedback.js';
+import { classifyFeedbackText, createFeedback, saveFeedback } from '../../businesses/feedback/index.js';
 
 const sessionOwnerFor = (id: string) => sessionOwner({ agent: { session: { id } } });
 

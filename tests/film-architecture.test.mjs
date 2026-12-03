@@ -38,6 +38,17 @@ test('结构化节拍决定动作与对白顺序，独立正文被重新渲染',
  data.scenes[0].beats=[{action:'扶住椅背'}];assert.throws(()=>api.renderScript(data),/BEAT_DIALOGUE_COVERAGE/);
  data.scenes[0].beats=[{dialogue_ref:'d'},{dialogue_ref:'d'}];assert.throws(()=>api.renderScript(data),/INVALID_BEAT_DIALOGUE/);
 });
+test('统一创作上下文按阶段依赖裁剪，并以确定性规则选择创作深度',()=>{
+ const s=ready();s.chat_history='不得进入创作上下文';
+ const context=api.buildStageContext(s,'shots','storyboard');
+ assert.deepEqual(Object.keys(context.inputs).sort(),['assets','script','shots']);
+ assert.equal(context.mode.mode,'STANDARD');
+ assert.equal(JSON.stringify(context).includes('不得进入创作上下文'),false);
+ assert.equal(api.resolveCreativeMode({direct:true}).mode,'DIRECT');
+ assert.equal(api.resolveCreativeMode({intent:'revise_dialogue'}).mode,'REVISION');
+ assert.equal(api.resolveCreativeMode({durationMs:15000,characters:1,scenes:1,locations:1}).mode,'QUICK');
+ assert.equal(api.resolveCreativeMode({durationMs:90000,characters:2}).mode,'PROFESSIONAL');
+});
 test('逐章保存不冒充整片完成，恢复指向未写章，汇总后才允许剧本审批',()=>{
  let s=api.defineChapters(state(),[chapter('1'),chapter('2')],1);
  s=api.submitChapter(s,'script','1',piece('1'),continuity,s.revision);

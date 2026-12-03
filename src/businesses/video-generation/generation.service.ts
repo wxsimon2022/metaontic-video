@@ -30,7 +30,7 @@ import { preflightGate } from './workflow/approval.js';
 import { ffmpegInstallOptions } from './media/ffmpeg.js';
 import { isManualKey, connectionLabel } from './providers/connection.js';
 import { scriptTool } from './tools/video-script.js';
-import { evaluationTool } from '../evaluation/tool.js';
+import { evaluationTool } from '../evaluation/index.js';
 
 
 /**

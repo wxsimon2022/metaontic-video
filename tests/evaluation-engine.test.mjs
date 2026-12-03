@@ -22,11 +22,12 @@ test('10 evaluation cases are isolated from few-shot library IDs',()=>{
 });
 
 test('snapshot, experiment budget, locked A/B controls, and duplicate task submission guards',()=>{
- const snap=(prompt)=>api.createPromptSnapshot({sourceCommit:'abcdef123',baselineSource:'current-source',agentPromptVersions:{screenwriter:'source:abcdef123'},promptComposerVersion:'8.7.0',creativeRulesVersion:'8.2.0',genreProfileVersion:'8.2.0',styleProfileVersion:'8.2.0',performanceRulesVersion:'8.4.0',soundRulesVersion:'8.5.0',modelAdapterVersion:'8.3.0',exampleLibraryVersion:'8.6.0',selectedExampleIds:[],finalPrompt:prompt,modelParameters:{model:'seedance-test',duration:15,ratio:'9:16',resolution:'720p'}});
+ const snap=(prompt)=>api.createPromptSnapshot({sourceBuildId:'a'.repeat(64),baselineSource:'current-source',agentPromptVersions:{screenwriter:'build:a'.repeat(64)},promptComposerVersion:'9.0.0',creativeRulesVersion:'8.2.0',genreProfileVersion:'8.2.0',styleProfileVersion:'8.2.0',performanceRulesVersion:'8.4.0',soundRulesVersion:'8.5.0',modelAdapterVersion:'8.3.0',exampleLibraryVersion:'8.6.0',selectedExampleIds:[],finalPrompt:prompt,modelParameters:{model:'doubao-seedance-2-0-mini-260615',duration:15,ratio:'9:16',resolution:'720p',generateAudio:false,watermark:true}});
  const experiment=api.createExperiment({caseId:'eval-rural-pension-comedy',variantA:snap('baseline'),variantB:snap('optimized'),repetitions:2,estimatedCost:4,currency:'CNY'});
  assert.equal(experiment.budget.videos,4);assert.equal(experiment.budget.durationSeconds,60);
  assert.throws(()=>api.createExperiment({caseId:experiment.caseId,variantA:snap('a'),variantB:api.createPromptSnapshot({...snap('b'),modelParameters:{duration:10}})}),/CONTROLS_MISMATCH/);
- const approved=api.approveExperiment(experiment,true);const first=api.prepareNextVariant(approved,'A');assert.equal(first.request.duration,15);assert.equal(first.request.prompt,'baseline');
+ const approved=api.approveExperiment(experiment,true);const first=api.prepareNextVariant(approved,'A');assert.equal(first.request.duration,15);assert.equal(first.request.generateAudio,false);assert.equal(first.request.watermark,true);assert.equal(first.request.targetModel,undefined);assert.equal(first.request.prompt,'baseline');
+ assert.throws(()=>api.createExperiment({caseId:experiment.caseId,variantA:api.createPromptSnapshot({...snap('a'),modelParameters:{...snap('a').modelParameters,unmappedParameter:1}}),variantB:snap('b')}),/UNMAPPED_MODEL_PARAMETERS/);
  assert.throws(()=>api.prepareNextVariant(first.experiment,'A'),/DUPLICATE_SUBMISSION/);
  const unknown=api.attachGenerationResult(first.experiment,'A',{status:'submission_unknown'});assert.equal(unknown.status,'paused');
  assert.throws(()=>api.prepareNextVariant(unknown,'A'),/PAUSED_RECONCILE/);
@@ -44,14 +45,14 @@ test('N/A weights renormalize, missing scores stay unscored, hard blockers fail 
 test('budget, A/B export and no paid execution path',()=>{
  const plan=api.buildInitialExperimentPlan();assert.equal(plan.length,10);assert.equal(plan.reduce((sum,row)=>sum+row.videos,0),20);
  assert.ok(plan.every(row=>row.estimateTotal===null||row.estimateTotal>=0));
- const snap=api.createPromptSnapshot({sourceCommit:'abc123',baselineSource:'current-source',agentPromptVersions:{},promptComposerVersion:'8.7.0',creativeRulesVersion:'8.2.0',genreProfileVersion:'8.2.0',styleProfileVersion:'8.2.0',performanceRulesVersion:'8.4.0',soundRulesVersion:'8.5.0',modelAdapterVersion:'8.3.0',exampleLibraryVersion:'8.6.0',selectedExampleIds:[],finalPrompt:'prompt',modelParameters:{}});
+ const snap=api.createPromptSnapshot({sourceBuildId:'b'.repeat(64),baselineSource:'current-source',agentPromptVersions:{},promptComposerVersion:'9.0.0',creativeRulesVersion:'8.2.0',genreProfileVersion:'8.2.0',styleProfileVersion:'8.2.0',performanceRulesVersion:'8.4.0',soundRulesVersion:'8.5.0',modelAdapterVersion:'8.3.0',exampleLibraryVersion:'8.6.0',selectedExampleIds:[],finalPrompt:'prompt',modelParameters:{}});
  const exp=api.createExperiment({caseId:'eval-dog-run',variantA:snap,variantB:{...snap,finalPrompt:'prompt B'}});
  assert.match(api.exportExperimentMarkdown(exp),/费用：未知/);assert.deepEqual(exp.variants.map(v=>v.generation.status),['not_queued','not_queued']);
 });
 
 test('local evaluation persistence, feedback privacy, candidate lifecycle, scoped retrieval, and patch rollback primitives',async t=>{
  const root=await mkdtemp(path.join(os.tmpdir(),'mov-eval-'));const original=process.env.DSH_HOME;process.env.DSH_HOME=root;t.after(async()=>{if(original===undefined)delete process.env.DSH_HOME;else process.env.DSH_HOME=original;await rm(root,{recursive:true,force:true});});
- const snapshot=api.createPromptSnapshot({sourceCommit:'abc',baselineSource:'current-source',agentPromptVersions:{},promptComposerVersion:'8.7.0',creativeRulesVersion:'8.2.0',genreProfileVersion:'8.2.0',styleProfileVersion:'8.2.0',performanceRulesVersion:'8.4.0',soundRulesVersion:'8.5.0',modelAdapterVersion:'8.3.0',exampleLibraryVersion:'8.6.0',selectedExampleIds:[],finalPrompt:'immutable',modelParameters:{}});
+ const snapshot=api.createPromptSnapshot({sourceBuildId:'c'.repeat(64),baselineSource:'current-source',agentPromptVersions:{},promptComposerVersion:'9.0.0',creativeRulesVersion:'8.2.0',genreProfileVersion:'8.2.0',styleProfileVersion:'8.2.0',performanceRulesVersion:'8.4.0',soundRulesVersion:'8.5.0',modelAdapterVersion:'8.3.0',exampleLibraryVersion:'8.6.0',selectedExampleIds:[],finalPrompt:'immutable',modelParameters:{}});
  const experiment=await api.saveExperiment(api.createExperiment({caseId:'eval-dog-run',variantA:snapshot,variantB:{...snapshot,finalPrompt:'B'}}));assert.equal((await api.getExperiment(experiment.experimentId)).caseId,'eval-dog-run');
  const feedback=api.createFeedback({projectId:'project-1',videoArtifactId:'artifact-1',satisfaction:'needs_changes',issueCategories:['SPEAKER_MISMATCH'],issueDescriptions:['第二个人说话时，第一个人也在张嘴。'],timestamps:['00:00:05'],userComment:'',preservedRequirements:['保留原对白'],requestedChanges:['清楚区分说话人与倾听者'],source:'user'});
  assert.equal(feedback.authorization,'local_only');await api.saveFeedback(feedback);assert.equal((await api.listFeedback('project-1')).length,1);
