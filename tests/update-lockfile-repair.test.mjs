@@ -9,11 +9,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { sourceOf } from './source.mjs';
 
-function load() {
+function load(overrides = {}) {
   const source = sourceOf('platform/installation/update-lockfile');
   return vm.runInNewContext(source + '\n({ stripUnverifiableEntries, locateProfileDir, locateLockfiles, locateStagingLockfiles, updateLockfilesToWatch, repairUpdateLockfile, startUpdateLockfileRepair })', {
     path, fileURLToPath, existsSync, readdirSync, readFileSync, writeFileSync, renameSync, statSync, unlinkSync,
-    setInterval, clearInterval, process,
+    setInterval, clearInterval, process, ...overrides,
   });
 }
 
@@ -264,4 +264,32 @@ test('renamed package repairs its lock entries while preserving verified legacy 
   assert.ok(text.includes(`  metaontic-video@${URL_OLD}:`));
   assert.ok(text.includes('      metaontic-video:'));
   assert.ok(!text.includes('      dsh-metaontic-video:'));
+});
+
+test('an unchanged lockfile is retried after transient Windows-style rename failure', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'metaontic-lock-retry-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await mkdir(path.join(dir, 'node_modules', 'metaontic-video'), { recursive: true });
+  await writeFile(path.join(dir, 'package.json'), '{}');
+  const file = path.join(dir, 'pnpm-lock.yaml');
+  const original = lockfile(url => `{tarball: ${url}}`);
+  await writeFile(file, original);
+  let tick;
+  let attempts = 0;
+  const { startUpdateLockfileRepair } = load({
+    setInterval: fn => { tick = fn; return {}; },
+    clearInterval() {},
+    renameSync(source, target) {
+      if (++attempts === 1) throw Object.assign(new Error('locked'), { code: 'EPERM' });
+      renameSync(source, target);
+    },
+  });
+  const moduleUrl = new URL('dist/index.js', `file://${dir}/node_modules/metaontic-video/`).href;
+  const stop = startUpdateLockfileRepair(moduleUrl);
+  t.after(stop);
+  assert.equal(await readFile(file, 'utf8'), original);
+  tick();
+  assert.doesNotMatch(await readFile(file, 'utf8'), /metaontic-video/);
+  tick();
+  assert.equal(attempts, 2);
 });

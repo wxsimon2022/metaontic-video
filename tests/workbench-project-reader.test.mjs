@@ -54,3 +54,25 @@ test('workbench reads distinct saved projects from one visible session without c
   assert.equal(await readWorkbenchProject(root, 'another-session', 'production', standalone, {}), null);
   assert.equal(await readWorkbenchProject(root, sessionId, 'production', orphan, {}), null);
 });
+
+test('catalog caches summaries, refreshes changed records and still checks session visibility', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), '工作台 cache '));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const id = randomUUID();
+  const parts = ['film-projects', ownerOf('original'), id, 'project.json'];
+  const project = { project_id: id, title: 'original', revision: 1, artifacts: {}, approvals: {} };
+  const file = await writeRecord(root, parts, project);
+  const cache = new Map();
+  const list = (sessions = ['original']) => listWorkbenchProjects(root, sessions, undefined, cache);
+  assert.equal((await list())[0].title, 'original');
+  const recorded = cache.get(file);
+  assert.equal((await list())[0].title, 'original');
+  assert.equal(cache.get(file), recorded);
+  assert.deepEqual(await list(['other']), []);
+  await writeRecord(root, parts, { ...project, title: 'changed title', revision: 2 });
+  assert.equal((await list())[0].title, 'changed title');
+  assert.notEqual(cache.get(file), recorded);
+  await rm(file);
+  assert.deepEqual(await list(), []);
+  assert.equal(cache.has(file), false);
+});

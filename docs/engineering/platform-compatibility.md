@@ -30,4 +30,6 @@
 
 自动检查入口：scripts/check-package-install.mjs。CI发布检查：.github/workflows/publish.yml。
 
+素材上传与锁文件自愈在两平台使用同目录临时文件，并在关闭写入句柄后发布。素材分页不依赖平台路径比较结果；锁文件被暂时占用时，在同一文件状态下最多尝试五次。macOS 自动检查覆盖中文和空格路径、上传中断后的清理，以及通过模拟 EPERM 验证不变文件的重试。此次运行未覆盖真实 Harness 浅深主题或 Windows 实机文件占用。
+
 维护脚本（scripts/release.mjs、scripts/clean-releases.mjs、scripts/pack-test.mjs）只用于开发环境，不进插件成品包；它们通过参数数组调用 node、git、gh，不依赖 POSIX 专有命令，Windows 与 macOS 使用同一入口。clean-releases.mjs 默认只演练，删除不可逆，需人工确认计划（或由仓库变量显式开启的定期工作流）后执行。

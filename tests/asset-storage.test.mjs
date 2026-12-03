@@ -58,3 +58,45 @@ test('local upload route validates origin and scope and returns only media metad
   assert.equal((await request('DELETE','dsh-app://app')).statusCode,405);
  } finally { await fs.rm(root,{recursive:true,force:true}); }
 });
+
+test('upload pagination includes newest assets beyond 1000 and reaches every older asset', async t => {
+ const root = await fs.mkdtemp(path.join(os.tmpdir(), 'asset-pages-'));
+ t.after(() => fs.rm(root, { recursive: true, force: true }));
+ const folder = path.join(root, 'metaontic-video', 'assets');
+ await fs.mkdir(folder, { recursive: true });
+ const ids = Array.from({ length: 1001 }, (_, n) => n.toString(16).padStart(64, '0'));
+ for (const [index, id] of ids.entries()) {
+  const filename = id + '.png';
+  const createdAt = new Date(index === 1000 ? 2000 : 1000).toISOString();
+  await fs.writeFile(path.join(folder, id + '.json'), JSON.stringify({ id, filename, createdAt }));
+  await fs.writeFile(path.join(folder, filename), png);
+ }
+ let page = await c.listLibraryUploads(root);
+ assert.equal(page.assets[0].id, ids[1000]);
+ const collected = [];
+ for (let count = 0; count < 11; count++) {
+  collected.push(...page.assets.map(item => item.id));
+  if (!page.nextCursor) break;
+  page = await c.listLibraryUploads(root, page.nextCursor);
+ }
+ assert.deepEqual(collected, [ids[1000], ...ids.slice(0, -1)]);
+ assert.equal(page.nextCursor, '');
+});
+
+test('interrupted or oversized uploads leave no media, metadata or temporary files', async t => {
+ const root = await fs.mkdtemp(path.join(os.tmpdir(), 'asset-interruption-'));
+ t.after(() => fs.rm(root, { recursive: true, force: true }));
+ async function* interrupted() {
+  yield png;
+  throw new Error('socket closed');
+ }
+ async function* oversizedImage() {
+  yield png;
+  const chunk = Buffer.alloc(1024 * 1024);
+  for (let i = 0; i < 20; i++) yield chunk;
+ }
+ await assert.rejects(c.saveLibraryUpload(root, 'broken.png', interrupted()), /socket closed/);
+ await assert.rejects(c.saveLibraryUpload(root, 'short.png', chunks(png), png.length + 1), e => e.code === 'asset_upload_incomplete');
+ await assert.rejects(c.saveLibraryUpload(root, 'big.png', oversizedImage()), e => e.code === 'asset_too_large');
+ assert.deepEqual(await fs.readdir(path.join(root, 'metaontic-video', 'assets')), []);
+});

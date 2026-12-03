@@ -161,7 +161,7 @@ export function createAssetLibrary({ React, h, MediaPreview, t }: any) {
       filtered.length ? h(MediaPreview, { key: sessionId, items: visible, initialLimit: 24, loadImage, onUse: canWrite ? useAsset : undefined, renderActions: actions }) :
         h('div', { className: 'mov-library-empty', role: 'status' }, h('strong', null, t(assets.length ? 'assetNoMatch' : 'assetEmpty')), h('p', { className: 'mov-library-hint' }, t(assets.length ? 'assetNoMatchHint' : 'assetEmptyHint'))),
       filtered.length > limit ? h('div', { className: 'mov-library-footer' }, h('button', { type: 'button', onClick: () => setLimit(limit + 24) }, t('assetShowMore'))) : null,
-      uploadCursor && stored.project === cwd && scope === 'all' && kind !== 'film' ?
+      uploadCursor && stored.project === cwd && scope === 'all' && kind !== 'film' && filtered.length <= limit ?
         h('div', { className: 'mov-library-footer' }, h('button', {
           type: 'button', disabled: loadingUploads, onClick: () => {
             const signal = controller.current?.signal;

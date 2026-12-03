@@ -53,28 +53,38 @@ function displayName(value: string) {
 }
 export async function saveLibraryUpload(project: string, name: string, input: AsyncIterable<Buffer>, declaredSize = 0) {
   if (declaredSize > LIMIT) throw new AssetError(413, 'asset_too_large');
-  const folder = await assetFolder(project, true);
-  const temp = path.join(folder, `.${randomUUID()}.tmp`);
   const hash = createHash('sha256');
   const header = Buffer.alloc(12);
   let size = 0;
   let type: ReturnType<typeof mediaType> | undefined;
+  let folder: string;
+  let temp: string;
+  let output: Awaited<ReturnType<typeof open>> | undefined;
+  async function startWrite(prefix: Buffer) {
+    type = mediaType(prefix);
+    if (type.kind === 'image' && size > 20 * 1024 * 1024) throw new AssetError(413, 'asset_too_large');
+    folder = await assetFolder(project, true);
+    temp = path.join(folder, `.${randomUUID()}.tmp`);
+    output = await open(temp, 'wx', 0o600);
+    await output.writeFile(prefix);
+  }
   try {
-    const output = await open(temp, 'wx', 0o600);
     try {
       for await (const bytes of input) {
-        if (size < header.length) bytes.copy(header, size, 0, header.length - size);
+        const prefixLength = Math.max(0, Math.min(bytes.length, header.length - size));
+        if (prefixLength) bytes.copy(header, size, 0, prefixLength);
         size += bytes.length;
         if (size > LIMIT) throw new AssetError(413, 'asset_too_large');
-        if (!type && size >= header.length) type = mediaType(header);
-        if (type?.kind === 'image' && size > 20 * 1024 * 1024) throw new AssetError(413, 'asset_too_large');
         hash.update(bytes);
-        await output.writeFile(bytes);
+        if (size < header.length) continue;
+        if (!output) await startWrite(header);
+        if (type.kind === 'image' && size > 20 * 1024 * 1024) throw new AssetError(413, 'asset_too_large');
+        if (prefixLength < bytes.length) await output.writeFile(bytes.subarray(prefixLength));
       }
-      type ??= mediaType(header.subarray(0, size));
       if (declaredSize > 0 && declaredSize !== size) throw new AssetError(400, 'asset_upload_incomplete');
+      if (!output) await startWrite(header.subarray(0, size));
     } finally {
-      await output.close();
+      await output?.close();
     }
 
     const id = hash.digest('hex');
@@ -119,7 +129,7 @@ export async function saveLibraryUpload(project: string, name: string, input: As
     }
     return { ...metadata, localPath, category: 'reference', label: metadata.name };
   } finally {
-    await rm(temp, { force: true }).catch(() => {});
+    if (temp) await rm(temp, { force: true }).catch(() => {});
   }
 }
 
