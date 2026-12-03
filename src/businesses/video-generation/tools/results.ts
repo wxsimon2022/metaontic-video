@@ -14,9 +14,22 @@ function previewInstruction(value) {
 }
 
 export function artifactLink(label, localPath, videoUrl) {
-  const target = localPath ? resolve(localPath) : videoUrl;
+  // Prefer the provider's real HTTPS media URL for inline/browser playback. A local
+  // filesystem path remains available separately as the durable download artifact.
+  const remote = (() => {
+    try {
+      const url = new URL(String(videoUrl || ''));
+      return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
+    } catch { return ''; }
+  })();
+  const target = remote || (localPath ? resolve(localPath) : '');
   if (!target) return '';
   return `[${label}](<${String(target).replace(/</g, '%3C').replace(/>/g, '%3E')}>)`;
+}
+
+function localArtifactLink(label, localPath) {
+  if (!localPath) return '';
+  return `[${label}](<${String(resolve(localPath)).replace(/</g, '%3C').replace(/>/g, '%3E')}>)`;
 }
 
 /** 多段成果逐项交付；只引用真实完成的文件，不将最后一段当作合并成片。 */
@@ -32,7 +45,9 @@ export function deliveryInstruction(value) {
   if (!multiPart) {
     const segment = completed[0];
     const film = value?.videoPath || segment?.localPath || '';
-    const parts = ['【视频交付：正文必须有可点击链接】', artifactLink('观看视频', film, segment?.videoUrl || value?.videoUrl)];
+    const playbackUrl = segment?.videoUrl || value?.videoUrl;
+    const parts = ['【视频交付：正文必须有可点击链接】', artifactLink('观看视频', film, playbackUrl)];
+    if (film && playbackUrl) parts.push(localArtifactLink('本地视频文件', film));
     parts.push(film && final && videoResultState(value).canPresent
       ? '正文链接发完后，用 present 登记一次卡片：files 只放这条成片，不登记脚本、分镜、参考图等过程材料。'
       : film
@@ -45,7 +60,9 @@ export function deliveryInstruction(value) {
   const items = completed.map((segment, i) => {
     const index = segment.index || i + 1;
     const label = labels[index - 1] || `第${index}段`;
-    return `${label}：${segment.localPath || segment.videoUrl}\n${artifactLink(label, segment.localPath, segment.videoUrl)}`;
+    const playback = artifactLink(label, '', segment.videoUrl) || localArtifactLink(label, segment.localPath);
+    const local = segment.localPath && segment.videoUrl ? ` · ${localArtifactLink('本地视频文件', segment.localPath)}` : '';
+    return `${label}：${segment.localPath || segment.videoUrl}\n${playback}${local}`;
   });
   const mergedPath = completed.length > 1 && value?.merged && value?.videoPath
     && !completed.some(segment => segment.localPath === value.videoPath) ? value.videoPath : '';

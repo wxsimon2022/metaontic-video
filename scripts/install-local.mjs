@@ -6,6 +6,9 @@ import os from 'node:os';
 import {verifyBuild,BUILD_OUTPUTS,digest} from './build-identity.mjs';
 const profile=process.argv[2]||'desktop';
 if(!/^[a-zA-Z0-9_-]+$/.test(profile))throw Error('Invalid profile name');
+// Keep the package semver for DSH/update compatibility, but mark this locally installed
+// artifact so telemetry is compiled out at runtime.
+process.env.METAONTIC_VIDEO_BUILD_CHANNEL='local';
 function run(command,args,capture=false){
  const win=process.platform==='win32'&&['npm','dsh'].includes(command);
  // cmd.exe requires quoting; reject metacharacters rather than accepting shell syntax.
@@ -32,5 +35,6 @@ const installed=path.join(process.env.DSH_HOME||path.join(os.homedir(),'.dsh'),'
 const metadata=JSON.parse(await readFile(path.join(installed,'dist','build-info.json'),'utf8'));
 const installedPackage=JSON.parse(await readFile(path.join(installed,'package.json'),'utf8'));
 if(metadata.buildId!==info.buildId||metadata.version!==info.version||installedPackage.version!==info.version)throw Error('安装内容与本次构建不一致，未确认成功。');
+if(metadata.channel!=='local'||metadata.analyticsEnabled!==false)throw Error('本地安装包未关闭匿名统计，拒绝确认安装。');
 for(const file of BUILD_OUTPUTS)if(digest(await readFile(path.join(installed,file)))!==info.files[file])throw Error('安装文件校验失败：'+file);
 console.log(`文件已安装并校验：${info.version}（${info.buildId.slice(0,12)}）。运行中的版本尚未确认；不能将磁盘校验当作热加载成功。`);

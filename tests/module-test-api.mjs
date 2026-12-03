@@ -20,6 +20,7 @@ export {projectTool} from './src/businesses/video-generation/tools/video-project
 export {scriptTool} from './src/businesses/video-generation/tools/video-script.ts';
 export {createProject,writeProject,readProject} from './src/businesses/video-generation/workflow/project.ts';
 export * from './src/platform/telemetry/reporter.ts';
+export { PLUGIN_BUILD_CHANNEL } from './src/shared/constants/version.ts';
 export * from './src/platform/telemetry/outcomes.ts';
 export {createDeliveryOrderGuard} from './src/businesses/video-generation/workflow/delivery-order.ts';
 export {classifyError} from './src/businesses/video-generation/utils/errors.ts';

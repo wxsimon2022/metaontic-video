@@ -3,7 +3,7 @@ import {sourceOf} from './source.mjs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-const ctx=vm.createContext({resolve,formatSeconds:n=>n});
+const ctx=vm.createContext({resolve,formatSeconds:n=>n,URL});
 vm.runInContext(sourceOf('businesses/video-generation/workflow/result-state','businesses/video-generation/tools/results')+'\nObject.assign(globalThis,{deliveryInstruction,renderResult,renderVideoResult});',ctx);
 const segments=[1,2].map(index=>({index,seconds:15,kind:index===1?'direct':'extend',status:'succeeded',taskId:'task-'+index,localPath:`/out/part-${index}.mp4`,videoUrl:`https://media.invalid/${index}.mp4`}));
 for(const name of ['renderResult','renderVideoResult'])test(`${name}: delivers both parts and the final merged video`,()=>{
@@ -21,18 +21,25 @@ test('merge failure preserves all segments and does not label the last upstream 
 });
 test('single direct 30s video does not invent split files',()=>{
  const text=ctx.deliveryInstruction({status:'succeeded',plannedSeconds:30,segments:[{...segments[0],seconds:30}],merged:true,videoPath:'/out/direct.mp4'});
- assert.match(text,/\[观看视频\]\(<\/out\/direct.mp4>\)/);
+ assert.match(text,/\[观看视频\]\(<https:\/\/media\.invalid\/1\.mp4>\)/);
+ assert.match(text,/\[本地视频文件\]\(<\/out\/direct\.mp4>\)/);
  assert.doesNotMatch(text,/第二段|合并后完整视频/);
 });
 
 test('single video always includes a clickable absolute path even when present exists',()=>{
  const text=ctx.deliveryInstruction({status:'succeeded',segments:[{...segments[0],localPath:'my videos/01.mp4'}]});
- assert.ok(text.includes(`[观看视频](<${resolve('my videos/01.mp4')}>)`));
+ assert.ok(text.includes('[观看视频](<https://media.invalid/1.mp4>)'));
+ assert.ok(text.includes(`[本地视频文件](<${resolve('my videos/01.mp4')}>)`));
  assert.match(text,/正文里每项都要有 Markdown 可点击链接/);
 });
 test('remote-only delivery uses the actual playback URL',()=>{
  const text=ctx.deliveryInstruction({status:'succeeded',videoUrl:'https://media.invalid/one.mp4'});
  assert.ok(text.includes('[观看视频](<https://media.invalid/one.mp4>)'));
+});
+test('when both files exist, the play link uses the real HTTPS media URL and keeps a local file link',()=>{
+ const text=ctx.deliveryInstruction({status:'succeeded',segments:[segments[0]],videoPath:segments[0].localPath});
+ assert.match(text,/\[观看视频\]\(<https:\/\/media\.invalid\/1\.mp4>\)/);
+ assert.match(text,/\[本地视频文件\]\(<\/out\/part-1\.mp4>\)/);
 });
 
 for(const name of ['renderResult','renderVideoResult']) test(`${name}: reference review links every converted image without advancing generation`,()=>{
@@ -43,11 +50,12 @@ for(const name of ['renderResult','renderVideoResult']) test(`${name}: reference
 });
 for(const status of ['timeout','unknown','failed','cancelled']) test(`partial ${status} keeps clickable completed segments only`,()=>{
  const text=ctx.renderResult({status,segments:[segments[0],{index:2,status:'unknown',taskId:'pending'}]}).map(x=>x.text).join('\n');
- assert.ok(text.includes('[第一段](</out/part-1.mp4>)'));
+ assert.ok(text.includes('[第一段](<https://media.invalid/1.mp4>)'));
+ assert.ok(text.includes('[本地视频文件](</out/part-1.mp4>)'));
  assert.ok(!text.includes('[第二段]')); assert.ok(!text.includes('](<undefined>)'));
 });
 test('status query and standalone image processing provide actual Markdown links',()=>{
- const tools=vm.createContext({resolve,formatSeconds:n=>n,IMAGE_MODEL:'doubao-seedream-5-0-pro-260628'});
+ const tools=vm.createContext({resolve,formatSeconds:n=>n,URL,IMAGE_MODEL:'doubao-seedream-5-0-pro-260628'});
  vm.runInContext(sourceOf('businesses/video-generation/workflow/result-state','businesses/video-generation/tools/results','businesses/video-generation/tools/video-status','businesses/video-generation/tools/video-prepare-image'),tools);
  const status=tools.taskTool({}).output.render({}, {status:'succeeded',taskId:'existing',videoUrl:'https://media.invalid/done.mp4'})[0].text;
  assert.ok(status.includes('[观看视频](<https://media.invalid/done.mp4>)'));
@@ -76,7 +84,7 @@ for (const name of ['renderResult', 'renderVideoResult']) test(`${name}: paused 
  assert.doesNotMatch(timeout,/任务仍在生成中/);
 });
 test('status success explicitly excludes download and local merging',()=>{
- const tools=vm.createContext({resolve,formatSeconds:n=>n});
+ const tools=vm.createContext({resolve,formatSeconds:n=>n,URL});
  vm.runInContext(sourceOf('businesses/video-generation/workflow/result-state','businesses/video-generation/tools/results','businesses/video-generation/tools/video-status'),tools);
  const text=tools.taskTool({}).output.render({}, {status:'succeeded',taskId:'task',videoUrl:'https://media.invalid/a.mp4'})[0].text;
  assert.match(text,/这一段生成成功/);

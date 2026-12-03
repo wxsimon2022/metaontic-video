@@ -180,6 +180,10 @@ test('install source classification never carries the raw URL, path or credentia
 test('test builds and unversioned dev builds never report anything',async()=>{
  for(const version of ['3.24.1','v3.24.1'])assert.equal(api.isReleaseVersion(version),true);
  for(const version of ['3.22.9-test.2','3.24.1-rc.1','3.24.1+build.5','','dev','3.24'])assert.equal(api.isReleaseVersion(version),false);
+ assert.equal(api.isAnalyticsBuild('4.6.3','local'),false,'local stable-semver builds must not report');
+ assert.equal(api.isAnalyticsBuild('4.6.3','test'),false,'test channel must not report');
+ assert.equal(api.isAnalyticsBuild('4.6.3','release'),true,'only stable release channel reports');
+ assert.equal(api.isAnalyticsBuild('4.6.3-test.1','release'),false,'prerelease version never reports');
  let calls=0;const r=fixture(async()=>{calls++;return{ok:true};},{releaseBuild:()=>false});
  try{r.start();r.record('plugin_started');r.record('tool_finished',{tool:'video_generate',status:'succeeded'});await r.flush();
  assert.equal(calls,0);assert.equal(r.pending(),0);}finally{r.dispose();}
