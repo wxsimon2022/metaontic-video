@@ -153,17 +153,36 @@ test('工作台集合会清理已确认的普通模式会话，缺投影的旧�
 test('项目预览只订阅选中会话，取消或打开失败释放宿主引用', async () => {
   const context = vm.createContext({ AbortController });
   vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/project-library', 'businesses/video-generation/client/commerce-workbench', 'businesses/video-generation/client/panel'), context);
-  const binding = {}, chat = {};
+  const chat = {}, sent = [];
+  const input = { state:{ getSnapshot:() => ({ draft:'', phase:'idle' }), subscribe:() => () => {} }, submit:() => sent.push('sent') };
+  const binding = { ctx:{ get(name) { return name === 'conversation' ? { input:{ for(scope) { assert.equal(scope, binding.ctx); return input; } } } : undefined; } };
   let released = 0;
   const conversation = { binding(value) { assert.equal(value, binding); return { target(name) { assert.equal(name, 'chat'); return chat; } }; } };
   const sessions = { retain(id) { assert.equal(id, 'chosen'); return { ready: Promise.resolve(binding), release() { released++; } }; } };
   const controller = new AbortController();
   const value = await context.connectWorkbenchSession(sessions, conversation, 'chosen', controller.signal);
   assert.equal(value.chat, chat);
+  assert.equal(value.input, input);
+  value.input.submit();
+  assert.deepEqual(sent, ['sent']);
   value.release();
   controller.abort();
   await assert.rejects(context.connectWorkbenchSession(sessions, conversation, 'chosen', controller.signal));
   assert.equal(released, 2);
+});
+
+test('工作台只展示会话正文，不展示隐藏推理或工具节点', () => {
+  const context = vm.createContext({ AbortController });
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/media-preview', 'businesses/video-generation/client/asset-actions', 'businesses/video-generation/client/workbench-projection', 'businesses/video-generation/client/workbench-markdown', 'businesses/video-generation/client/workbench-detail-style', 'businesses/video-generation/client/project-workbench'), context);
+  const nodes = new Map([
+    ['u', { kind:'user', data:{ content:[{ type:'text', text:'帮我改短一点' }] } }],
+    ['r', { kind:'assistant-step', data:{ blocks:[{ kind:'reasoning', text:'隐藏分析' }, { kind:'text', text:'好的，我会保留对白。' }] } }],
+    ['t', { kind:'tool-call', data:{ root:{ kind:'tool-call', name:'film_project' } } }],
+  ]);
+  const messages = context.workbenchConversationMessages({ order:['u','r','t'], nodes });
+  assert.deepEqual(messages.map(({ role, text }) => [role, text]), [
+    ['user','帮我改短一点'], ['assistant','好的，我会保留对白。'],
+  ]);
 });
 
 test('面板不再展示当前配置，配置只在设置页看', () => {
