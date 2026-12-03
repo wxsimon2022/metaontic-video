@@ -21,13 +21,17 @@ const positiveExamples=api.cinematicLibrary.filter(item=>item.exampleType!=='neg
 const negativeExamples=api.cinematicLibrary.filter(item=>item.exampleType==='negative');
 
 test('V8.6 provides 35 authored core examples, 10 reusable skill examples and 30 reviewed negative patterns', () => {
-  assert.equal(positiveExamples.length,45);
+  assert.equal(positiveExamples.length,48);
   assert.equal(positiveExamples.filter(item=>item.id.startsWith('core-')).length,35);
   assert.equal(positiveExamples.filter(item=>item.id.startsWith('skill-')).length,10);
-  assert.equal(positiveExamples.filter(item=>item.genre==='product-ad'||item.genre==='commercial').length,14);
+  assert.equal(positiveExamples.filter(item=>item.genre==='product-ad'||item.genre==='commercial').length,17);
+  const commercialComplete=positiveExamples.filter(item=>item.id.startsWith('commercial-complete-'));
+  assert.equal(commercialComplete.length,3);
+  assert.deepEqual(new Set(commercialComplete.map(item=>item.tags.find(tag=>['agriculture','beauty','home'].includes(tag)))),new Set(['agriculture','beauty','home']));
+  assert.ok(commercialComplete.every(item=>item.originalUserInput&&item.creativeBrief&&item.script&&item.storyboard&&item.soundDesign&&item.finalPrompt&&item.knownRisks.length));
   assert.equal(negativeExamples.length,30);
-  assert.equal(api.cinematicLibrary.length,75);
-  assert.equal(new Set(api.cinematicLibrary.map(item=>item.id)).size,75);
+  assert.equal(api.cinematicLibrary.length,78);
+  assert.equal(new Set(api.cinematicLibrary.map(item=>item.id)).size,78);
   assert.deepEqual(api.validateLibrary(),[]);
   assert.deepEqual(api.validateCreativeExamples(api.cinematicLibrary),[]);
   assert.ok(positiveExamples.every(item=>item.source==='original-authored'&&item.validationStatus==='REVIEWED'));

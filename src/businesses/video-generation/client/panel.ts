@@ -1,12 +1,15 @@
 import { WORKBENCH_THEME, WORKSPACE_DESIGN, workbenchIcon } from './workbench-theme.js';
 const EMPTY_SESSIONS = { ids: [], byId: {} };
+const EMPTY_CURRENT_SESSION = {};
 const NO_SUBSCRIPTION = () => () => {};
 const NO_SNAPSHOT = () => undefined;
 import { createProjectLibrary, PROJECT_LIBRARY_CSS } from './project-library.js';
 import type { WorkbenchProjectRow } from '../../../shared/constants/workbench.js';
 import { isVideoWorkbenchSession } from './workbench-sessions.js';
+import { createCommerceWorkbench, readCommerceProducts, writeCommerceProducts } from './commerce-workbench.js';
 
 const EMPTY_ELIGIBLE = new Set<string>();
+function localStorageOrNull() { try { return typeof window !== 'undefined' ? window.localStorage : null; } catch { return null; } }
 const IDEAS = [
   ['drama', 'video'], ['product', 'file'], ['documentary', 'mountain'],
   ['presenter', 'mic'], ['scenery', 'image'], ['free', 'spark'],
@@ -64,6 +67,8 @@ export async function connectWorkbenchSession(sessions: any, conversation: any, 
 /** Sidebar workbench uses the Host session catalog. Projects still live in their original sessions. */
 export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG, ProjectWorkbench, videoExecutionSource, templateCovers = {} }: any) {
   const ProjectLibrary = createProjectLibrary({ React, h, t });
+  const { css: commerceCss, CommerceHome, CommercePage } = createCommerceWorkbench({ React, h, t, templateCovers,
+    localMediaUrl:(path:string) => { try { return new URL(`api/file?path=${encodeURIComponent(path)}`, document.baseURI).href; } catch { return ''; } }, });
   const logo = LOGO_SVG ? `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}` : '';
 
   function PanelIcon({ size = 18 }: any) {
@@ -264,7 +269,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 @container mov-panel-width (max-width:485px){.mov-panel[data-layout=workspace][data-rail=expanded] .mov-panel-grid{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.mov-panel[data-layout=workspace] .mov-panel-rail{border-right:0;border-bottom:1px solid var(--home-border)}.mov-panel-session-scroll{max-height:110px}.mov-panel[data-layout=workspace] .mov-panel-toolbar{gap:6px}}
 `;
 
-  function VideoPanel({ form, sessions, workbenchSessions: sessionScope, conversation, startSession, openSession, stageDraft, openSettings, noticeBanner, updateBanner, requestWorkbench }: any) {
+  function VideoPanel({ form, sessions, workbenchSessions: sessionScope, currentSession, conversation, startSession, openSession, stageDraft, openSettings, noticeBanner, updateBanner, requestWorkbench }: any) {
     const snapshot = React.useSyncExternalStore(
       form ? listener => form.subscribe(listener) : NO_SUBSCRIPTION,
       () => form?.getSnapshot(), () => undefined,
@@ -273,8 +278,19 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
       sessions?.list ? listener => sessions.list.subscribe(listener) : NO_SUBSCRIPTION,
       () => sessions?.list?.getSnapshot() || EMPTY_SESSIONS, () => EMPTY_SESSIONS,
     );
+    const currentSessionSnapshot = React.useSyncExternalStore(
+      currentSession?.subscribe ? listener => currentSession.subscribe(listener) : NO_SUBSCRIPTION,
+      () => currentSession?.getSnapshot?.() || EMPTY_CURRENT_SESSION, () => EMPTY_CURRENT_SESSION,
+    );
     const [selected, setSelected] = React.useState(null);
     const [view, setView] = React.useState('home');
+    const [commerceRoute, setCommerceRoute] = React.useState('home');
+    const [commerceProducts, setCommerceProducts] = React.useState(() => readCommerceProducts(localStorageOrNull()).filter(item => !item.archivedAt));
+    const [commerceProductId, setCommerceProductId] = React.useState('');
+    const [commerceIdea, setCommerceIdea] = React.useState('');
+    const [commerceAssets, setCommerceAssets] = React.useState([] as any[]);
+    const [commerceBusy, setCommerceBusy] = React.useState(false);
+    const [commerceError, setCommerceError] = React.useState('');
     const [rail, setRail] = React.useState('auto');
     const [ideaType, setIdeaType] = React.useState('');
     const [templateListOpen, setTemplateListOpen] = React.useState(false);
@@ -318,6 +334,11 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
       return { ...row, id:row.kind + ':' + row.id, projectId:row.id, running:session.running === true,
         title:row.title || session.displayTitle || session.title || '' };
     }) : legacyRows;
+    const commerceRows = rows.filter(row => row.workType === 'COMMERCIAL');
+    const commerceWorks = commerceRows.filter(row => ['production','completed','delivered'].includes(String(row.status || '').toLowerCase()));
+    const currentSessionId = currentSessionSnapshot?.key;
+    const currentSessionRecord = currentSessionId ? sessionSnapshot.byId?.[currentSessionId] : null;
+    const currentCwd = currentSessionRecord && isVideoWorkbenchSession(currentSessionRecord) ? currentSessionRecord.cwd || '' : '';
     const active = view === 'project' ? rows.find(row => row.id === selected) : null;
     React.useEffect(() => {
       if (!active?.projectId || !requestWorkbench) return;
@@ -363,10 +384,40 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
         });
       } catch { setStartError(true); }
     };
+    const saveCommerceProduct = (product:any) => {
+      const next = product.id ? commerceProducts.map(item => item.id === product.id ? { ...item, ...product, updatedAt:Date.now() } : item)
+        : [{ ...product, id:`product-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`, createdAt:Date.now(), updatedAt:Date.now() }, ...commerceProducts];
+      if (!writeCommerceProducts(localStorageOrNull(), next)) return false;
+      setCommerceProducts(next); return true;
+    };
+    const uploadCommerceAssets = async (files:any[]) => {
+      if (!currentCwd) throw new Error('workspace_required');
+      const uploaded=[];
+      for (const file of files.slice(0,20)) {
+        const image=/\.(png|jpe?g|gif|webp)$/i.test(file.name);
+        if (file.size > (image ? 20 : 100) * 1024 * 1024) throw new Error('asset_too_large');
+        const response=await fetch(`/metaontic-video/assets?project=${encodeURIComponent(currentCwd)}&name=${encodeURIComponent(file.name)}`, { method:'POST', headers:{'content-type':'application/octet-stream'}, body:file });
+        const data=await response.json(); if (!response.ok) throw new Error(data.error || 'asset_operation_failed');
+        const item=data.asset; if (!item?.localPath || !['image','video'].includes(item.kind)) throw new Error('asset_operation_failed');
+        uploaded.push({ id:item.id, name:item.name || file.name, kind:item.kind, localPath:item.localPath, preview:(() => { try { return new URL(`api/file?path=${encodeURIComponent(item.localPath)}`, document.baseURI).href; } catch { return ''; } })() });
+      }
+      return uploaded;
+    };
+    const startCommerce = () => {
+      const product=commerceProducts.find(item=>item.id===commerceProductId);
+      const facts=product ? [`商品名称：${product.name}`, product.category && `商品类别：${product.category}`, product.description && `商品介绍：${product.description}`, ...(product.assets||[]).map(asset=>'@'+JSON.stringify(asset.localPath))].filter(Boolean).join('\n') : '';
+      const refs=commerceAssets.map(asset=>'@'+JSON.stringify(asset.localPath)).join('\n');
+      const request=[`请按商品带货创作流程创建一个 COMMERCIAL 商品视频项目。只使用我提供的商品信息，不要补造功效、参数、价格或销量。`, facts, refs, commerceIdea.trim()].filter(Boolean).join('\n\n');
+      if (needsSetup) { openSettings?.(); return; }
+      if (commerceBusy || typeof startSession!=='function') return;
+      setCommerceBusy(true); setCommerceError('');
+      try { const result=startSession(request); if (!result?.then) { setCommerceBusy(false); return; } void Promise.resolve(result).catch(()=>setCommerceError(t('panelStartError'))).finally(()=>setCommerceBusy(false)); }
+      catch { setCommerceBusy(false); setCommerceError(t('panelStartError')); }
+    };
     const primary = needsSetup ? t('panelSetupFirst') : t('panelBeginCreation');
     const viewing = loaded?.id === active?.id ? loaded : null;
     const stored = detail?.id === active?.id ? detail : null;
-    const showCreate = () => { setView('home'); setSelected(null); setSearch(''); setStartError(false); setIdea(''); setIdeaType(''); };
+    const showCreate = () => { setView('home'); setCommerceRoute('home'); setSelected(null); setSearch(''); setStartError(false); setIdea(''); setIdeaType(''); };
     const selectProject = (id: string) => { setSelected(id); setView('project'); };
     const showProjects = () => setView('projects');
     const selectIdea = (type: string) => {
@@ -466,10 +517,19 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
             previewError && (active.projectId || supported) ? h('button', { key:'retry', type:'button', className:'mov-wb-button', onClick:() => setAttempt(attempt + 1) }, t('panelPreviewRetry')) : null,
             openOriginal,
           ])
-      : view === 'projects' ? projects : home;
+      : view === 'projects' ? projects
+      : view === 'commerce' ? commerceRoute === 'home' ? h(CommerceHome, { products:commerceProducts, projects:commerceRows.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)), selectedProduct:commerceProductId,
+        setSelectedProduct:setCommerceProductId, description:commerceIdea, setDescription:setCommerceIdea, assets:commerceAssets, busy:commerceBusy,
+        error:commerceError || (!currentCwd ? t('commerceWorkspaceRequired') : ''), upload:(files:any[]) => { setCommerceError(''); void uploadCommerceAssets(files).then(items=>setCommerceAssets(old=>[...old,...items])).catch(()=>setCommerceError(t('commerceUploadUnavailable'))); },
+        start:startCommerce, onView:(route:string)=>setCommerceRoute(route), onProject:selectProject })
+        : h(CommercePage, { view:commerceRoute, setView:setCommerceRoute, products:commerceProducts, saveProduct:saveCommerceProduct,
+          removeProduct:(id:string)=>{ const archived=commerceProducts.find(item=>item.id===id); if(!archived)return; const nextAll=[...readCommerceProducts(localStorageOrNull()).filter(item=>item.id!==id),{...archived,archivedAt:Date.now()}]; if(writeCommerceProducts(localStorageOrNull(),nextAll))setCommerceProducts(nextAll.filter(item=>!item.archivedAt)); },
+          projects:commerceRows, works:commerceWorks, selectProject, createFromProduct:(product:any)=>{setCommerceProductId(product.id);setCommerceIdea('');setCommerceRoute('home');},
+          uploadAsset:uploadCommerceAssets, getPreview:(asset:any)=>asset.localPath ? (()=>{try{return new URL(`api/file?path=${encodeURIComponent(asset.localPath)}`,document.baseURI).href}catch{return ''}})() : '' })
+      : home;
 
     return h('section', { className:'mov-panel mov-wb-theme', 'data-metaontic-sidebar-workbench':'', 'data-rail':rail, 'data-layout':active ? 'project' : 'workspace' }, [
-      h('style', { key:'style' }, WORKBENCH_THEME + WORKSPACE_DESIGN + css + PROJECT_LIBRARY_CSS),
+      h('style', { key:'style' }, WORKBENCH_THEME + WORKSPACE_DESIGN + css + commerceCss + PROJECT_LIBRARY_CSS),
       h('header', { key:'header', className:'mov-panel-toolbar' }, [
         h('div', { key:'path', className:'mov-panel-path' }, [
           active ? h('button', { key:'back', type:'button', className:'mov-wb-button mov-panel-icon-button', title:t('panelAllProjects'), 'aria-label':t('panelAllProjects'), onClick:showProjects }, icon('back')) : null,
@@ -491,11 +551,13 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
         !active ? h('aside', { key:'rail', className:'mov-panel-rail' }, [
           h('div', { key:'head', className:'mov-panel-rail-head' }, [
             h('button', { key:'new', type:'button', className:'mov-wb-button mov-panel-new', onClick:showCreate, title:t('panelNewCreation'), 'aria-label':t('panelNewCreation') }, [icon('plus'), h('span', { className:'mov-panel-nav-text' }, t('panelNewCreation'))]),
-            h('nav', { key:'nav', className:'mov-panel-nav', 'aria-label':t('panelProjects') }, [
+          h('nav', { key:'nav', className:'mov-panel-nav', 'aria-label':t('panelProjects') }, [
               h('button', { key:'home', type:'button', className:'mov-wb-button', 'aria-current':view === 'home' ? 'page' : undefined,
                 onClick:() => { setSelected(null); setView('home'); }, title:t('panelHome'), 'aria-label':t('panelHome') }, [icon('home'), h('span', { className:'mov-panel-nav-text' }, t('panelHome'))]),
               h('button', { key:'projects', type:'button', className:'mov-wb-button', 'aria-current':view === 'projects' ? 'page' : undefined,
                 onClick:showProjects, title:t('panelAllProjects'), 'aria-label':t('panelAllProjects') }, [icon('folder'), h('span', { className:'mov-panel-nav-text' }, t('panelAllProjects'))]),
+              h('button', { key:'commerce', type:'button', className:'mov-wb-button', 'aria-current':view === 'commerce' ? 'page' : undefined,
+                onClick:() => { setSelected(null); setView('commerce'); setCommerceRoute('home'); }, title:t('commerceNav'), 'aria-label':t('commerceNav') }, [icon('bag'), h('span', { className:'mov-panel-nav-text' }, t('commerceNav'))]),
             ]),
           ]),
           h('div', { key:'recent', className:'mov-panel-recent' }, [

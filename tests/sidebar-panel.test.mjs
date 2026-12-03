@@ -10,7 +10,7 @@ const GUIDE_URL = 'https://video.mybfs.cn';
 /** 面板与字典都在 TS 里，按仓库既有做法在隔离上下文里跑纯函数，再用桩 h 收集渲染树。 */
 function harness({ locale = 'zh', props = {}, logo = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40"/></svg>' } = {}) {
   const context = vm.createContext({ AbortController });
-  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/project-library', 'businesses/video-generation/client/panel', 'businesses/video-generation/client/locale'), context);
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/project-library', 'businesses/video-generation/client/commerce-workbench', 'businesses/video-generation/client/panel', 'businesses/video-generation/client/locale'), context);
   const dictionaries = context.createDictionaries();
   const t = (key, args = {}) => String(dictionaries[locale][key] ?? key)
     .replace(/\{(\w+)\}/g, (_, name) => args[name] ?? `{${name}}`);
@@ -59,6 +59,22 @@ test('面板给出新会话入口，并显示插件 logo', () => {
   assert.ok(logo, '品牌位应渲染插件 logo');
   assert.match(logo.props.src, /^data:image\/svg\+xml,/);
   assert.equal(logo.props.alt, '');
+});
+
+test('商品带货入口独立于普通创作首页，商品档案使用版本化本地存储', () => {
+  const { tree, t, dictionaries } = harness({});
+  assert.ok(texts(tree).includes('商品带货'));
+  assert.ok(!texts(tree).includes('让好商品，被更多人看见。'), '普通首页不应被商品工作台覆盖');
+  assert.equal(dictionaries.zh.commerceHeadline, '让好商品，被更多人看见。');
+  const context = vm.createContext({});
+  vm.runInContext(sourceOf('businesses/video-generation/client/commerce-workbench'), context);
+  let value = '';
+  const storage = { getItem: key => key === 'metaontic-video.commerce-products.v1' ? value : null, setItem: (_key, next) => { value = next; } };
+  assert.deepEqual(Array.from(context.readCommerceProducts(storage)), []);
+  assert.equal(context.writeCommerceProducts(storage, [{ id:'p1', name:'民勤蜜瓜', assets:[{ localPath:'/workspace/melon.jpg' }] }]), true);
+  assert.equal(JSON.parse(value)[0].assets[0].localPath, '/workspace/melon.jpg', '只保存宿主本地素材路径，不复制媒体文件');
+  assert.equal(context.readCommerceProducts({ getItem:()=>'{broken' }).length, 0, '损坏的本地记录安全降级');
+  assert.equal(context.writeCommerceProducts(null, []), false, '存储不可用时不假报保存成功');
 });
 
 test('工作台输入框回车开始创作，Shift+回车与输入法确认不触发', () => {
@@ -136,7 +152,7 @@ test('工作台集合会清理已确认的普通模式会话，缺投影的旧�
 
 test('项目预览只订阅选中会话，取消或打开失败释放宿主引用', async () => {
   const context = vm.createContext({ AbortController });
-  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/project-library', 'businesses/video-generation/client/panel'), context);
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/project-library', 'businesses/video-generation/client/commerce-workbench', 'businesses/video-generation/client/panel'), context);
   const binding = {}, chat = {};
   let released = 0;
   const conversation = { binding(value) { assert.equal(value, binding); return { target(name) { assert.equal(name, 'chat'); return chat; } }; } };
@@ -272,7 +288,7 @@ test('视频创作面板不再内嵌流程画布，也没有第三方画布安�
 
 test('未配置密钥时主入口引导设置，不启动付费创作', () => {
   const context = vm.createContext({ AbortController });
-  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/project-library', 'businesses/video-generation/client/panel'), context);
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/project-library', 'businesses/video-generation/client/commerce-workbench', 'businesses/video-generation/client/panel'), context);
   let opened = 0;
   let started = 0;
   const panel = context.createSidebarPanel({

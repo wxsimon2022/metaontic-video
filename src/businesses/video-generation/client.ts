@@ -170,7 +170,7 @@ export function createVideoClient(require) {
           locale: NS,
           // 面板要的两个动作都按需取服务：老宿主没有这些服务时按钮自然失效，不报错。
           inject: () => ({
-            sessions, workbenchSessions, requestWorkbench,
+          sessions, workbenchSessions, requestWorkbench, currentSession: ctx.uiSession?.adapter?.current,
             conversation: ctx.get('uiConversation'),
             startSession: (prompt: string) => ctx.get('uiWorkspace')?.startSession(undefined, {
               agentPreset: 'video-director', ...(prompt ? { prompt, whenDraftExists: 'append' } : {}),

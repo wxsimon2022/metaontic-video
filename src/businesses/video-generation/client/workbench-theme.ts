@@ -151,6 +151,7 @@ export function workbenchIcon(h: any, name: string) {
     list: 'M5 3.5h8M5 8h8M5 12.5h8M2.5 3.5h.1M2.5 8h.1M2.5 12.5h.1',
     more: 'M3 8h.8M7.6 8h.8M12.2 8h.8',
     folder: 'M2 5h4l1.5 1.5H14v6.5H2z',
+    bag: 'M3 5.5h10l-.8 8H3.8zM5.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5',
     video: 'M3 3.5h7v9H3zM10 6l3.5-2v8L10 10',
     plus: 'M8 3v10M3 8h10',
     search: 'M10.5 6.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM9.5 9.5l3.5 3.5',
