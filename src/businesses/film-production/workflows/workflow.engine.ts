@@ -4,10 +4,10 @@ import { renderShotPerformance } from '../validation/performance.validator.js';
 import { assertSeedancePrompt, compileSeedancePrompt } from '../../video-generation/providers/seedance-prompt.js';
 import { resolveCreativeProfile } from '../../../agents/core/creative-profile.js';
 import { chapterTask } from '../chapters/chapter.service.js';
-import { promptMetrics, boundedTask, scopedInputs } from '../roles/context.composer.js';
+import { promptMetrics, boundedTask, buildStageContext } from '../roles/context.composer.js';
 import { narrativeDiagnostics } from '../validation/content.validator.js';
 import { MAX_SEGMENTS } from '../../video-generation/config.js';
-import { sourceRevisions, STAGE_DEPS, projectContext, modelProfile } from '../contracts/index.js';
+import { sourceRevisions, projectContext, modelProfile } from '../contracts/index.js';
 import { evaluateReview } from '../reviews/review.rules.js';
 import { roleInstructions } from '../roles/index.js';
 import { profileContext } from '../profiles/index.js';
@@ -20,14 +20,13 @@ export function nextTask(state: any) {
     const artifact = state.artifacts[stage];
     if (!artifact || artifact.stale || state.status===`${stage.toUpperCase()}_REVISE`) {
       const roles = {creative:'creative',script:'screenwriter',assets:'character + scene',shots:'storyboard',prompts:'prompt-engineer',review:'reviewer'};
-      const dependencies = STAGE_DEPS;
       const roleIds={creative:['creative'],script:['screenwriter'],assets:['character','scene'],shots:['storyboard'],prompts:['prompt-engineer'],review:['reviewer']};
-      let inputs=Object.fromEntries(dependencies[stage].map(s => [s,state.artifacts[s]]));
-      if(artifact?.stale_entity_ids?.length) inputs=scopedInputs(state,stage,roleIds[stage][0],artifact.stale_entity_ids);
-      const instructions=roleIds[stage].map(role=>roleInstructions(state,role)).join('\n\n');
+      const context=buildStageContext(state,stage,roleIds[stage][0]);
+      const inputs=context.inputs;
+      const instructions=roleIds[stage].map(role=>roleInstructions(state,role,context.mode.mode)).join('\n\n');
       if(stage==='script'&&state.chapter_policy==='chapter_v1'&&state.duration_ms>=600000&&!state.chapter_workbench)return {action:'chapter_plan',stage:'script',inputs:{creative:state.artifacts.creative},...projectContext(state),expectedRevision:state.revision,instructions:'先依据已批准创意提交chapter_plan：完整章节ID/title/duration_ms，时长总和严格等于目标时长；随后逐章写作，整片汇总后再审批。'};
       if(stage==='review'&&state.review_policy==='isolated_v1')return {action:'independent_review',stage:'review',role:'reviewer',input_revisions:sourceRevisions(state,'review'),expectedRevision:state.revision,instructions:'调用independent_review，在无聊天历史的独立上下文中使用插件设置的文本模型审核当前创作方案。文本调用按渠道实际用量计费，但不弹单独审批；未执行不得自称独立审核。'};
-      return boundedTask(chapterTask(state,{ context_metrics:promptMetrics(instructions,inputs), action:'submit', narrative_diagnostics:narrativeDiagnostics(state.artifacts.script?.data), submission_contract:submissionContract(stage), ...projectContext(state), work_profile:profileContext(state), input_revisions:sourceRevisions(state,stage), revision_scope:artifact?.stale_entity_ids || [], model_profile:modelProfile(state), stage, role:roles[stage], inputs, instructions,expectedRevision:state.revision }));
+      return boundedTask(chapterTask(state,{ context_metrics:promptMetrics(instructions,inputs), action:'submit', workflow_mode:context.mode.mode, workflow_mode_reasons:context.mode.reasons, narrative_diagnostics:narrativeDiagnostics(state.artifacts.script?.data), submission_contract:submissionContract(stage), ...context.project, work_profile:context.workProfile, input_revisions:context.inputRevisions, revision_scope:artifact?.stale_entity_ids || [], model_profile:context.modelProfile, stage, role:roles[stage], inputs, instructions,expectedRevision:state.revision }));
     }
     if (['creative','script'].includes(stage) && state.approvals[stage] !== artifact.revision) {
       if(stage==='creative'&&profileContext(state).status==='UNSELECTED')return {action:'configure_profile',role:'director',...projectContext(state),work_profile:profileContext(state),expectedRevision:state.revision,instructions:'创意批准前确认作品类型，用configure_profile保存选择；保存会使当前草稿失效，需按类型更新后重新提交。不得把未回答当作同意。'};

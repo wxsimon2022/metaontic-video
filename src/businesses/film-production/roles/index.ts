@@ -1,6 +1,6 @@
 import { resolveCreativeProfile } from '../../../agents/core/creative-profile.js';
 import { composePromptRules } from '../../../agents/core/prompt-composer.js';
-import { TASK_CONTRACT, promptMetrics, scopedInputs, boundedTask } from './context.composer.js';
+import { TASK_CONTRACT, promptMetrics, boundedTask, buildStageContext, creativeModeForState, type CreativeMode } from './context.composer.js';
 import { sourceRevisions, STAGE_DEPS, projectContext, modelProfile } from '../contracts/index.js';
 import director from '../../../agents/director/index.js';
 import creative from '../../../agents/creative/index.js';
@@ -15,7 +15,7 @@ import { runtimeContract } from './runtime-contract.js';
 import { SHORT_VIDEO_COMMON, SHORT_VIDEO_ROLE } from '../prompts/short-video.js';
 import { submissionContract } from '../contracts/fields.js';
 const ROLE_TEXTS = {director,creative,screenwriter,character,scene,storyboard,'prompt-engineer':promptEngineer,reviewer};
-export function roleInstructions(state:any,role:string) {
+export function roleInstructions(state:any,role:string,modeOverride?:CreativeMode) {
  const spec = state.project_spec || {};
  const profile = resolveCreativeProfile(spec.creative_profile, {
   durationMs: state.duration_ms, workType: spec.work_type, primaryStyle: spec.style_profile,
@@ -25,11 +25,13 @@ export function roleInstructions(state:any,role:string) {
  const script = state.artifacts?.script?.data || {};
  const queryText = [state.project_spec?.description,state.project_spec?.idea,creative.theme,creative.logline,script.screenplay]
   .filter(value=>typeof value==='string'&&value.trim()).join('\n').slice(0,1800);
+ const creativeMode=modeOverride?{mode:modeOverride}:creativeModeForState(state);
+ const exampleBudget={QUICK:250,STANDARD:500,PROFESSIONAL:700,REVISION:350,DIRECT:200}[creativeMode.mode];
  const exampleRules = composePromptRules(role, profileInstructions(state,role), '', profile, {
   queryText, duration: state.duration_ms ? Math.round(state.duration_ms/1000) : undefined,
   mode: state.project_spec?.generation_mode, model: state.model_profile?.model,
   personCount: script.characters?.length || state.artifacts?.assets?.data?.characters?.length,
-  hardConstraints: state.project_spec?.hard_constraints,
+  hardConstraints: state.project_spec?.hard_constraints, tokenBudget:exampleBudget,
  });
  return ROLE_TEXTS[role]+'\n'+TASK_CONTRACT+runtimeContract(role)+'\n'+exampleRules
  + (state.duration_ms > 0 && state.duration_ms <= 60000 ? '\n'+SHORT_VIDEO_COMMON+'\n'+(SHORT_VIDEO_ROLE[role] || '') : '')
@@ -55,8 +57,9 @@ export function routeIntent(state: any, intent: string, entityIds: string[] = []
  const scopeRequired=local && !entityIds.length;
  const ids=stage==='assets' ? (role==='character'? state.artifacts.assets?.data.characters?.map(v=>v.character_id):['scenes','locations','scene_states','props'].flatMap(k=>(state.artifacts.assets?.data[k]||[]).map(v=>v[{scenes:'scene_id',locations:'location_id',scene_states:'scene_state_id',props:'prop_id'}[k]]))) : stage==='shots'||stage==='prompts'?state.artifacts.shots?.data.shots?.map(v=>v.shot_id):undefined;
  if(ids && entityIds.some(id=>!ids.includes(id))) throw Error('UNKNOWN_ENTITY');
- const inputs=stage?scopedInputs(state,stage,role,entityIds):{};
- const instructions=roleInstructions(state,role)+(entityIds.length?'\n本次只修改指定ID；保留其他内容，不重写整片。':'');
- return boundedTask({submission_contract:stage?submissionContract(stage):null,intent,role,stage,scope:{entity_ids:entityIds},status:missing.length||approvals.length||scopeRequired?'needs_input':'ready',missing,approval_required:approvals,scope_required:scopeRequired,...projectContext(state),work_profile:profileContext(state),input_revisions:sourceRevisions(state,stage),model_profile:modelProfile(state),expectedRevision:state.revision,instructions,inputs,context_metrics:promptMetrics(instructions,inputs),
+ const context=stage?buildStageContext(state,stage,role,entityIds,intent):null;
+ const inputs=context?.inputs||{};
+ const instructions=roleInstructions(state,role,context?.mode.mode)+(entityIds.length?'\n本次只修改指定ID；保留其他内容，不重写整片。':'');
+ return boundedTask({submission_contract:stage?submissionContract(stage):null,intent,role,stage,workflow_mode:context?.mode.mode,workflow_mode_reasons:context?.mode.reasons,scope:{entity_ids:entityIds},status:missing.length||approvals.length||scopeRequired?'needs_input':'ready',missing,approval_required:approvals,scope_required:scopeRequired,...(context?.project||projectContext(state)),work_profile:context?.workProfile||profileContext(state),input_revisions:context?.inputRevisions||sourceRevisions(state,stage),model_profile:context?.modelProfile||modelProfile(state),expectedRevision:state.revision,instructions,inputs,context_metrics:promptMetrics(instructions,inputs),
    next_action:scopeRequired?'明确修改对象ID；不要猜测或改写全片':missing.length||approvals.length?'完成缺失上游或批准后再修改':'按职责生成候选；提交仍受现有状态机与审批约束'});
 }
