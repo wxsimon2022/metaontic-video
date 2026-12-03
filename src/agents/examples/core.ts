@@ -1,12 +1,13 @@
 import { negativeExamples } from './negative-library.js';
 import { positiveExamples } from './library.js';
 import { specializedExamples } from './skill-library.js';
+import { commercialCompleteExamples } from './commercial-complete.js';
 import { validateExample, type CreativeExample, type ExampleQuery, type ExampleRole } from './schema.js';
 
 export type { CreativeExample, ExampleQuery } from './schema.js';
 export const EXAMPLE_REGISTRY_REVISION = '8.6.0';
 const STATUS_WEIGHT = { DRAFT: 0, REVIEWED: 0.8, TEXT_TESTED: 0.92, VIDEO_TESTED: 0.96, VERIFIED: 1, DEPRECATED: 0 } as const;
-export const cinematicLibrary: CreativeExample[] = [...positiveExamples, ...specializedExamples, ...negativeExamples];
+export const cinematicLibrary: CreativeExample[] = [...positiveExamples, ...commercialCompleteExamples, ...specializedExamples, ...negativeExamples];
 
 export function validateLibrary(rows: CreativeExample[] = cinematicLibrary) {
   const issues = rows.flatMap(item => validateExample(item).map(code => `${item.id}:${code}`));
