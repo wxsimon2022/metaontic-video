@@ -1,3 +1,6 @@
+import { AUDIO_MARKER } from '../../../agents/audio/audio-timeline.js';
+import { resolveAudioStrategy } from '../../../agents/audio/audio-strategy-resolver.js';
+import { estimateDialogueMs, exceedsDialogueBudget } from '../../../agents/optimization/dialogue-budget.js';
 import { isOmniExtendModel } from './connection.js';
 import { videoCapabilities } from './capabilities.js';
 import { buildExtensionPrompt, buildGenerationPrompt } from '../prompts/generation.js';
@@ -60,6 +63,13 @@ export function compileSeedancePrompt(spec: VideoPromptSpecification) {
   const issues: Issue[] = [];
   const report = (level: Issue['level'], code: string, message: string) => issues.push({ level, code, message });
   const { creativeIntent, seconds, generateAudio, referenceAssets } = spec;
+  const markers = Object.entries(AUDIO_MARKER).filter(([, marker]) => creativeIntent.split(/\r?\n/).includes(marker));
+  const requested = markers.length ? markers[0][0] as keyof typeof AUDIO_MARKER : undefined;
+  const strategy = resolveAudioStrategy(requested, capability.native_audio_supported);
+  if (markers.length > 1 || strategy === 'silent' && generateAudio || strategy === 'native' && !generateAudio)
+    report('ERROR', 'SEEDANCE_AUDIO_CONFLICT', '声音设计与实际音频开关不一致，请核对已审核的声音方案。');
+  if (strategy === 'unsupported')
+    report('ERROR', 'SEEDANCE_AUDIO_UNSUPPORTED', '当前模型原生声音能力未知或不可用，或要求了未接入的外部配音。请核对模型或经用户确认调整方案。');
   const first = referenceAssets.includes('first_frame');
   const last = referenceAssets.includes('last_frame');
   const refs = referenceAssets.filter(role => role === 'reference_image').length;
@@ -98,17 +108,17 @@ export function compileSeedancePrompt(spec: VideoPromptSpecification) {
   const dialogue = [...creativeIntent.matchAll(/\{([^{}\r\n]+)\}|(?:^|[\n；])(?!字幕[：:]|标题[：:]|画面[：:]|文字[：:])[^：:\r\n]{1,32}[：:]“([^”\r\n]+)”/gm)]
     .map(match => match[1] || match[2]);
   const spoken = dialogue.join('');
-  const han = spoken.match(/\p{Script=Han}/gu)?.length || 0;
   if (dialogue.length && !generateAudio)
     report('WARNING', 'SEEDANCE_MUTED_DIALOGUE', '本段含已标注台词但音频关闭，模型不会输出对白音轨。');
-  if (generateAudio && han / 4 > seconds * 1.25)
+  if (generateAudio && exceedsDialogueBudget(estimateDialogueMs(spoken), seconds * 1000))
     report('ERROR', 'SEEDANCE_DIALOGUE_BUDGET', '本段原台词按自然中文口速初估明显超时。请由用户选择延长或精简原话，未自动删词。');
 
   // 2.0 receives the same authored events in order. Do not rewrite any line carrying locked text.
   let shotNumber = 0;
+  const authored = markers.length ? creativeIntent.split(/\r?\n/).filter(line => !markers.some(([, marker]) => marker === line)).join('\n') : creativeIntent;
   const plot = capability.seedance_family === '2.0' && timeline.length && !issues.some(issue => issue.code === 'SEEDANCE_TIMELINE')
-    ? creativeIntent.replace(/^(【执行内容】)?\[\d+[–-]\d+ms\](?=\s|$)/gm, (_match, prefix) => `${prefix || ''}镜头${++shotNumber}：`)
-    : creativeIntent;
+    ? authored.replace(/^(【执行内容】)?\[\d+[–-]\d+ms\](?=\s|$)/gm, (_match, prefix) => `${prefix || ''}镜头${++shotNumber}：`)
+    : authored;
   const text = spec.mode === 'extend'
     ? buildExtensionPrompt({
       prompt: plot, seconds, generateAudio, direction: spec.direction || 'backward', startAt: spec.startAt,

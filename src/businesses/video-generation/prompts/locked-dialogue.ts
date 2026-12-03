@@ -1,3 +1,4 @@
+import { estimateDialogueMs, exceedsDialogueBudget } from '../../../agents/optimization/dialogue-budget.js';
 export interface LockedLine {
   speaker: string;
   text: string;
@@ -13,7 +14,7 @@ export function checkedDialogue(value: unknown, durationSeconds: number): Locked
   }
   const characters = value.reduce((sum, line) => sum + (line.text.match(/\p{Script=Han}/gu)?.length || 0), 0);
   // Leave room for natural differences in delivery. This gate is only for clear overflow.
-  if (characters / 4 > durationSeconds * 1.25) {
+  if (exceedsDialogueBudget(value.reduce((total, entry) => total + estimateDialogueMs(entry.text), 0), durationSeconds * 1000)) {
     throw new Error(`原对白至少含 ${characters} 个汉字，按每秒约 4 字初估超过 ${durationSeconds} 秒预算。请保留原文，等待用户选择延长视频或明确同意精简对白。本次未请求文本模型。`);
   }
   return value;

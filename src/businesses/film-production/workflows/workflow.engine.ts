@@ -1,3 +1,5 @@
+import { renderShotAudio, segmentAudioMarker } from '../../../agents/adapters/seedance/audio-compiler.js';
+import { AUDIO_MARKER } from '../../../agents/audio/audio-timeline.js';
 import { renderShotPerformance } from '../validation/performance.validator.js';
 import { assertSeedancePrompt, compileSeedancePrompt } from '../../video-generation/providers/seedance-prompt.js';
 import { resolveCreativeProfile } from '../../../agents/core/creative-profile.js';
@@ -78,18 +80,21 @@ export function compileProduction(state: any, plan: any[], ratio: string, resolu
     const events=covered.map(s=>{
       const prompt = prompts.find(p=>p.shot_id===s.shot_id).prompt;
       const performance = renderShotPerformance(s, state.artifacts.assets.data, state.artifacts.script.data);
-      return `[${Math.max(start,s.start_ms)-start}–${Math.min(end,s.end_ms)-start}ms] ${prompt}${performance ? '\n'+performance : ''}`;
+      const audio = renderShotAudio(s, state.artifacts.assets.data, state.artifacts.script.data);
+      return `[${Math.max(start,s.start_ms)-start}–${Math.min(end,s.end_ms)-start}ms] ${prompt}${performance ? '\n'+performance : ''}${audio ? '\n'+audio : ''}`;
     }).join('\n');
     const constraints = [...new Set<string>((spec?.hard_constraints || []).filter(value => typeof value === 'string' && value.trim()))]
       .filter(value => !events.includes(value));
-    const prompt = constraints.length && events
+    const audioMarker = segmentAudioMarker(covered);
+    const authored = constraints.length && events
       ? events + '\n【已批准项目约束】只应用本段相关要求，不提前重演其他段事件。\n' + constraints.join('\n')
       : events;
+    const prompt = audioMarker ? authored + '\n' + audioMarker : authored;
     if (state.schema_version === '3.1.0' && events && capabilities?.seedance_family) {
       const mode = part.kind === 'extend' ? 'extend' : 'generate';
       assertSeedancePrompt(compileSeedancePrompt({
         model: capabilities.model_name, mode, creativeIntent: prompt, seconds: part.seconds, ratio, resolution,
-        generateAudio: true, referenceAssets: mode === 'extend' ? ['reference_video'] : [],
+        generateAudio: audioMarker !== AUDIO_MARKER.silent, referenceAssets: mode === 'extend' ? ['reference_video'] : [],
       }));
     }
     const result={index:index+1,start_ms:start,end_ms:end,shot_ids:covered.map(s=>s.shot_id),prompt};start=end;return result;

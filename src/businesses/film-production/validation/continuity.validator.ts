@@ -76,7 +76,8 @@ export function validateReferences(stage: string, value: any, state: any) {
         refs(item.dialogue_refs,dialogue,'dialogue');
         for(const id of item.dialogue_refs) {
           const line=dialogue.get(id);
-          if(line.scene_id!==shot.scene_id || !shot.character_ids.includes(line.speaker_id)) throw Error('DIALOGUE_CONTEXT_MISMATCH');
+          const narration = Array.isArray(shot.sound_design?.cues) && shot.sound_design.cues.some(cue => cue?.track === 'narration' && cue.dialogue_id === id);
+          if(line.scene_id!==shot.scene_id || (!shot.character_ids.includes(line.speaker_id) && !(narration && characters.has(line.speaker_id)))) throw Error('DIALOGUE_CONTEXT_MISMATCH');
           if(stage==='prompts' && !(shot.dialogue_refs || []).includes(id)) throw Error('DIALOGUE_NOT_IN_SHOT');
         }
       }

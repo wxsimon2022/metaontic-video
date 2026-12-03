@@ -1,0 +1,45 @@
+import type { CreativeExample } from './schema.js';
+
+const lessons: Array<[string,string,string,string,string]> = [
+  ['intent-drift','用户要安静等雨，输出加入追车冲突。','把“安静等待”改造成动作戏，核心感受被替换。','只围绕等雨这一事件，用雨滴、视线和时间变化推进。','intent locked-constraints'],
+  ['extra-person','单人商品展示里增加主持人和顾客。','违反主体数量并分散商品展示。','只保留产品；新增人物必须有用户明确授权。','intent character-count'],
+  ['dialogue-rewrite','把用户原句改成更“顺口”的广告语。','锁定对白被静默改写。','逐字保留原文；需要时另提修改建议并等待确认。','dialogue locked-constraints'],
+  ['thin-story','人物从进门到离开，没有目标或变化。','时长被动作填充，缺少事件结果。','选一个可见目标，让动作带来微小但完整的变化。','story narrative'],
+  ['overloaded-video','五秒安排三人、四句对白和三个场景。','动作与对白没有足够时间完成。','保留核心事件，检查对白预算，冲突时由用户选择缩短或延长。','duration dialogue'],
+  ['dialogue-overflow','15秒塞入约90字并要求慢速情绪表演。','可用发声时间不足。','估算台词与停顿；不删锁定对白，报告超时方案。','dialogue duration'],
+  ['speaker-crosswire','A说出B的台词，B同时张嘴。','说话人和口型动作不匹配。','每句引用稳定speakerId并安排顺序与倾听反应。','dialogue speaker'],
+  ['identity-drift','同一角色近景突然变为不同发型和年龄。','镜头重定义人物。','复用同一Character Bible与参考身份锚点。','continuity identity'],
+  ['appearance-drift','两个镜头中外套颜色改变。','跨镜头服装状态未继承。','沿用已确认服装；仅在明确换装事件后修改。','continuity appearance'],
+  ['prop-vanish','人物放下杯子后，下一镜杯子消失。','关键道具没有动作过渡。','记录关键道具结束位置和持有者，再交给下一镜继承。','continuity prop'],
+  ['action-conflict','坐着喝水同时站起并双手挥舞。','同一身体状态不能同时执行冲突动作。','拆成放杯、站稳、再做后续动作。','performance action'],
+  ['camera-conflict','镜头同时固定、快速环绕并后退。','摄影机约束互相排斥。','选一种主运动，描述起点、方向、终点。','cinematography camera'],
+  ['lighting-conflict','同一时刻要求硬顶光与柔和无影光。','光源效果冲突且无场景依据。','明确主光来源和所需阴影关系。','lighting visual'],
+  ['overacting','普通问候被写成瞪眼、张嘴、后仰、尖叫。','情绪动作强度远超情境。','选择一到两个克制可见反应，符合人物关系。','performance acting'],
+  ['microexpression-pileup','每句对白同时列出眉、眼、唇、鼻、呼吸变化。','表演指令密度高，容易僵硬。','只保留能传递当前情绪的少量特征。','performance face'],
+  ['wrong-ambience','卧室谈话持续加入鸟鸣和海浪。','环境声与空间无关。','只选场景真实可能出现的低层环境声。','audio ambience'],
+  ['music-masks-dialogue','口播下铺强鼓点并要求对白清晰。','音乐优先级干扰主信息。','口播保持人声优先；用户要求无音乐时完全关闭。','audio music dialogue'],
+  ['unsupported-audio','接口关闭音频仍写“模型生成普通话对白”。','提示词能力和实际调用参数不一致。','由模型能力与generateAudio状态决定；不支持则明确说明。','model audio'],
+  ['image-redesign','图生视频重新随机描述参考人物长相。','忽略图片已确定的身份信息。','默认保留参考图人物外观，只描述允许的动作变化。','reference image identity'],
+  ['duplicate-prompt','人物外观和电影感在五处重复。','重复描述占用上下文并引入轻微冲突。','每个事实只保留一次，删除空泛质量词。','prompt redundancy'],
+  ['prompt-bloat','对简单5秒杯子镜头加载整套导演百科。','提示词长度与任务复杂度不匹配。','只保留主体、动作、构图、光线和结束状态。','prompt budget'],
+  ['quality-adjective-stack','“电影级、8K、杰作、震撼、高级”。','没有可执行画面信息。','改成光源方向、构图、动作和材质的可观察描述。','prompt executable'],
+  ['invented-product-claim','没有来源却写“销量第一、七天美白”。','擅自虚构商业事实与功效。','只使用用户提供且可核对的卖点；未知内容不补写。','product facts'],
+  ['invented-documentary-fact','虚构受访老人经历和地理历史。','纪实内容失真。','区分画面事实、已提供资料和待核实项。','documentary facts'],
+  ['bad-timeline','分镜时长相加为18秒，目标却是15秒。','时间轴超出用户目标。','程序校验总时长并修正分配；不静默删情节。','timeline duration'],
+  ['spatial-jump','正反打时人物左右位置无故互换。','空间轴线和视线不连续。','记录站位与摄影机侧；有意越轴时明确设计。','continuity space'],
+  ['local-edit-damage','只改一句话却重新写了人物关系和结尾。','局部修改破坏已确认内容。','限定修改目标与依赖项，保留其他批准成果。','local-edit scope'],
+  ['unneeded-complex-move','静态产品镜头加入环绕、升降、推拉和摇移。','运镜堆叠且增加模型执行风险。','选择一项服务于产品细节的可控运动。','camera complexity'],
+  ['fixed-template','所有短剧都以误会开场并在结尾反转。','案例方法被机械复刻成模板。','学习节奏或观察方法，不复制案例事件结构。','diversity template'],
+  ['example-copy','把案例中的人物名字、台词、地点原样放进新项目。','示例内容越界迁移。','只借鉴方法；案例不得覆盖用户内容或作为事实来源。','retrieval copying'],
+];
+
+export const negativeExamples: CreativeExample[] = lessons.map(([slug,title,bad,repair,tags], index) => ({
+  id: `anti-${slug}`, version: 1, title, description: title, exampleType: 'negative', genre: 'cross-genre',
+  tags: tags.split(' '), applicableModes: ['*'], applicableModels: ['*'], originalUserInput: `反面示例：${bad}`,
+  script: bad, finalPrompt: bad, professionalAnalysis: `问题：${title} 修复：${repair}`,
+  qualityHighlights: [], knownRisks: [title], applicability: index < 5 ? ['director','creative','screenwriter','reviewer'] :
+    index < 15 ? ['character','storyboard','reviewer'] : index < 20 ? ['sound','dialogue','reviewer'] : ['prompt-engineer','reviewer'],
+  validationStatus: 'REVIEWED', source: 'original-authored',
+  reviewEvidence: '按质量规则核对错误类型、影响和定向修复，不代表真实模型失败样本。', enabled: true,
+  createdAt: '2026-12-03', updatedAt: '2026-12-03',
+}));

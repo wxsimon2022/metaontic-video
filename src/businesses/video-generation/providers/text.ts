@@ -46,7 +46,11 @@ export function scriptPrompt(brief: any) {
   });
   return [
     SCRIPT_GENERATION_GUIDANCE,
-    composePromptRules('quick', writingProfileInstructions(brief?.work_type), creative.selected.styles ? '' : visualStyleInstructions(brief?.style_profile, 'quick'), creative),
+    composePromptRules('quick', writingProfileInstructions(brief?.work_type), creative.selected.styles ? '' : visualStyleInstructions(brief?.style_profile, 'quick'), creative, {
+      queryText: idea, duration: seconds, aspectRatio: ratio, mode: 'text-to-video',
+      hardConstraints: brief.lockedConstraints || [],
+      personCount: brief.personCount,
+    }),
     '本入口只输出完整 Markdown 剧本与制作分镜；不调用 film_project，不输出 JSON、任务信封或“文件已保存”等声明。',
     `【想法】${idea}`,
     ...(brief.lockedDialogue?.length ? ['以下为按顺序锁定的原话；在场次正文及对应分镜台词列使用同样的说话人、引号及原文，一句只说一次。', ...brief.lockedDialogue.map((line: LockedLine) => lockedSpeech(line))] : []),
