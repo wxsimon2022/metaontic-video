@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { cinematicCases } from './fixtures/cinematic-prompts.mjs';
+import { cinematicCases } from '../src/agents/examples/cinematic-cases.mjs';
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
