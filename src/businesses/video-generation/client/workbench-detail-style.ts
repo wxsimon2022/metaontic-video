@@ -86,6 +86,19 @@ export const STYLE = `
 .mov-wb-shot-target:hover .mov-wb-shot-media{background:var(--wb-hover)}
 .mov-wb-shot-copy{padding:4px 0}.mov-wb-shot[data-selected] .mov-wb-shot-copy{padding:0 8px 8px}
 .mov-wb-context{margin-top:20px;padding:16px 0 0;border:0;border-top:var(--wb-border-width) solid var(--wb-line);border-radius:0;background:transparent;box-shadow:none}
+.mov-wb-chat{display:flex;flex-direction:column;gap:12px;min-height:180px;max-height:min(42vh,440px);margin:0 0 16px;padding:12px 0;border-bottom:var(--wb-border-width) solid var(--wb-line)}
+.mov-wb-chat-messages{display:flex;flex:1;flex-direction:column;gap:12px;min-height:72px;overflow:auto;overscroll-behavior:contain;padding:0 2px}
+.mov-wb-chat-message{max-width:min(92%,820px);align-self:flex-start;color:var(--wb-text)}
+.mov-wb-chat-message[data-role=user]{align-self:flex-end;padding:8px 12px;border-radius:12px;background:var(--wb-hover)}
+.mov-wb-chat-message>strong{display:block;margin:0 0 4px;color:var(--wb-muted);font-size:11px;font-weight:600}
+.mov-wb-chat-message[data-role=user]>strong{text-align:right}
+.mov-wb-chat-body{font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.mov-wb-chat-body p{margin:0 0 6px}.mov-wb-chat-body p:last-child{margin-bottom:0}
+.mov-wb-chat-composer{display:grid;gap:8px;padding:10px;border:var(--wb-border-width) solid var(--wb-line);border-radius:10px;background:var(--wb-surface)}
+.mov-wb-chat-composer:focus-within{border-color:var(--wb-accent)}
+.mov-wb-chat-composer textarea{width:100%;min-height:64px;max-height:180px;resize:vertical;border:0;outline:0;background:transparent;color:var(--wb-text);font:inherit;font-size:13px;line-height:1.55}
+.mov-wb-chat-composer-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mov-wb-chat-composer-footer small{color:var(--wb-muted);font-size:11px}
 @container(max-width:1040px){
  .mov-wb-studio-layout[data-inspector=on]{grid-template-columns:var(--wb-project-width) minmax(0,1fr)}
  .mov-wb-inspector{position:absolute;z-index:2;inset:0 0 0 auto;width:min(320px,100%);border-left-color:var(--wb-line)}

@@ -31,37 +31,7 @@ export function createProjectLibrary({ React, h, t }: any) {
         onError:event => { event.currentTarget.hidden = true; } }) : null);
   }
 
-  function ProjectActions({ row, openSession }: any) {
-    const [open, setOpen] = React.useState(false);
-    const trigger = React.useRef(null);
-    const root = React.useRef(null);
-    React.useEffect(() => {
-      if (!open) return;
-      const closeOutside = event => { if (!root.current?.contains(event.target)) setOpen(false); };
-      document.addEventListener('pointerdown', closeOutside);
-      return () => document.removeEventListener('pointerdown', closeOutside);
-    }, [open]);
-    const menuId = React.useId();
-    const label = t('projectLibraryMore') + ' · ' + title(row);
-    return h('div', { className:'mov-project-actions', ref:root,
-      onBlur:event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); },
-      onKeyDown:event => {
-        if (event.key === 'Escape' && open) {
-          event.stopPropagation();
-          setOpen(false);
-          trigger.current?.focus();
-        }
-      },
-    }, h('button', { type:'button', ref:trigger, className:'mov-wb-button mov-ws-icon-button',
-      title:label, 'aria-label':label, 'aria-expanded':open, 'aria-controls':open ? menuId : undefined,
-      onClick:() => setOpen(!open) }, icon('more')),
-    open ? h('div', { id:menuId, className:'mov-ws-dropdown' }, h('button', {
-      type:'button', className:'mov-ws-dropdown-item',
-      onClick:() => { setOpen(false); openSession(row.sessionId || row.id); },
-    }, icon('arrow'), t('panelOpenConversation'))) : null);
-  }
-
-  function ProjectItem({ row, active, selectProject, openSession }: any) {
+  function ProjectItem({ row, active, selectProject }: any) {
     const date = new Date(row.updatedAt);
     const time = row.updatedAt > 0 && Number.isFinite(date.getTime())
       ? h('time', { dateTime:date.toISOString() }, dateFormat.format(date)) : null;
@@ -72,11 +42,10 @@ export function createProjectLibrary({ React, h, t }: any) {
       h('span', { className:'mov-project-copy' },
         h('strong', { className:'mov-project-title' }, title(row)),
         h('span', { className:'mov-project-meta' }, row.workType ? h('span', null, workType(row.workType)) : null, time,
-          row.status ? h('span', { className:'mov-ws-status', 'data-status':row.status }, stateTitle(row.status)) : null))),
-      typeof openSession === 'function' ? h(ProjectActions, { row, openSession }) : null);
+          row.status ? h('span', { className:'mov-ws-status', 'data-status':row.status }, stateTitle(row.status)) : null))));
   }
 
-  return function ProjectLibrary({ rows, search, setSearch, library, setLibrary, selected, selectProject, openSession,
+  return function ProjectLibrary({ rows, search, setSearch, library, setLibrary, selected, selectProject,
     showCreate, failed, loading, retry }: any) {
     const options = (key: string) => [...new Set<string>(rows.map(row => row[key]).filter(Boolean))];
     const types = options('workType').sort((a,b) => workType(a).localeCompare(workType(b)));
@@ -130,7 +99,7 @@ export function createProjectLibrary({ React, h, t }: any) {
       loading && !rows.length ? h('div', { className:'mov-ws-empty', role:'status' },
         h('span', { className:'mov-panel-spinner', 'aria-hidden':true }), t('projectLibraryLoading'))
         : filtered.length ? h('ul', { className:'mov-project-results', 'data-mode':library.mode },
-          filtered.slice(0, effective.limit).map(row => h(ProjectItem, { key:row.id, row, active:selected === row.id, selectProject, openSession })))
+          filtered.slice(0, effective.limit).map(row => h(ProjectItem, { key:row.id, row, active:selected === row.id, selectProject })))
           : searching ? empty('search', t('panelNoMatch'), t('projectLibraryNoMatchDetail'), action(t('projectLibraryClear'), clear))
             : !failed ? empty('folder', t('panelNoProjects'), t('projectLibraryEmptyDetail'), action(t('panelNewCreation'), showCreate)) : null,
       filtered.length > effective.limit ? h('footer', { className:'mov-project-load' },

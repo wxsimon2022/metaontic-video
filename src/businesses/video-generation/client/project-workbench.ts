@@ -7,8 +7,24 @@ import { renderWorkbenchMarkdown } from './workbench-markdown.js';
 import { STYLE } from './workbench-detail-style.js';
 import { WORKBENCH_READ_PATH } from '../../../shared/constants/workbench.js';
 
+export function workbenchConversationMessages(chat: any) {
+  const ordered = Array.isArray(chat?.order) ? chat.order.map((key: any) => chat.nodes?.get?.(key)).filter(Boolean)
+    : [...(chat?.nodes?.values?.() || [])];
+  return ordered.flatMap((node: any, index: number) => {
+    const role = node?.kind === 'user' || node?.kind === 'steering' ? 'user'
+      : node?.kind === 'assistant-step' ? 'assistant' : '';
+    if (!role) return [];
+    const data = node.data || {};
+    const blocks = role === 'user' ? data.content : data.blocks;
+    const text = (Array.isArray(blocks) ? blocks : []).filter((block: any) =>
+      block?.type === 'text' || block?.kind === 'text').map((block: any) =>
+        typeof block.text === 'string' ? block.text : typeof block.value === 'string' ? block.value : '').join('');
+    return text.trim() ? [{ id:node.key || data.id || `${role}:${index}`, role, text:text.trim() }] : [];
+  });
+}
+
 export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock }: any) {
-  function Workbench({ sessionId, useChat, useInput, useSession, inputActions, loadEarlier, useVideoExecutions, openSession, previewTitle, updatedAt, prepareDraft, savedProject }: any) {
+  function Workbench({ sessionId, useChat, useInput, useSession, inputActions, loadEarlier, useVideoExecutions, previewTitle, updatedAt, savedProject }: any) {
     const chat = useChat(snapshot => snapshot);
     const draft = useInput?.(snapshot => snapshot.draft) || '';
     const phase = useInput?.(snapshot => snapshot.phase);
@@ -29,8 +45,9 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
     const studioRef = React.useRef(null);
     const [shotLimit, setShotLimit] = React.useState(12);
     const { film, production, video, previews, shots, assets } = React.useMemo(() => savedProject ? projectFromRecords(savedProject, chat) : collectProjectWorkbench(chat), [savedProject, chat]);
-    const nativeInput = typeof inputActions?.setDraft === 'function';
-    const canWrite = (nativeInput || typeof prepareDraft === 'function') && !['adjudicating', 'submitting', 'sending'].includes(phase);
+    const nativeInput = typeof inputActions?.setDraft === 'function' && typeof inputActions?.submit === 'function';
+    const canWrite = nativeInput && !['adjudicating', 'submitting', 'sending'].includes(phase);
+    const messages = React.useMemo(() => workbenchConversationMessages(chat), [chat]);
     React.useEffect(() => {
       const target = studioRef.current;
       if (!target || typeof ResizeObserver !== 'function') return;
@@ -43,15 +60,20 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
     const stage = (value: string) => t('workbenchStage_' + value);
     const openDraft = (request: string) => {
       if (!canWrite) return false;
-      if (!nativeInput) {
-        if (prepareDraft(request)) return true;
-        setFeedback(t('workbenchDraftUnavailable'));
-        return false;
-      }
       inputActions.setDraft(appendAssetDraft(draft, request));
       inputActions.persistDraft?.();
       setFeedback(t('workbenchDraftReady'));
       return true;
+    };
+    const sendMessage = async event => {
+      event?.preventDefault?.();
+      if (!nativeInput || !canWrite || !draft.trim()) return;
+      setFeedback('');
+      try {
+        await inputActions.submit();
+      } catch {
+        setFeedback(t('workbenchSendFailed'));
+      }
     };
     const action = (label, request) => h('button', { type: 'button', className:'mov-wb-button', disabled: !canWrite, onClick: () => openDraft(request) }, t(label));
     const scriptPath = !film ? production?.scriptPath : '';
@@ -265,17 +287,27 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
         h('h2', null, showTabs ? t('workbenchStudio_' + tab) : title),
         h('div', { className:'mov-wb-actions' },
           summary ? h('span', { className:'mov-wb-state', 'data-phase':sourceVideo?.phase || '' }, summary) : null,
-          openSession ? button(previewTitle === undefined ? 'panelOpenConversation' : 'commerceContinueChat', openSession) : null,
           inspectable && !inspectorOpen ? h('button', { type:'button', className:'mov-wb-button mov-wb-inspector-toggle',
             title:t('workbenchInspectorOpen'), 'aria-label':t('workbenchInspectorOpen'), onClick:() => setInspectorChoice(true) }, workbenchIcon(h, 'inspector')) : null)),
       feedback ? h('p', { role:'status', className:'mov-wb-hint' }, feedback) : null,
       h(VideoProgressDock, { useChat, useVideoExecutions, projectId:savedProject ? production?.id || '' : undefined }),
+      h('section', { className:'mov-wb-chat', 'aria-label':t('workbenchChatTitle') },
+        h('div', { className:'mov-wb-chat-messages', 'aria-live':'polite' },
+          messages.length ? messages.slice(-40).map(message => h('article', { key:message.id, className:'mov-wb-chat-message', 'data-role':message.role },
+            h('strong', null, t(message.role === 'user' ? 'workbenchChatYou' : 'workbenchChatDirector')),
+            h('div', { className:'mov-wb-chat-body' }, ...renderWorkbenchMarkdown(h, message.text))))
+            : h('p', { className:'mov-wb-muted' }, t('workbenchChatWelcome'))),
+        nativeInput ? h('form', { className:'mov-wb-chat-composer', onSubmit:sendMessage },
+          h('textarea', { value:draft, maxLength:8000, disabled:!canWrite, placeholder:t('workbenchChatPlaceholder'),
+            onChange:event => { inputActions.setDraft(event.target.value); inputActions.persistDraft?.(); },
+            onKeyDown:event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); void sendMessage(event); } } }),
+          h('div', { className:'mov-wb-chat-composer-footer' },
+            h('small', null, phase === 'sending' ? t('workbenchChatSending') : t('workbenchChatHint')),
+            h('button', { type:'submit', className:'mov-wb-button', 'data-primary':'', disabled:!canWrite || !draft.trim() }, t('workbenchChatSend'))))
+          : h('p', { className:'mov-wb-hint', role:'status' }, t('workbenchChatUnavailable'))),
       h('div', { className:'mov-wb-content' }, panels[tab] || overview),
       hasContent && canWrite && editId && ['overview','creative','script','storyboard','assets'].includes(tab)
         ? h('section', { className:'mov-wb-context' }, draftForm(true)) : null,
-      previewTitle !== undefined && !hasContent && canWrite ? h('section', { className:'mov-wb-context mov-commerce-chat-entry' },
-        h('p', { className:'mov-wb-muted' }, t('commerceChatLinkedHint')),
-        draftForm(false)) : null,
       hasMore && loadEarlier ? h('div', { className:'mov-wb-footer' }, button(loading ? 'assetLoading' : 'assetLoadEarlier', async () => {
         setLoading(true); setError(false);
         try { await loadEarlier(); } catch { setError(true); } finally { setLoading(false); }
