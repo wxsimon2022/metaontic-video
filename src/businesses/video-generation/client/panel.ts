@@ -127,7 +127,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel[data-rail=collapsed] .mov-panel-grid{grid-template-columns:var(--wb-collapse-width) minmax(0,1fr)}
 .mov-panel[data-rail=collapsed] :is(.mov-panel-session-scroll,.mov-panel-recent,.mov-panel-search,.mov-panel-nav-text){display:none}
 .mov-panel[data-rail=collapsed] :is(.mov-panel-rail-head,.mov-panel-rail-footer){padding:8px}
-.mov-panel[data-layout=workspace][data-rail=collapsed] :is(.mov-panel-nav button,.mov-panel-new,.mov-panel-rail-footer .mov-wb-button){justify-content:center;padding:0}
+.mov-panel[data-layout=workspace][data-rail=collapsed] :is(.mov-panel-nav button,.mov-panel-rail-footer .mov-wb-button){justify-content:center;padding:0}
 
 .mov-panel { height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--wb-bg) }
 .mov-panel-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;height:var(--wb-toolbar-height);padding:0 16px;border-bottom:var(--wb-border-width) solid var(--wb-line);background:var(--wb-bg)}
@@ -148,12 +148,9 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel-rail-footer .mov-wb-button{width:100%;justify-content:flex-start;border-color:transparent;color:var(--home-secondary)}
 .mov-panel-rail-footer .mov-wb-button:hover{background:var(--home-hover)}
 .mov-panel-nav{display:grid;gap:4px}
-.mov-panel[data-layout=workspace] :is(.mov-panel-nav button,.mov-panel-new){width:100%;min-height:36px;justify-content:flex-start;gap:8px;font-size:13px}
+.mov-panel[data-layout=workspace] .mov-panel-nav button{width:100%;min-height:36px;justify-content:flex-start;gap:8px;font-size:13px}
 .mov-panel[data-layout=workspace] .mov-panel-nav button{border-color:transparent;color:var(--home-secondary)}
 .mov-panel[data-layout=workspace] .mov-panel-nav button[aria-current=page]{background:var(--home-selected);color:var(--home-brand-text)}
-.mov-panel[data-layout=workspace] .mov-panel-new{border:1px solid var(--home-border-strong);background:var(--home-surface);box-shadow:var(--home-shadow)}
-.mov-panel[data-layout=workspace] .mov-panel-new:hover{background:var(--home-brand-soft);border-color:var(--home-border-strong)}
-.mov-panel-new .mov-wb-icon{color:var(--home-brand-text)}
 .mov-panel-recent{display:flex;align-items:center;justify-content:space-between;height:36px;margin:0 12px;padding:0 4px 0 8px;border-top:1px solid var(--home-border)}
 .mov-panel-recent h2{margin:0;color:var(--home-secondary);font-size:12px;font-weight:600}
 .mov-panel-recent .mov-wb-button{width:28px;min-height:28px;border-color:transparent;color:var(--home-muted)}
@@ -272,7 +269,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
 .mov-panel[data-layout=workspace]:not([data-rail=expanded]) .mov-panel-grid{grid-template-columns:var(--wb-collapse-width) minmax(0,1fr)}
 .mov-panel[data-layout=workspace]:not([data-rail=expanded]) :is(.mov-panel-session-scroll,.mov-panel-recent,.mov-panel-search,.mov-panel-nav-text){display:none}
 .mov-panel[data-layout=workspace]:not([data-rail=expanded]) :is(.mov-panel-rail-head,.mov-panel-rail-footer){padding:8px}
-.mov-panel[data-layout=workspace]:not([data-rail=expanded]) :is(.mov-panel-nav button,.mov-panel-new,.mov-panel-rail-footer .mov-wb-button){justify-content:center;padding:0}
+.mov-panel[data-layout=workspace]:not([data-rail=expanded]) :is(.mov-panel-nav button,.mov-panel-rail-footer .mov-wb-button){justify-content:center;padding:0}
 }
 @media(max-width:1023px){.mov-panel-empty{padding:16px}}
 @container mov-panel-width (max-width:485px){.mov-panel[data-layout=workspace][data-rail=expanded] .mov-panel-grid{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.mov-panel[data-layout=workspace] .mov-panel-rail{border-right:0;border-bottom:1px solid var(--home-border)}.mov-panel-session-scroll{max-height:110px}.mov-panel[data-layout=workspace] .mov-panel-toolbar{gap:6px}}
@@ -570,7 +567,6 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
       h('div', { key:'workspace', className:'mov-panel-grid' }, [
         !active ? h('aside', { key:'rail', className:'mov-panel-rail' }, [
           h('div', { key:'head', className:'mov-panel-rail-head' }, [
-            h('button', { key:'new', type:'button', className:'mov-wb-button mov-panel-new', onClick:showCreate, title:t('panelNewCreation'), 'aria-label':t('panelNewCreation') }, [icon('plus'), h('span', { className:'mov-panel-nav-text' }, t('panelNewCreation'))]),
           h('nav', { key:'nav', className:'mov-panel-nav', 'aria-label':t('panelProjects') }, [
               h('button', { key:'home', type:'button', className:'mov-wb-button', 'aria-current':view === 'home' ? 'page' : undefined,
                 onClick:() => { setSelected(null); setView('home'); }, title:t('panelHome'), 'aria-label':t('panelHome') }, [icon('home'), h('span', { className:'mov-panel-nav-text' }, t('panelHome'))]),

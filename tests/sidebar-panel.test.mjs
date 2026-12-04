@@ -22,7 +22,7 @@ function harness({ locale = 'zh', props = {}, logo = '<svg viewBox="0 0 100 100"
     PANEL_ID: 'metaontic-video', GUIDE_URL, LOGO_SVG: logo,
   });
   const tree = panel.VideoPanel({
-    startSession: prompt => calls.push({ action: 'startSession', prompt }),
+    startWorkbenchSession: (_workspaceId, prompt) => calls.push({ action: 'startSession', prompt }),
     ...props,
   });
   return { panel, tree, calls, t, dictionaries };
@@ -47,9 +47,10 @@ function find(tree, match) {
 test('面板给出新会话入口，并显示插件 logo', () => {
   const { tree, calls, panel } = harness({});
   const labels = texts(tree);
-  for (const expected of ['MetaOnticVideo', '创作首页', '新建创作', '开始创作', '打开插件设置', '使用说明']) {
+  for (const expected of ['MetaOnticVideo工作台', '创作首页', '开始创作', '打开插件设置', '使用说明']) {
     assert.ok(labels.includes(expected), expected);
   }
+  assert.ok(!labels.includes('新建创作'));
   const button = find(tree, (node) => node.type === 'button' && node.children.includes('开始创作'));
   assert.match(button.props.className, /\bmov-panel-start\b/);
   find(tree, node => node.type === 'form').props.onSubmit({ preventDefault() {} });
@@ -155,7 +156,7 @@ test('项目预览只订阅选中会话，取消或打开失败释放宿主引�
   vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/workbench-sessions', 'businesses/video-generation/client/project-library', 'businesses/video-generation/client/commerce-workbench', 'businesses/video-generation/client/panel'), context);
   const chat = {}, sent = [];
   const input = { state:{ getSnapshot:() => ({ draft:'', phase:'idle' }), subscribe:() => () => {} }, submit:() => sent.push('sent') };
-  const binding = { ctx:{ get(name) { return name === 'conversation' ? { input:{ for(scope) { assert.equal(scope, binding.ctx); return input; } } } : undefined; } };
+  const binding = { ctx:{ get(name) { return name === 'conversation' ? { input:{ for(scope) { assert.equal(scope, binding.ctx); return input; } } } : undefined; } } };
   let released = 0;
   const conversation = { binding(value) { assert.equal(value, binding); return { target(name) { assert.equal(name, 'chat'); return chat; } }; } };
   const sessions = { retain(id) { assert.equal(id, 'chosen'); return { ready: Promise.resolve(binding), release() { released++; } }; } };
@@ -239,12 +240,12 @@ test('左侧栏图标用插件 logo，取不到 logo 时退回线稿图标', () 
 test('英文界面下面板文案全部走字典', () => {
   const { tree, dictionaries } = harness({ locale: 'en' });
   const labels = texts(tree);
-  assert.ok(labels.includes('MetaOnticVideo'));
+  assert.ok(labels.includes(dictionaries.en.panelSidebarLabel));
   assert.ok(labels.includes(dictionaries.en.panelBeginCreation));
   assert.equal(dictionaries.zh.panelNew, '新建视频创作会话');
   // 左侧栏那一行的名字比面板标题更完整，两个字典都要有。
-  assert.equal(dictionaries.zh.panelSidebarLabel, '视频创作助手');
-  assert.equal(dictionaries.en.panelSidebarLabel, 'Video Creator');
+  assert.equal(dictionaries.zh.panelSidebarLabel, 'MetaOnticVideo工作台');
+  assert.equal(dictionaries.en.panelSidebarLabel, 'MetaOnticVideo Workspace');
 });
 
 test('面板文案不再出现裸露的 Key 字样，样式随组件注入', () => {
@@ -316,7 +317,7 @@ test('未配置密钥时主入口引导设置，不启动付费创作', () => {
     TOKENS, PAGE_CSS: '', t: key => key, PANEL_ID: 'video', GUIDE_URL,
   });
   const render = value => panel.VideoPanel({ form: { getSnapshot: () => ({ value }), subscribe() {} },
-    openSettings: () => opened++, startSession: () => started++ });
+    openSettings: () => opened++, startWorkbenchSession: () => started++ });
   const missing = render({ connectionMode: 'metaontic', metaonticApiKey: '' });
   find(missing, node => node.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.equal(opened, 1);

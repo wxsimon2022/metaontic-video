@@ -82,7 +82,7 @@ test('standalone preview host mounts the real client and registers settings and 
   // 左侧栏那一行的名字：带上产品名，方便在图标列表里认出来。
   assert.equal(components['main:metaontic-video-canvas'], undefined, '流程画布页面隐藏');
   const panel = components['main:metaontic-video:props']();
-  panel.startSession();
+  panel.startWorkbenchSession(undefined, '');
   const started = host.calls.at(-1);
   assert.equal(started.action, 'startSession');
   assert.equal(started.workspaceId, undefined);
