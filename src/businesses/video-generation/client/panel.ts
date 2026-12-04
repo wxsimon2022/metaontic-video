@@ -535,8 +535,8 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
             previewError && (active.projectId || supported) ? h('button', { key:'retry', type:'button', className:'mov-wb-button', onClick:() => setAttempt(attempt + 1) }, t('panelPreviewRetry')) : null,
           ])
       : view === 'projects' ? projects
-      : view === 'workflow' && WorkflowView ? h(React.Suspense, { fallback: h('p', { role:'status' }, t('panelPreviewLoading')) },
-        h(WorkflowView, { workspace:currentCwd, startSession: typeof startWorkbenchSession === 'function' ? startNativeConversation : undefined }))
+      : view === 'workflow' && WorkflowView ? h(WorkflowView, { workspace:currentCwd,
+        startSession: typeof startWorkbenchSession === 'function' ? startNativeConversation : undefined })
       : view === 'commerce' ? commerceRoute === 'home' ? h(CommerceHome, { products:commerceProducts, projects:commerceRows.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)), selectedProduct:commerceProductId,
         setSelectedProduct:setCommerceProductId, description:commerceIdea, setDescription:setCommerceIdea, assets:commerceAssets, busy:commerceBusy,
         error:commerceError || (!currentCwd ? t('commerceWorkspaceRequired') : ''), upload:(files:any[]) => { setCommerceError(''); void uploadCommerceAssets(files).then(items=>setCommerceAssets(old=>[...old,...items])).catch(()=>setCommerceError(t('commerceUploadUnavailable'))); },

@@ -195,7 +195,7 @@ Agent组件图标使用<完整预设模块>/icon导出，SVG在presets/icons；�
 
 边界补充：独立镜头shotFrames按完整shotDurations保存和恢复，全局首尾帧仅首镜/末镜，首帧不提升为共享人物参考。hasProjectImages与角色选择共用素材判断。video_project status和审核答复后均核对filmSource版本/摘要/模型。视觉visual_style/style_profile仅失效资产与下游，tone默认叙事变化，显式change_scope=visual_only才保留故事批准且不能混改内容字段。合并混合音轨须补静音、统一时间戳及长度，音频编码失败不能退无声。写锁/恢复锁元数据完整后硬链接独占发布；恢复者中断时递归清理同机死亡token，未知/空/异机/活跃锁不得自动删除。跨平台硬链接不支持时明确失败，不降级为不安全抢锁。
 
-流程画布已完整移除：不恢复任何入口、开关、工具、原生接口、历史读取或自动同步代码。既有本地文件保留，不删除用户资料；普通视频任务按原taskId/resume继续查询和交付。参考图画幅适配不是流程画布。见canvas-hidden.md。
+流程画布先前移除记录见canvas-hidden.md。用户已明确要求以MetaOnticVideo工作台视频生成流程画布V1.1为准并继续开发：保留DSH现有接入与执行引擎，禁止新增后端或绕过付费确认；开发按V1.1执行计划、结果复用/失效、恢复与调试验收。
 
 README 不展示各版本更新条目；发布脚本只同步其在线安装链接，更新内容写入 CHANGELOG、包内 releaseNotes 与 Release。包名为 dsh-metaontic-video，配置命名空间与历史数据目录仍为 metaontic-video；发布附件文件名保持 metaontic-video-X.Y.Z.tgz。市场索引只收录清单包名匹配的标签，不能将旧包名版本伪装成新包名版本。
 
@@ -226,7 +226,7 @@ Gitee 固定最新版包：用户要求后续发版同步维护 `https://gitee.c
 
 专业创作断点：先查真实session与project.json，区分user abort和接口失败。创意/剧本只由film_project approve弹窗，不能先通用问卷再审批；同版本已批准的重复approve直接返回下一任务，不重复弹窗，旧expectedRevision仍拒绝。read/approve返回continuation提示继续尚未保存的剧本，不能将规划文字当剧本已交付。
 
-冗余治理：tsconfig启用noUnusedLocals/noUnusedParameters；保留公共函数参数位置，明确未使用参数以_前缀标记。八角色统一从src/agents/<role>/index.ts加载，不增加roles重复包装。流程画布代码已移除，构建不再使用相关功能开关。宣传页检查归sync-promo-address独立工具，release不导入。
+冗余治理：tsconfig启用noUnusedLocals/noUnusedParameters；保留公共函数参数位置，明确未使用参数以_前缀标记。八角色统一从src/agents/<role>/index.ts加载，不增加roles重复包装。流程画布V1.1使用现有节点和本地存储，不增加构建开关或重复工作流引擎。宣传页检查归sync-promo-address独立工具，release不导入。
 
 中国镜像包介绍：成品不含README.md时，npm会回退读取README.en.md，导致中文镜像显示英文。build将中文README写入package.json标准readme元数据，所有图片必须HTTPS绝对地址，文档相对链接转换仓库绝对链接；不得依赖npmmirror unpkg单文件权限。宿主meta.detail继续指向空plugin-detail.md，避免把仓库README重新塞进插件设置页。公开npm同版本成品不可覆盖，修改随下次明确发版生效。
 

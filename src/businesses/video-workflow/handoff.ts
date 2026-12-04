@@ -4,7 +4,7 @@ import { DATA_DIR } from '../../shared/constants/plugin.js';
 import { dshHome } from '../../shared/paths/index.js';
 import { acquireFileLock } from '../../shared/utils/file-lock.js';
 import { atomicJson, operationDigest, readJson } from '../film-production/projects/operation.repository.js';
-import { resolveApiKey, resolveBaseUrl, resolveModel, snapshotConfig, imageConfig, isVolcengine } from '../video-generation/providers/connection.js';
+import { resolveBaseUrl, resolveModel, snapshotConfig, imageConfig, isVolcengine } from '../video-generation/providers/connection.js';
 import { IMAGE_MODEL, resolveImageModel } from '../video-generation/connection-defaults.js';
 import { sessionOwner } from '../video-generation/workflow/project.repository.js';
 import { completeWorkflowDelivery, nodeInputs, WorkflowError, type WorkflowRun } from './executor.js';
@@ -13,9 +13,17 @@ import { isId } from './definition.js';
 export const workflowRoot = () => path.join(dshHome(),DATA_DIR,'workflows-v1');
 export const imageModel = (config: any) => resolveImageModel(imageConfig(config).imageModel || IMAGE_MODEL);
 export const imageModelFingerprint = (config: any) => mediaModelFingerprint(imageConfig(snapshotConfig(config)));
+export const safeEndpoint=(config:any)=>{
+  try{const url=new URL(resolveBaseUrl(config));return `${url.protocol}//${url.host}${url.pathname.replace(/\/$/,'')}`;}catch{return '';}
+};
+const safeOptions=(value:any):any=>{
+  if(Array.isArray(value))return value.map(safeOptions);
+  if(!value||typeof value!=='object')return value;
+  return Object.fromEntries(Object.entries(value).filter(([key])=>!/(api.?key|token|secret|authorization|credential|password)/i.test(key)).map(([key,item])=>[key,safeOptions(item)]));
+};
 export const mediaModelFingerprint = (config: any) => operationDigest({
-  model:resolveModel(config),endpoint:resolveBaseUrl(config),key:resolveApiKey(config),
-  submitPath:config.submitPath,queryPath:config.queryPath,extraParams:config.extraParams,watermark:config.watermark,
+  model:resolveModel(config),endpoint:safeEndpoint(config),
+  submitPath:config.submitPath,queryPath:config.queryPath,extraParams:safeOptions(config.extraParams),watermark:config.watermark,
 });
 type Binding = {runId:string;nodeId:string;owner:string};
 export type Handoff = {ticket:string;owner?:string;callId?:string;resume?:string;projectId?:string;submissionUnknown?:boolean};
@@ -135,6 +143,26 @@ export async function recordWorkflowTask(exec:any,taskId:string,root=workflowRoo
     const result=run?.states[link.nodeId];
     if(!result||linkState?.callId!==exec.callId)return;
     result.outputs={...result.outputs,taskId};
+    await atomicJson(target,run);
+  });
+}
+
+export async function recordWorkflowCost(exec:any,cost:any,root=workflowRoot()){
+  const amount=typeof cost?.amount==='number'&&Number.isFinite(cost.amount)?cost.amount:null;
+  if(!cost||amount===null&&typeof cost.quota!=='number')return;
+  const details={status:['pending','partial','settled'].includes(cost.status)?cost.status:'unknown',
+    quota:typeof cost.quota==='number'&&Number.isFinite(cost.quota)?cost.quota:null,amount,
+    currency:typeof cost.currency==='string'&&/^[A-Z]{3}$/.test(cost.currency)?cost.currency:null,
+    tasks:Array.isArray(cost.tasks)?cost.tasks.slice(0,100).map((item:any)=>({taskId:isTaskId(item.taskId)?item.taskId:'',status:String(item.status||'unknown').slice(0,24),
+      quota:typeof item.quota==='number'&&Number.isFinite(item.quota)?item.quota:null,amount:typeof item.amount==='number'&&Number.isFinite(item.amount)?item.amount:null})):[]};
+  const link=await bindingOf(root,exec);if(!link)return;
+  const target=runFile(root,link.runId);
+  await lockWorkflowFile(target,async()=>{
+    const run=await readJson<WorkflowRun>(target,null);const state=run?.states[link.nodeId];
+    if(!run||!state)return;
+    state.actualCost=amount;state.costDetails=details;
+    const latest=run.results?.find(result=>result.resultId===state.resultId);
+    if(latest){latest.actualCost=amount;latest.costDetails=details;}
     await atomicJson(target,run);
   });
 }

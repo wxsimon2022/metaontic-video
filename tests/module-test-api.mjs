@@ -39,6 +39,7 @@ export * from './src/businesses/video-workflow/definition.ts';
 export * from './src/businesses/video-workflow/templates.ts';
 export * from './src/businesses/video-workflow/executor.ts';
 export {workflowClaimTool,withWorkflowMedia,recordWorkflowTask} from './src/businesses/video-workflow/handoff.ts';
+export {mediaModelFingerprint} from './src/businesses/video-workflow/handoff.ts';
 export {registerVideoWorkflow} from './src/businesses/video-workflow/host.ts';
 export {withResumeLock} from './src/businesses/video-generation/workflow/resume.ts';
 export {productionFingerprint,matchesProductionApproval,normalizeProductionSpec} from './src/businesses/video-generation/workflow/project.ts';

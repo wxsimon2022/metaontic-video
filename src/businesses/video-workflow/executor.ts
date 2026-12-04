@@ -1,11 +1,17 @@
 import type { Handoff } from './handoff.js';
 import { inspectGraph, NODE_REGISTRY, type WorkflowDefinition } from './definition.js';
+import { operationDigest } from '../film-production/projects/operation.repository.js';
 
-export type NodeStatus = 'IDLE' | 'PENDING' | 'RUNNING' | 'WAITING_CONFIRMATION' | 'WAITING_HOST' | 'SUCCEEDED' | 'FAILED' | 'SKIPPED' | 'CANCELLED' | 'STALE';
-export type NodeResult = { status: NodeStatus; outputs?: Record<string, any>; startedAt?: string; finishedAt?: string; error?: string; model?: string; usage?: unknown; reuseKey?: string };
+export type NodeStatus = 'IDLE' | 'PENDING' | 'RUNNING' | 'WAITING_CONFIRMATION' | 'WAITING_HOST' | 'SUCCEEDED' | 'REUSED' | 'FAILED' | 'SKIPPED' | 'CANCELLED' | 'STALE';
+export type ExecutionMode = 'RUN_ALL' | 'RUN_NODE' | 'RUN_TO_NODE' | 'RUN_FROM_NODE';
+export type ExecutionPlan = {runId:string;workflowId:string;workflowRevision:number;executionMode:ExecutionMode;targetNodeId?:string;
+  plannedNodeIds:string[];reusedNodeIds:string[];pendingNodeIds:string[];requiredConfirmations:string[];estimateNodeIds:string[];estimatedCosts:Record<string,number|null>;estimatedCost:number|null;reuseExisting:boolean;createdAt:string};
+export type NodeResult = { status: NodeStatus; outputs?: Record<string, any>; startedAt?: string; finishedAt?: string; error?: string; model?: string; usage?: unknown; reuseKey?: string;
+  resultId?:string;sourceRunId?:string;inputFingerprint?:string;inputReferences?:unknown;outputReferences?:unknown;modelId?:string;modelVersion?:string;promptVersion?:string;elapsedTime?:number;actualCost?:number|null;costDetails?:unknown;errorType?:string;tokenUsage?:unknown; }
 export type WorkflowRun = {
   id: string; workflowId: string; workflowRevision: number; workflow: WorkflowDefinition; createdAt: string;
   states: Record<string, NodeResult>; stopped: boolean; confirmations: Record<string, string>; handoffs?: Record<string,Handoff>;
+  plan?:ExecutionPlan;results?:Array<NodeResult & {nodeId:string;nodeType:string;workflowId:string;runId:string;workflowRevision:number;createdAt:string}>;
 };
 type Execution = { outputs: Record<string, any>; model?: string; usage?: unknown };
 type Inputs = Record<string, any>;
@@ -16,17 +22,81 @@ export type WorkflowAdapters = {
   author: (type: string, config: Record<string, any>, input: Inputs) => Promise<Execution>;
   previewImage?: (config: Record<string, any>, input: Inputs) => Execution;
   preview: (config: Record<string, any>, input: Inputs) => Execution;
+  validateReusable?: (nodeId:string,result:NodeResult)=>Promise<boolean>;
+  versions?: (type:string)=>{modelVersion?:string;promptVersion?:string};
 };
+
+const isComplete=(status:NodeStatus)=>status==='SUCCEEDED'||status==='REUSED';
+const ancestors=(workflow:WorkflowDefinition,target:string)=>{
+  const found=new Set<string>(),todo=[target];
+  while(todo.length){const id=todo.pop()!;for(const edge of workflow.edges)if(edge.target===id&&!found.has(edge.source)){found.add(edge.source);todo.push(edge.source);}}
+  return found;
+};
+const descendants=(workflow:WorkflowDefinition,target:string)=>{
+  const found=new Set<string>(),todo=[target];
+  while(todo.length){const id=todo.pop()!;for(const edge of workflow.edges)if(edge.source===id&&!found.has(edge.target)){found.add(edge.target);todo.push(edge.target);}}
+  return found;
+};
+export function createExecutionPlan(workflow:WorkflowDefinition,runId:string,mode:ExecutionMode='RUN_ALL',targetNodeId?:string,prior?:WorkflowRun,reuseExisting=true):ExecutionPlan {
+  const graph=inspectGraph(workflow);if(graph.issues.length)throw new WorkflowError(graph.issues[0].message);
+  if(!['RUN_ALL','RUN_NODE','RUN_TO_NODE','RUN_FROM_NODE'].includes(mode))throw new WorkflowError('运行模式无效。');
+  if(mode!=='RUN_ALL'&&(!targetNodeId||!workflow.nodes.some(node=>node.id===targetNodeId)))throw new WorkflowError('请选择有效的目标节点。');
+  const selected=new Set<string>();
+  if(mode==='RUN_ALL')graph.order.forEach(id=>selected.add(id));
+  if(mode==='RUN_NODE')selected.add(targetNodeId!);
+  if(mode==='RUN_TO_NODE'){for(const id of ancestors(workflow,targetNodeId!))selected.add(id);selected.add(targetNodeId!);}
+  if(mode==='RUN_FROM_NODE'){selected.add(targetNodeId!);for(const id of descendants(workflow,targetNodeId!))selected.add(id);}
+  const plannedNodeIds=graph.order.filter(id=>selected.has(id));
+  if(mode==='RUN_NODE'||mode==='RUN_FROM_NODE'){
+    const required=ancestors(workflow,targetNodeId!);
+    for(const id of required){const old=prior?.states[id];if(!old||!isComplete(old.status)||!old.outputs)throw new WorkflowError(`「${workflow.nodes.find(node=>node.id===id)?.name||id}」的上游结果缺失或已失效。请先执行到「${workflow.nodes.find(node=>node.id===targetNodeId)?.name}」。`);}
+  }
+  const reusedNodeIds:string[]=[];
+  const requiredConfirmations=plannedNodeIds.filter(id=>['confirmation','host-image','host-media'].includes(NODE_REGISTRY.get(workflow.nodes.find(node=>node.id===id)!.type).executionPolicy));
+  const pendingNodeIds=plannedNodeIds.slice();
+  const mediaNodes=plannedNodeIds.filter(id=>['generate','generate-image'].includes(workflow.nodes.find(node=>node.id===id)!.type));
+  const estimateNodeIds=mediaNodes.length?mediaNodes:plannedNodeIds.filter(id=>workflow.nodes.find(node=>node.id===id)!.type==='confirm');
+  const estimatedCosts=Object.fromEntries(estimateNodeIds.map(id=>[id,null]));
+  return {runId,workflowId:workflow.id,workflowRevision:workflow.revision,executionMode:mode,targetNodeId,plannedNodeIds,reusedNodeIds,pendingNodeIds,requiredConfirmations,estimateNodeIds,estimatedCosts,
+    estimatedCost:estimateNodeIds.length?null:0,reuseExisting,createdAt:new Date().toISOString()};
+}
+function setEstimatedCost(run:WorkflowRun,nodeId:string,value:unknown){
+  if(!run.plan)return;
+  let targets=run.plan.estimateNodeIds.includes(nodeId)?[nodeId]:[];
+  if(!targets.length&&run.workflow.nodes.find(node=>node.id===nodeId)?.type==='confirm'){
+    const downstream=new Set<string>(),todo=[nodeId];
+    while(todo.length){const current=todo.pop()!;for(const edge of run.workflow.edges)if(edge.source===current&&!downstream.has(edge.target)){downstream.add(edge.target);todo.push(edge.target);}}
+    targets=run.plan.estimateNodeIds.filter(id=>downstream.has(id));
+  }
+  for(const target of targets)run.plan.estimatedCosts[target]=typeof value==='number'&&Number.isFinite(value)?value:null;
+  run.plan.estimatedCost=run.plan.estimateNodeIds.every(id=>run.plan!.estimatedCosts[id]!==null)
+    ?run.plan.estimateNodeIds.reduce((sum,id)=>sum+Number(run.plan!.estimatedCosts[id]),0):null;
+}
+
+function appendResult(run:WorkflowRun,nodeId:string,nodeType:string,state:NodeResult){
+  const result={...state,nodeId,nodeType,workflowId:run.workflowId,runId:run.id,workflowRevision:run.workflowRevision,createdAt:new Date().toISOString()};
+  run.results||=[];run.results.push(result);
+  run.results=run.results.filter((item,index,all)=>item.nodeId!==nodeId||all.slice(index+1).filter(next=>next.nodeId===nodeId).length<20).slice(-1000);
+  state.resultId=result.resultId;
+}
 
 export function nodeInputs(run: WorkflowRun, id: string) {
   return Object.fromEntries(run.workflow.edges.filter(edge => edge.target === id)
     .map(edge => [edge.targetHandle, run.states[edge.source]?.outputs?.[edge.sourceHandle]]));
 }
-export function makeRun(workflow: WorkflowDefinition, id: string): WorkflowRun {
+export function makeRun(workflow: WorkflowDefinition, id: string, mode:ExecutionMode='RUN_ALL',targetNodeId?:string,prior?:WorkflowRun,reuseExisting=true): WorkflowRun {
   const issue = inspectGraph(workflow).issues[0];
   if (issue) throw Error(issue.message);
-  return { id, workflowId:workflow.id,workflowRevision:workflow.revision,workflow,createdAt:new Date().toISOString(),
-    states:Object.fromEntries(workflow.nodes.map(node=>[node.id,{status:'PENDING'}])),stopped:false,confirmations:{} };
+  const plan=createExecutionPlan(workflow,id,mode,targetNodeId,prior,reuseExisting);
+  const states:Record<string,NodeResult>=Object.fromEntries(workflow.nodes.map(node=>[node.id,{status:plan.plannedNodeIds.includes(node.id)?'PENDING':'SKIPPED'}]));
+  if(prior&&prior.workflowId===workflow.id){
+    for(const id of inspectGraph(workflow).order)if(!plan.plannedNodeIds.includes(id)){
+      const old=prior.states[id];
+      if(old&&isComplete(old.status)&&old.outputs){states[id]={...structuredClone(old),status:'REUSED',sourceRunId:prior.id};plan.reusedNodeIds.push(id);}
+    }
+  }
+  return { id, workflowId:workflow.id,workflowRevision:workflow.revision,workflow,createdAt:new Date().toISOString(),plan,
+    states,stopped:false,confirmations:{},results:[] };
 }
 
 const localOutputs: Record<string,(config: Record<string, any>, input: Inputs) => Execution> = {
@@ -41,47 +111,71 @@ export async function runWorkflow(run: WorkflowRun, adapters: WorkflowAdapters, 
   for (const id of inspectGraph(run.workflow).order) {
     if (run.stopped || shouldStop()) return;
     const result = run.states[id];
-    if (result.status === 'SUCCEEDED') continue;
+    if (!run.plan?.plannedNodeIds.includes(id)) continue;
+    if (isComplete(result.status)) {run.plan.pendingNodeIds=run.plan.pendingNodeIds.filter(item=>item!==id);continue;}
     if (result.status !== 'PENDING') return;
     const node = byId.get(id);
     const definition = NODE_REGISTRY.get(node.type);
     const input = nodeInputs(run,id);
-    const reusable = definition.executionPolicy === 'text' && adapters.reusable?.[id];
-    const reuseKey = definition.executionPolicy === 'text' ? adapters.fingerprint?.(node.type,node.config,input) : undefined;
-    if (reusable && reusable.status==='SUCCEEDED' && reuseKey && reusable.reuseKey===reuseKey) {
-      Object.assign(result,{status:'SUCCEEDED',outputs:reusable.outputs,model:reusable.model,reuseKey,finishedAt:new Date().toISOString()});
+    const canReuse=['text','local'].includes(definition.executionPolicy);
+    const reusable = canReuse && adapters.reusable?.[id];
+    const reuseKey = adapters.fingerprint?.(node.type,node.config,input)||operationDigest({executorVersion:2,version:definition.version,type:node.type,config:node.config,input});
+    if (run.plan.reuseExisting && reusable && isComplete(reusable.status) && reuseKey && reusable.inputFingerprint===reuseKey && reusable.outputs &&
+      (!adapters.validateReusable||await adapters.validateReusable(id,reusable))) {
+      Object.assign(result,{status:'REUSED',outputs:reusable.outputs,model:reusable.model,usage:undefined,reuseKey,inputFingerprint:reuseKey,
+        inputReferences:input,outputReferences:reusable.outputReferences||reusable.outputs,finishedAt:new Date().toISOString(),resultId:randomId()});
+      run.plan.reusedNodeIds.push(id);run.plan.pendingNodeIds=run.plan.pendingNodeIds.filter(item=>item!==id);
+      appendResult(run,id,node.type,result);
       await checkpoint();
       continue;
     }
     result.startedAt = new Date().toISOString();
     result.status = 'RUNNING';
+    result.inputFingerprint=reuseKey;
+    result.inputReferences=structuredClone(input);
     await checkpoint();
+    const started=Date.now();
     try {
       if (definition.executionPolicy === 'confirmation') {
         Object.assign(result, adapters.preview(node.config,input), {status:'WAITING_CONFIRMATION'});
+        setEstimatedCost(run,id,result.outputs?.approval?.cost);
       } else if (definition.executionPolicy === 'host-image') {
         if(!adapters.previewImage)throw new WorkflowError('图片模型不可用。');
         Object.assign(result, adapters.previewImage(node.config,input), {status:'WAITING_CONFIRMATION'});
+        setEstimatedCost(run,id,result.outputs?.approval?.cost);
       } else if (definition.executionPolicy === 'host-media') {
         const source = run.workflow.edges.find(edge=>edge.target===id && edge.targetHandle==='approval')?.source;
-        if (!input.approval || !source || !run.confirmations[source]) throw new WorkflowError('缺少有效的制作确认。');
-        result.status = 'WAITING_HOST';
+        if (!input.approval || !source) throw new WorkflowError('缺少有效的制作方案。');
+        setEstimatedCost(run,id,input.approval.cost);
+        if (!run.confirmations[source]) Object.assign(result,{status:'WAITING_CONFIRMATION',outputs:{approval:input.approval}});
+        else result.status = 'WAITING_HOST';
       } else {
         const value = definition.executionPolicy === 'text'
           ? await adapters.author(node.type,node.config,input) : node.config.asset && adapters.asset ?
             await adapters.asset(node.type,node.config) : localOutputs[node.type](node.config,input);
         Object.assign(result,value,{status:'SUCCEEDED',reuseKey,finishedAt:new Date().toISOString()});
       }
+      Object.assign(result,{modelId:result.model,modelVersion:adapters.versions?.(node.type).modelVersion||result.model,
+        promptVersion:adapters.versions?.(node.type).promptVersion,tokenUsage:result.usage,actualCost:null});
+      result.elapsedTime=Date.now()-started;
+      if(['SUCCEEDED','WAITING_CONFIRMATION','WAITING_HOST'].includes(result.status)){
+        result.resultId=randomId();result.outputReferences=structuredClone(result.outputs||{});
+        appendResult(run,id,node.type,result);
+      }
     } catch (error) {
       result.status = 'FAILED';
       result.finishedAt = new Date().toISOString();
       result.error = error instanceof WorkflowError ? error.message : '节点执行失败。请核对配置或服务状态。';
+      result.errorType=error instanceof WorkflowError?'BUSINESS_VALIDATION':'NODE_EXECUTION';
+      result.elapsedTime=Date.now()-started;result.resultId=randomId();appendResult(run,id,node.type,result);
     }
+    if((result as NodeResult).status!=='PENDING')run.plan.pendingNodeIds=run.plan.pendingNodeIds.filter(item=>item!==id);
     await checkpoint();
-    if ((result as NodeResult).status !== 'SUCCEEDED') return;
+    if (!isComplete(result.status)) return;
   }
 }
 export class WorkflowError extends Error {}
+const randomId=()=>globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
 /** A completed native media call may advance only its downstream local delivery nodes. */
 export function completeWorkflowDelivery(run: WorkflowRun, source: string) {

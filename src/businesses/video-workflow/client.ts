@@ -36,7 +36,7 @@ const style = `
 @container mov-panel-width (max-width:720px){.mov-flow-side{width:128px}.mov-flow-editor{grid-template-columns:auto minmax(0,1fr)}.mov-flow-editor[data-library=false]{grid-template-columns:minmax(0,1fr)}.mov-flow-properties{grid-column:1/-1;width:auto;border-top:1px solid var(--home-border);border-inline:0}}
 `;
 
-const statusNames = {IDLE:'未运行',PENDING:'等待上游',RUNNING:'运行中',WAITING_CONFIRMATION:'等待确认',WAITING_HOST:'等待 DSH 任务',SUCCEEDED:'已完成',FAILED:'失败',SKIPPED:'已跳过',CANCELLED:'已停止',STALE:'已失效'};
+const statusNames = {IDLE:'未运行',PENDING:'等待上游',RUNNING:'运行中',WAITING_CONFIRMATION:'等待确认',WAITING_HOST:'等待 DSH 任务',SUCCEEDED:'已完成',REUSED:'复用结果',FAILED:'失败',SKIPPED:'本次跳过',CANCELLED:'已停止',STALE:'已失效'};
 const uid = () => crypto.randomUUID();
 async function request(action: string, data: Record<string, unknown> = {}, signal?: AbortSignal) {
   const response = await fetch(WORKFLOW_PATH,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data}),signal});
@@ -50,6 +50,14 @@ function exportDefinition(definition: WorkflowDefinition) {
   const anchor=document.createElement('a');
   anchor.href=url;anchor.download=definition.name.replace(/[^\p{L}\p{N} _-]/gu,'_')+'.json';
   anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+const primaryText=(type:string,outputs:any)=>outputs?.[type==='creative'?'creative':type==='script'?'script':type==='storyboard'?'storyboard':type==='prompt'?'prompt':type==='text'?'text':'artifact'];
+function textDiff(before:string,after:string){
+  const a=before.split('\n'),b=after.split('\n');let start=0,endA=a.length-1,endB=b.length-1;
+  while(start<=endA&&start<=endB&&a[start]===b[start])start++;
+  while(endA>=start&&endB>=start&&a[endA]===b[endB]){endA--;endB--;}
+  return [...a.slice(0,start).map(text=>({kind:'same',text})),...a.slice(start,endA+1).map(text=>({kind:'removed',text})),
+    ...b.slice(start,endB+1).map(text=>({kind:'added',text})),...a.slice(endA+1).map(text=>({kind:'same',text}))];
 }
 const clone = (workflow: WorkflowDefinition): WorkflowDefinition => {
   const now=new Date().toISOString();
@@ -111,6 +119,19 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       error?h('p',{role:'alert',className:'mov-flow-error'},error):null,
     ]);
   }
+  const NodeCard=React.memo(({node,definition,selected,status,elapsed,position,activePort,handlers}:any)=>h('article',{
+    className:'mov-flow-node',role:'group','aria-label':node.name,'aria-selected':selected,style:{left:position.x,top:position.y},
+    onPointerDown:event=>event.stopPropagation(),
+  },[
+    h('button',{type:'button',className:'mov-flow-node-title',onPointerDown:event=>handlers.current.startPointer(event,node),onClick:event=>{if(!event.detail)handlers.current.select(node.id);}},
+      [icon(definition.icon),h('strong',null,node.name)]),
+    h('small',null,`${status}${elapsed!==undefined?` · ${elapsed} ms`:''}`),
+    h('div',{className:'mov-flow-ports'},[
+      h('div',null,definition.inputPorts.map((input:any)=>h('button',{key:input.id,type:'button',className:'mov-flow-port',title:input.dataType,onClick:()=>handlers.current.connect(node.id,input.id)},input.name))),
+      h('div',null,definition.outputPorts.map((output:any)=>h('button',{key:output.id,type:'button',className:'mov-flow-port',title:output.dataType,
+        'aria-pressed':activePort===output.id,onClick:()=>handlers.current.setPort({node:node.id,id:output.id})},output.name))),
+    ]),
+  ]));
   return function WorkflowView({ startSession, workspace }: {startSession?: (prompt:string)=>void;workspace?:string}) {
     const [list,setList]=React.useState([] as WorkflowDefinition[]);
     const [loaded,setLoaded]=React.useState(false);
@@ -131,11 +152,15 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const [runs,setRuns]=React.useState([] as any[]);
     const [capabilities,setCapabilities]=React.useState(null);
     const [taskId,setTaskId]=React.useState('');
+    const [inspectorTab,setInspectorTab]=React.useState('配置');
+    const [compareId,setCompareId]=React.useState('');
+    const [snapshotOnly,setSnapshotOnly]=React.useState(false);
     const [dragPositions,setDragPositions]=React.useState(null as Record<string,WorkflowNode['position']>|null);
     const [box,setBox]=React.useState(null as {x:number;y:number;right:number;bottom:number}|null);
     const picker=React.useRef(null);
     const board=React.useRef(null);
     const gesture=React.useRef(null);
+    const nodeHandlers=React.useRef({});
     const isBusy=React.useRef(false);
     const lastStart=React.useRef(null);
     const refresh=()=>request('list').then(setList).finally(()=>setLoaded(true));
@@ -162,7 +187,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       return ()=>{abort.abort();clearTimeout(timer);};
     },[runId,inProgress]);
     const open=async (value:WorkflowDefinition)=>{
-      setDoc(value);setSaved(value);setSelected([]);setPort(null);setPast([]);setFuture([]);setRun(null);setRuns([]);setTaskId('');lastStart.current=null;
+      setDoc(value);setSaved(value);setSelected([]);setPort(null);setPast([]);setFuture([]);setRun(null);setRuns([]);setTaskId('');setSnapshotOnly(false);lastStart.current=null;
       const rows=await request('runs',{id:value.id});setRuns(rows);
       if(rows.length)setRun(await request('readRun',{runId:rows[0].id}));
     };
@@ -237,6 +262,23 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       ),
     ]);
 
+    if(snapshotOnly&&run)return h('section',{className:'mov-flow'},[
+      h('style',null,style),h('h2',null,`${run.workflow.name} · 历史运行快照`),
+      h('p',null,`工作流修订 ${run.workflowRevision} · ${run.plan?.executionMode||'RUN_ALL'} · ${new Date(run.createdAt).toLocaleString()} · ${run.stopped?'已停止':'只读记录'}`),
+      button('返回当前工作流',()=>setSnapshotOnly(false)),
+      h('div',{className:'mov-flow-list'},run.workflow.nodes.map(node=>{
+        const state=run.states[node.id];const definition=NODE_REGISTRY.get(node.type);const artifact=state.outputs?.artifact;
+        return h('article',{key:node.id},[
+          h('strong',null,`${definition?.name||node.type} · ${node.name} · ${statusNames[state.status]||state.status}`),
+          h('p',null,`耗时：${state.elapsedTime??'未知'} ms · 模型：${state.model||'无调用记录'} · Token：${state.usage?JSON.stringify(state.usage):'未知'} · 费用：${state.actualCost===undefined||state.actualCost===null?'未知':`¥${state.actualCost}`}`),
+          state.error?h('p',{className:'mov-flow-error'},state.error):null,
+          state.outputs?.text||state.outputs?.creative||state.outputs?.script||state.outputs?.storyboard||state.outputs?.prompt?h('pre',null,state.outputs.text||state.outputs.creative||state.outputs.script||state.outputs.storyboard||state.outputs.prompt):null,
+          artifact?.url||artifact?.path?h('video',{src:artifact.path?`/api/file?path=${encodeURIComponent(artifact.path)}`:artifact.url,controls:true,preload:'none',style:{width:'min(100%,560px)'}}):null,
+          h('details',null,[h('summary',null,'输入与结构化输出'),h('pre',null,JSON.stringify({输入:state.inputReferences,输出:state.outputs},(key,value)=>key==='connection'?undefined:value,2))]),
+        ]);
+      })),
+    ]);
+
     const view=doc.viewport;
     const point=(x:number,y:number)=>{const rect=board.current.getBoundingClientRect();return {x:(x-rect.left-view.x)/view.zoom,y:(y-rect.top-view.y)/view.zoom};};
     const fit=()=>{
@@ -287,6 +329,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       }
       setDragPositions(null);setBox(null);
     };
+    nodeHandlers.current={startPointer,connect,setPort,select:setSelected};
     const layout=()=>{
       const columns=new Map();
       for(const id of inspectGraph(doc,false).order){
@@ -299,14 +342,15 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         return {...node,position:{x:40+col*235,y:50+row*155}};
       })});
     };
-    const start=()=>command(async()=>{
+    const startMode=(executionMode='RUN_ALL',targetNodeId?:string,reuseExisting=true)=>command(async()=>{
       const next=await save();
       const validation=inspectGraph(next);
       if(validation.issues.length){if(validation.issues[0].nodeId)setSelected([validation.issues[0].nodeId]);throw Error(validation.issues[0].message);}
-      if(lastStart.current?.revision!==next.revision)lastStart.current={revision:next.revision,id:uid()};
-      setRun(await request('start',{id:doc.id,revision:next.revision,runId:lastStart.current.id,previousRunId:run?.id}));
+      const id=uid();
+      setRun(await request('start',{id:doc.id,revision:next.revision,runId:id,previousRunId:run?.id,executionMode,targetNodeId,reuseExisting}));
       lastStart.current=null;await history(doc.id);
     });
+    const start=()=>startMode('RUN_ALL');
     const updateRun=(action:string,data:Record<string,unknown>)=>command(async()=>{
       setRun(await request(action,{runId,...data}));
       await history(doc.id);
@@ -337,6 +381,9 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     });
     const artifact=result?.outputs?.artifact;
     const output=result?.outputs?.approval;
+    const selectedHistory=current&&run?.results?.filter((item:any)=>item.nodeId===current.id)||[];
+    const oldResult=selectedHistory.find((item:any)=>item.resultId===compareId);
+    const currentText=current&&result?.outputs?.[current.type==='creative'?'creative':current.type==='script'?'script':current.type==='storyboard'?'storyboard':current.type==='prompt'?'prompt':'text'];
     return h('section',{className:'mov-flow'},[
       h('style',null,style),importControl,
       h('div',{className:'mov-flow-bar'},[
@@ -376,21 +423,8 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
                 role:'button','aria-label':`删除 ${from.name} → ${to.name}`,onPointerDown:event=>event.stopPropagation(),onDoubleClick:()=>deletedEdge(edge.id),
                 onKeyDown:event=>{if(['Enter','Delete','Backspace'].includes(event.key)){event.preventDefault();deletedEdge(edge.id);}}});
             })),
-            ...doc.nodes.map(node=>{
-              const def=NODE_REGISTRY.get(node.type);
-              const p=position(node);
-              return h('article',{key:node.id,className:'mov-flow-node',role:'group','aria-label':node.name,'aria-selected':selected.includes(node.id),style:{left:p.x,top:p.y},
-                onPointerDown:event=>event.stopPropagation()},[
-                h('button',{type:'button',className:'mov-flow-node-title',onPointerDown:event=>startPointer(event,node),onClick:event=>{if(!event.detail)setSelected([node.id]);}},
-                  [icon(def.icon),h('strong',null,node.name)]),
-                h('small',null,statusNames[statusFor(node.id)]),
-                h('div',{className:'mov-flow-ports'},[
-                  h('div',null,def.inputPorts.map(input=>h('button',{key:input.id,type:'button',className:'mov-flow-port',title:input.dataType,onClick:()=>connect(node.id,input.id)},input.name))),
-                  h('div',null,def.outputPorts.map(output=>h('button',{key:output.id,type:'button',className:'mov-flow-port',title:output.dataType,
-                    'aria-pressed':port?.node===node.id&&port.id===output.id,onClick:()=>setPort({node:node.id,id:output.id})},output.name))),
-                ]),
-              ]);
-            }),
+            ...doc.nodes.map(node=>h(NodeCard,{key:node.id,node,definition:NODE_REGISTRY.get(node.type),selected:selected.includes(node.id),status:statusNames[statusFor(node.id)],
+              elapsed:run?.states[node.id]?.elapsedTime,position:position(node),activePort:port?.node===node.id?port.id:null,handlers:nodeHandlers})),
             box?h('div',{style:{position:'absolute',pointerEvents:'none',border:'1px solid var(--home-brand)',background:'var(--home-brand-soft)',
               left:Math.min(box.x,box.right),top:Math.min(box.y,box.bottom),width:Math.abs(box.right-box.x),height:Math.abs(box.bottom-box.y),opacity:.5}}):null,
           ]),
@@ -404,7 +438,15 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
           h('h3',null,'节点属性'),
           current?h('label',null,['节点名称',h('input',{className:'mov-ws-input',maxLength:120,value:current.name,onChange:event=>replace(current.id,{name:event.target.value})})]):h('p',null,'选择节点以查看属性。'),
           current?h('div',{className:'mov-flow-actions'},[button('复制',copySelected,{disabled:busy}),button('删除',remove,{disabled:busy})]):null,
+          current?h('div',{className:'mov-flow-actions','aria-label':'节点运行操作'},[
+            button('运行当前节点',()=>startMode('RUN_NODE',current.id),{disabled:busy||inProgress||doc!==saved}),
+            button('执行到此节点',()=>startMode('RUN_TO_NODE',current.id),{disabled:busy||inProgress||doc!==saved}),
+            button('从此节点运行',()=>startMode('RUN_FROM_NODE',current.id),{disabled:busy||inProgress||doc!==saved}),
+            button('重新运行当前节点',()=>{if(window.confirm(`将重新执行「${current.name}」，可能再次调用模型。媒体生成仍会单独要求付费确认。`))void startMode('RUN_NODE',current.id,false);},{disabled:busy||inProgress||doc!==saved}),
+          ]):null,
+          current&&['配置','输入','输出','日志','历史'].map(tab=>button(tab,()=>setInspectorTab(tab),{'aria-pressed':inspectorTab===tab,key:tab})),
           ...Object.entries(definition?.configSchema||{}).filter(([,field]:[string,any])=>field.kind!=='asset').map(([name,field]:[string,any])=>{
+            if(inspectorTab!=='配置')return null;
             const value=current.config[name];
             const onChange=event=>changeField(name,field.kind==='number'?Number(event.target.value):field.kind==='boolean'?event.target.checked:event.target.value);
             return h('label',{key:name},[field.label,
@@ -413,12 +455,35 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
               h('input',{className:field.kind==='boolean'?'':'mov-ws-input',type:field.kind==='boolean'?'checkbox':field.kind==='number'?'number':field.kind==='url'?'url':'text',
                 min:field.min,max:name==='duration'?capabilities?.maxSeconds||field.max:field.max,value:field.kind==='boolean'?undefined:value,checked:field.kind==='boolean'?value:undefined,onChange})]);
           }),
-          current&&definition?.executionPolicy==='text'?h('p',null,`文本模型：${capabilities?.textModel||'未配置'}`):null,
-          current&&['generate','confirm'].includes(current.type)?h('p',null,`视频模型：${capabilities?.model||'未配置'}`):null,
-          current&&['image','video'].includes(current.type)?h(AssetChooser,{key:current.id,workspace,kind:current.type,hasAsset:Boolean(current.config.asset),onChange:(asset:string)=>replace(current.id,{config:{...current.config,asset,url:asset?'':current.config.url}})}):null,
-          current?.type==='image'&&current.config.url&&safeMediaUrl(String(current.config.url))?h('img',{src:current.config.url,alt:'参考图片',style:{maxWidth:'100%'}}):null,
-          current&&doc.edges.filter(edge=>edge.target===current.id||edge.source===current.id).map(edge=>button(`断开 ${edge.sourceHandle} → ${edge.targetHandle}`,()=>deletedEdge(edge.id),{key:edge.id,disabled:busy})),
-          result?h('details',null,[h('summary',null,'运行输入与输出'),h('pre',null,JSON.stringify({输入:nodeInputs(run,current.id),输出:result.outputs},(key,value)=>key==='connection'?undefined:value,2))]):null,
+          current&&inspectorTab==='配置'&&definition?.executionPolicy==='text'?h('p',null,`文本模型：${capabilities?.textModel||'未配置'}`):null,
+          current&&inspectorTab==='配置'&&['generate','confirm'].includes(current.type)?h('p',null,`视频模型：${capabilities?.model||'未配置'}`):null,
+          current&&inspectorTab==='配置'&&['image','video'].includes(current.type)?h(AssetChooser,{key:current.id,workspace,kind:current.type,hasAsset:Boolean(current.config.asset),onChange:(asset:string)=>replace(current.id,{config:{...current.config,asset,url:asset?'':current.config.url}})}):null,
+          current&&inspectorTab==='配置'&&current.type==='image'&&current.config.url&&safeMediaUrl(String(current.config.url))?h('img',{src:current.config.url,alt:'参考图片',style:{maxWidth:'100%'}}):null,
+          current&&inspectorTab==='配置'&&doc.edges.filter(edge=>edge.target===current.id||edge.source===current.id).map(edge=>button(`断开 ${edge.sourceHandle} → ${edge.targetHandle}`,()=>deletedEdge(edge.id),{key:edge.id,disabled:busy})),
+          current&&inspectorTab==='输入'?h('div',null,doc.edges.filter(edge=>edge.target===current.id).map(edge=>{
+            const source=doc.nodes.find(item=>item.id===edge.source);const value=run?nodeInputs(run,current.id)[edge.targetHandle]:undefined;
+            return h('article',{key:edge.id},[h('strong',null,`${source?.name||'上游节点'} · ${edge.sourceHandle} → ${edge.targetHandle}`),h('pre',null,typeof value==='string'?value:JSON.stringify(value??'尚无有效输入',null,2))]);
+          })):null,
+          current&&inspectorTab==='输出'&&result?h('div',null,[
+            currentText?h('pre',null,currentText):null,
+            result.outputs?.image?h('img',{src:typeof result.outputs.image==='string'?result.outputs.image:`/api/file?path=${encodeURIComponent(result.outputs.image.path)}`,alt:'节点图片产物',style:{maxWidth:'100%'}}):null,
+            artifact?.url||artifact?.path?h('video',{src:artifact.path?`/api/file?path=${encodeURIComponent(artifact.path)}`:artifact.url,controls:true,preload:'none',style:{width:'100%'}}):null,
+            h('details',null,[h('summary',null,'结构化数据'),h('pre',null,JSON.stringify(result.outputs,(key,value)=>key==='connection'?undefined:value,2))]),
+          ]):null,
+          current&&inspectorTab==='日志'&&result?h('div',null,[h('p',null,`状态：${statusNames[result.status]} · 耗时：${result.elapsedTime??'未知'} ms · 模型：${result.model||'无调用记录'}`),
+            h('p',null,`Token：${result.usage?JSON.stringify(result.usage):'未知'} · 费用：${result.actualCost===undefined||result.actualCost===null?'未知':`¥${result.actualCost}`}`),
+            result.error?h('p',{className:'mov-flow-error'},result.error):null]):null,
+          current&&inspectorTab==='历史'?h('div',null,[
+            h('p',null,`此节点已记录 ${selectedHistory.length} 个结果版本。`),
+            h('select',{className:'mov-ws-select',value:compareId,onChange:event=>setCompareId(event.target.value)},[
+              h('option',{value:''},'选择历史结果进行对比'),...selectedHistory.filter((item:any)=>item.resultId!==result?.resultId).map((item:any)=>h('option',{key:item.resultId,value:item.resultId},`${new Date(item.createdAt).toLocaleString()} · ${statusNames[item.status]||item.status}`)),
+            ]),
+            oldResult?h('div',null,[
+              typeof primaryText(current.type,oldResult.outputs)==='string'&&typeof primaryText(current.type,result?.outputs)==='string'?
+                h('pre',null,textDiff(primaryText(current.type,oldResult.outputs),primaryText(current.type,result.outputs)).map((line:any)=>`${line.kind==='removed'?'- ':line.kind==='added'?'+ ':'  '}${line.text}`).join('\n')):
+                [h('h4',null,'历史结果'),h('pre',null,JSON.stringify(oldResult.outputs,null,2)),h('h4',null,'当前结果'),h('pre',null,JSON.stringify(result?.outputs||'暂无当前产物',null,2))],
+            ]):null,
+          ]):null,
           result?.error?h('p',{className:'mov-flow-error'},result.error):null,
           result?.status==='WAITING_CONFIRMATION'&&output&&!result.outputs?.needsImageReview&&statusFor(current.id)!=='STALE'?h('div',{className:'mov-flow-status'},[
             h('p',null,`${output.kind==='image'?`${output.model} · ${output.settings.style} · 1 张 · 费用未知`:`${output.model} · ${output.settings.duration} 秒 · ${output.settings.ratio} · ${output.settings.resolution} · ${output.quantity} 条 · ${output.cost===null?'费用未知':`基础估价 ¥${output.cost.toFixed(2)}`}`}`),
@@ -440,7 +505,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
           ]):null,
           result&&['RUNNING','FAILED'].includes(result.status)&&definition?.executionPolicy==='text'&&!run.stopped?
             button('重试节点',()=>{if(window.confirm('重试会重新请求文本模型，请先核对前一次调用结果。'))void updateRun('retry',{nodeId:current.id,acceptUnknown:true});},{disabled:busy||statusFor(current.id)==='STALE'}):null,
-          artifact?.url||artifact?.path?h('div',null,(()=>{
+          inspectorTab==='输出'&&(artifact?.url||artifact?.path)?h('div',null,(()=>{
             const url=artifact.path?`/api/file?path=${encodeURIComponent(artifact.path)}`:artifact.url;
             return [h('video',{src:url,controls:true,preload:'none',style:{width:'100%'}}),h('a',{href:url,target:'_blank',rel:'noreferrer'},'打开视频文件')];
           })()):null,
@@ -448,15 +513,15 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       ]),
       logs?h('section',{className:'mov-flow-log','aria-label':'运行日志'},[
         h('div',{className:'mov-flow-actions'},[h('h3',null,'运行日志'),h('select',{className:'mov-ws-select',value:runId||'','aria-label':'历史运行',
-          onChange:event=>command(async()=>setRun(await request('readRun',{runId:event.target.value})))},[
-          h('option',{value:'',disabled:true},'选择运行'),...runs.map(item=>h('option',{key:item.id,value:item.id},`${new Date(item.createdAt).toLocaleString()} · 修订 ${item.workflowRevision}`)),
+          onChange:event=>command(async()=>{setRun(await request('readRun',{runId:event.target.value}));setSnapshotOnly(true);})},[
+          h('option',{value:'',disabled:true},'选择运行'),...runs.map(item=>h('option',{key:item.id,value:item.id},`${new Date(item.createdAt).toLocaleString()} · ${item.executionMode||'RUN_ALL'} · 修订 ${item.workflowRevision} · 成功 ${item.succeededCount||0}/${item.plannedCount||0} · 复用 ${item.reusedCount||0} · 失败 ${item.failedCount||0}`)),
         ])]),
-        run?h('ul',null,run.workflow.nodes.map(node=>{
+        run?h('div',null,[h('p',null,`${run.plan?.executionMode||'RUN_ALL'} · 本次计划 ${run.plan?.plannedNodeIds.length||0} 个节点 · 复用 ${run.plan?.reusedNodeIds.length||0} 个 · Token ${Object.values(run.states).reduce((sum:number,state:any)=>sum+Number(state.usage?.total_tokens||state.usage?.totalTokens||0),0)||'未知'} · 费用 ${run.plan?.estimatedCost===null||run.plan?.estimatedCost===undefined?'未知':`约 ¥${run.plan.estimatedCost}`}`),h('ul',null,run.workflow.nodes.filter(node=>!run.plan||run.plan.plannedNodeIds.includes(node.id)).map(node=>{
           const event=run.states[node.id];
           const elapsed=event.finishedAt&&event.startedAt?Date.parse(event.finishedAt)-Date.parse(event.startedAt):null;
           return h('li',{key:node.id},[node.name,statusNames[event.status],event.model,event.startedAt&&new Date(event.startedAt).toLocaleTimeString(),
             elapsed===null?null:`${elapsed} ms`,event.usage?`Token ${JSON.stringify(event.usage)}`:event.model?'Token 未知':null,event.outputs?.taskId,event.error].filter(Boolean).join(' · '));
-        })):h('p',null,'运行后将在此显示节点状态。'),
+        }))]):h('p',null,'运行后将在此显示节点状态。'),
       ]):null,
     ]);
   };

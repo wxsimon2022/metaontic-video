@@ -140,10 +140,22 @@ export function createVideoClient(require) {
         // 打开「已安装插件」里的 metaontic-video 详情页时显示在描述与组件行之间。
         settings.register({ id: 'video', namespace: PLUGIN_PACKAGE, locale: NS, Page });
         // 面板组件要用当前配置快照与界面字典（form/t 在 apply 里才有），所以在这里构造。
-        const WorkflowView = typeof React.lazy === 'function' ? React.lazy(async () => {
-          const { createWorkflowView } = await import('../video-workflow/client.js');
-          return { default: createWorkflowView(React, h, name => workbenchIcon(h, name)) };
-        }) : undefined;
+        let loadWorkflow: Promise<any> | undefined;
+        function WorkflowView(props: any) {
+          const [component, setComponent] = React.useState(null);
+          const [failed, setFailed] = React.useState(false);
+          React.useEffect(() => {
+            let active = true;
+            loadWorkflow ??= import('../video-workflow/client.js').then(({ createWorkflowView }) =>
+              createWorkflowView(React, h, name => workbenchIcon(h, name)));
+            void loadWorkflow.then(view => { if (active) setComponent(() => view); }, () => {
+              loadWorkflow = undefined;
+              if (active) setFailed(true);
+            });
+            return () => { active = false; };
+          }, []);
+          return component ? h(component, props) : h('p', { role: 'status' }, t(failed ? 'panelPreviewUnavailable' : 'panelPreviewLoading'));
+        }
         const { PanelIcon, VideoPanel } = createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG: iconMark, ProjectWorkbench, videoExecutionSource, WorkflowView,
           templateCovers: { drama:dramaCover, product:productCover, documentary:documentaryCover, presenter:presenterCover, scenery:sceneryCover, free:freeCover }, });
         // 有更新时只在入口那一行点一个红点：展开时贴在这行右端（原来写「有更新」的位置），收起时落在图标角上，

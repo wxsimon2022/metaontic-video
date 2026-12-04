@@ -1,6 +1,7 @@
 import { timedStage } from '../../../shared/utils/timing.js';
 /** A/B视频完成后的真实结算查询。只读本 API密钥日志，绝不用预扣或估价冒充实际金额。 */
 import { snapshotConfig, isVolcengine, resolveApiKey, resolveBaseUrl } from '../providers/connection.js';
+import { recordWorkflowCost } from '../../video-workflow/handoff.js';
 
 function number(value) {
   if ((typeof value !== 'number' && typeof value !== 'string') || (typeof value === 'string' && !value.trim())) return null;
@@ -113,6 +114,7 @@ export function withActualCost(tool, liveConfig) {
       if (!ids.length) return result;
       try {
         const actualCost = await timedStage('actual_cost_query', () => fetchActualCost(config, ids, exec?.signal));
+        if(actualCost)await recordWorkflowCost(exec,actualCost).catch(()=>{});
         return actualCost ? { ...result, actualCost } : result;
       } catch { return result; } // 费用展示异常绝不能触发付费视频重做。
     },

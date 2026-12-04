@@ -1,6 +1,6 @@
 import './no-network-analytics.mjs';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { api } from './module-test-api.mjs';
 const { newWorkflow, newNode, WORKFLOW_TEMPLATES, parseDefinition, inspectGraph, portableDefinition,
-  makeRun, runWorkflow, registerVideoWorkflow } = api;
+  makeRun, runWorkflow, createExecutionPlan, registerVideoWorkflow } = api;
 const input = (template='direct') => {
   const def=newWorkflow('测试',template);
   def.nodes.find(node=>node.type==='text').config.value='清晨的咖啡店';
@@ -57,6 +57,42 @@ test('拒绝无效端口、重复连接、循环、路径、未知配置和非�
   assert.throws(()=>parseDefinition({...def,schemaVersion:9}),/版本/);
 });
 
+test('四种运行模式只计划依赖范围内节点，单节点与从此运行要求有效上游',()=>{
+  const def=input('direct');
+  const extra=newNode('creative',{x:700,y:100});extra.config.instruction='独立分支';
+  def.nodes.push(extra);
+  def.edges.push({id:randomUUID(),source:def.nodes[0].id,sourceHandle:'text',target:extra.id,targetHandle:'text'});
+  const [text,confirm,generate,output]=def.nodes;
+  const all=createExecutionPlan(def,randomUUID(),'RUN_ALL');
+  assert.equal(all.plannedNodeIds.length,5);
+  const toConfirm=createExecutionPlan(def,randomUUID(),'RUN_TO_NODE',confirm.id);
+  assert.deepEqual(new Set(toConfirm.plannedNodeIds),new Set([text.id,confirm.id]));
+  assert.ok(!toConfirm.plannedNodeIds.includes(extra.id));
+  assert.throws(()=>createExecutionPlan(def,randomUUID(),'RUN_NODE',generate.id),/上游结果缺失/);
+  const prior=makeRun(def,randomUUID());
+  for(const node of def.nodes.filter(item=>[text.id,confirm.id].includes(item.id)))prior.states[node.id]={status:'SUCCEEDED',outputs:{text:'完成'},inputFingerprint:'valid'};
+  const runNode=createExecutionPlan(def,randomUUID(),'RUN_NODE',generate.id,prior);
+  assert.deepEqual(runNode.plannedNodeIds,[generate.id]);
+  const fromText=createExecutionPlan(def,randomUUID(),'RUN_FROM_NODE',text.id,prior);
+  assert.ok(fromText.plannedNodeIds.includes(output.id));
+  assert.ok(fromText.plannedNodeIds.includes(extra.id));
+});
+
+test('输入指纹忽略密钥及展示/画布字段，变化模型会失效',()=>{
+  const base={connectionMode:'metaontic',metaonticApiKey:'secret-one',model:'doubao-seedance-2-0-mini-260615',baseUrl:'https://example.com/v1?token=one'};
+  assert.equal(api.mediaModelFingerprint(base),api.mediaModelFingerprint({...base,metaonticApiKey:'secret-two',baseUrl:'https://example.com/v1?token=two'}));
+  assert.notEqual(api.mediaModelFingerprint(base),api.mediaModelFingerprint({...base,model:'another-model'}));
+  const def=input('direct');const run=makeRun(def,randomUUID());
+  const adapters={author:async()=>({outputs:{text:'ok'}}),preview:()=>({outputs:{approval:{}}}),fingerprint:(type,config,inputs)=>JSON.stringify([type,config,inputs])};
+  return runWorkflow(run,adapters,async()=>{},()=>false).then(async()=>{
+    const next=structuredClone(def);next.nodes[0].position={x:999,y:999};next.nodes[0].name='换个展示名';
+    const reused=makeRun(next,randomUUID(),'RUN_ALL',undefined,run);
+    await runWorkflow(reused,{...adapters,reusable:run.states},async()=>{},()=>false);
+    assert.equal(reused.states[next.nodes[0].id].status,'REUSED');
+    assert.ok(reused.results.length>0);
+  });
+});
+
 test('顺序执行、端口数据传递、确认前暂停及付费节点不直连模型',async()=>{
   const def=input('professional');
   const run=makeRun(def,randomUUID());
@@ -80,8 +116,8 @@ test('顺序执行、端口数据传递、确认前暂停及付费节点不直�
   assert.equal(run.states[generation.id].status,'PENDING');
   run.states[confirmation.id].status='SUCCEEDED';
   await runWorkflow(run,adapters,async()=>{},()=>false);
-  assert.equal(run.states[generation.id].status,'FAILED');
-  assert.match(run.states[generation.id].error,/缺少有效/);
+  assert.equal(run.states[generation.id].status,'WAITING_CONFIRMATION');
+  assert.ok(run.states[generation.id].outputs.approval);
   assert.equal(authored.length,4);
 });
 
@@ -152,10 +188,40 @@ test('宿主本地路由保存修订、恢复运行、关联原任务并限制�
   assert.equal((await action('recordTask',{runId:id,nodeId:generate,taskId:'task-verified'})).status,200);
   const finished=await readUntil(id,run=>run.states[output].status==='SUCCEEDED');
   assert.equal(finished.states[output].outputs.artifact.taskId,'task-verified');
+  assert.doesNotMatch(await readFile(path.join(root,'runs',id+'.json'),'utf8'),/test-local-key/);
   assert.equal((await action('recordTask',{runId:id,nodeId:generate,taskId:'task-verified'})).status,400);
   assert.equal(providerQueries,1);
   assert.equal((await action('delete',{id:def.id,revision:1})).status,200);
   assert.equal((await action('runs',{id:def.id})).value.length,1);
+});
+
+test('本地路由执行到目标并将结果、指纹和运行模式持久化',async t=>{
+  const root=await mkdtemp(path.join(tmpdir(),'metaontic-workflow-plan-'));
+  let route;
+  const config={connectionMode:'metaontic',metaonticApiKey:'test-key',model:'doubao-seedance-2-0-mini-260615',baseUrl:'https://mock.invalid'};
+  const dispose=registerVideoWorkflow({get:()=>({fetch:{register(args){route=args;}}})},config,root);
+  t.after(async()=>{dispose();await rm(root,{recursive:true,force:true});});
+  const act=async(action,data={})=>{
+    const response=await route.fetch(new Request('http://localhost/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})}));
+    return {status:response.status,value:await response.json()};
+  };
+  const def=(await act('save',{definition:input()})).value;
+  const text=def.nodes.find(node=>node.type==='text'),confirm=def.nodes.find(node=>node.type==='confirm');
+  const firstId=randomUUID();
+  const first=await act('start',{id:def.id,revision:def.revision,runId:firstId,executionMode:'RUN_NODE',targetNodeId:text.id});
+  assert.equal(first.status,200);assert.deepEqual(first.value.plan.plannedNodeIds,[text.id]);
+  for(let i=0;i<80;i++){const run=(await act('readRun',{runId:firstId})).value;if(run.states[text.id].status==='SUCCEEDED')break;await sleep(10);}
+  const secondId=randomUUID();
+  const second=await act('start',{id:def.id,revision:def.revision,runId:secondId,executionMode:'RUN_TO_NODE',targetNodeId:confirm.id,previousRunId:firstId});
+  assert.equal(second.status,200);assert.deepEqual(new Set(second.value.plan.plannedNodeIds),new Set([text.id,confirm.id]));
+  for(let i=0;i<80;i++){
+    const run=(await act('readRun',{runId:secondId})).value;
+    if(run.states[confirm.id].status==='WAITING_CONFIRMATION'){
+      assert.equal(run.states[text.id].status,'REUSED');assert.equal(run.results.some(row=>row.nodeId===text.id),true);return;
+    }
+    await sleep(10);
+  }
+  assert.fail('没有运行到目标确认节点');
 });
 
 test('工作流改版后旧确认不能恢复，拒绝后不执行媒体',async t=>{

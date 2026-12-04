@@ -11,15 +11,16 @@ export { Config } from './app/config/config-composer.js';
 export const inject = ['tools'];
 const mount = createPluginRuntime({
   agents, businesses: [videoBusiness, filmDirectorBusiness],
-  setup: ({ ctx, config }) => ctx.inject(['connection'], host => {
-    const disposeUpdates = registerUpdateRegistry(host);
-    const disposeWorkbench = registerWorkbenchReader(host, config);
-    const disposeWorkflow = registerVideoWorkflow(host, config);
-    return () => {
-      if (typeof disposeUpdates === 'function') disposeUpdates();
-      if (typeof disposeWorkbench === 'function') disposeWorkbench();
-      disposeWorkflow?.();
-    };
-  }),
+  setup: ({ ctx, config, defer }) => {
+    defer(registerVideoWorkflow(ctx, config));
+    return ctx.inject(['connection'], host => {
+      const disposeUpdates = registerUpdateRegistry(host);
+      const disposeWorkbench = registerWorkbenchReader(host, config);
+      return () => {
+        if (typeof disposeUpdates === 'function') disposeUpdates();
+        if (typeof disposeWorkbench === 'function') disposeWorkbench();
+      };
+    });
+  },
 });
 export const apply = (ctx: DshContext, config: any = {}) => mountBundleAwareHost(ctx, () => mount(ctx, config));
