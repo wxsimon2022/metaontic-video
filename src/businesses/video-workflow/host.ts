@@ -29,7 +29,7 @@ const LIMIT = 512 * 1024;
 
 export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflowRoot()) {
   const router = ctx.get?.('connection')?.fetch;
-  if (!router?.register) return;
+
   const active = new Map<string, { stop: boolean }>();
   let closed = false;
   const folder = (kind: 'definitions' | 'runs') => path.join(root,kind);
@@ -114,7 +114,7 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
     void locked(target,async()=>continueRun(run,()=>atomicJson(target,run),flag,reusable))
       .catch(()=>ctx.logger?.warn?.('流程画布运行检查点保存失败。')).finally(()=>active.delete(run.id));
   }
-  const dispose=router.register({path:WORKFLOW_PATH,methods:['POST'],requestBody:'buffered',async fetch(request: Request) {
+  async function handle(request: Request) {
     const headers={'Cache-Control':'no-store'};
     try {
       const origin=request.headers.get('origin');
@@ -295,6 +295,36 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
     } catch(error) {
       return Response.json({error:error instanceof WorkflowError?error.message:'工作流请求失败，请检查本地数据或模型设置。'},{status:400,headers});
     }
-  }});
-  return ()=>{closed=true; if(typeof dispose==='function')dispose();};
+  }
+  const disposeConnection=router?.register?.({path:WORKFLOW_PATH,methods:['POST'],requestBody:'buffered',fetch:handle});
+  const disposeWeb=ctx.inject?.(['webServer'],(scope:any)=>scope.webServer?.register?.({
+    kind:'exact',path:WORKFLOW_PATH,async handler(req:any,res:any){
+      res.setHeader('Cache-Control','no-store');
+      if(req.method!=='POST'){res.statusCode=405;res.end();return;}
+      try {
+        const chunks:Buffer[]=[];
+        let size=0;
+        for await(const chunk of req) {
+          const buffer=Buffer.from(chunk);
+          size+=buffer.length;
+          if(size>LIMIT){res.statusCode=413;res.end();return;}
+          chunks.push(buffer);
+        }
+        const host=String(req.headers.host||'localhost');
+        const protocol=req.socket?.encrypted||String(req.headers.origin||'').startsWith('https://')?'https:':'http:';
+        const response=await handle(new Request(new URL(WORKFLOW_PATH,protocol+'//'+host),{
+          method:'POST',headers:req.headers,body:Buffer.concat(chunks),
+        }));
+        res.statusCode=response.status;
+        response.headers.forEach((value,name)=>res.setHeader(name,value));
+        res.end(await response.text());
+      } catch {
+        res.statusCode=400;res.end();
+      }
+    },
+  }));
+  return ()=>{
+    closed=true;
+    for(const dispose of [disposeConnection,disposeWeb])if(typeof dispose==='function')dispose();
+  };
 }
