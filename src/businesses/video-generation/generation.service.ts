@@ -31,6 +31,7 @@ import { ffmpegInstallOptions } from './media/ffmpeg.js';
 import { isManualKey, connectionLabel } from './providers/connection.js';
 import { scriptTool } from './tools/video-script.js';
 import { evaluationTool } from '../evaluation/index.js';
+import { workflowClaimTool, withWorkflowMedia } from '../video-workflow/handoff.js';
 
 
 /**
@@ -75,10 +76,11 @@ function applyVideoBusiness(runtime: BusinessRuntime) {
   register(jsonSafeTool(project));
   register(jsonSafeTool(estimateTool(config)));
   register(jsonSafeTool(scriptTool(config)));
+  register(jsonSafeTool(workflowClaimTool(config)));
   register(jsonSafeTool(submissionTool(config)));
-  register(jsonSafeTool(prepareImageTool(config)));
-  register(withVideoExecution(withResumeLock(jsonSafeTool(withActualCost(withProjectApproval(generation, config), config)), 'video_generate', config), deliveryOrder.remember));
-  register(withVideoExecution(withResumeLock(jsonSafeTool(withActualCost(withProjectApproval(extension, config), config)), 'video_extend', config), deliveryOrder.remember));
+  register(jsonSafeTool(withWorkflowMedia(prepareImageTool(config), config)));
+  register(withVideoExecution(withResumeLock(jsonSafeTool(withActualCost(withProjectApproval(withWorkflowMedia(generation, config), config), config)), 'video_generate', config), deliveryOrder.remember));
+  register(withVideoExecution(withResumeLock(jsonSafeTool(withActualCost(withProjectApproval(withWorkflowMedia(extension, config), config), config)), 'video_extend', config), deliveryOrder.remember));
   register(withVideoExecution(jsonSafeTool(withActualCost(taskTool(config), config))));
   register(jsonSafeTool(setupTool(config)));
   // 雪藏功能：默认不注册，不进入对外技能和提示词，仅供内部显式启用。

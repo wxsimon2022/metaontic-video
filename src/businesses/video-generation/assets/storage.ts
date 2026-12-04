@@ -137,6 +137,19 @@ const PAGE_SIZE = 100;
 const compareAssets = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) =>
   b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
 
+export async function findLibraryUpload(project: string, id: string) {
+  if(typeof id!=='string'||!/^[a-f0-9]{64}$/.test(id))return null;
+  const directory=await assetFolder(project);
+  if(!directory)return null;
+  const metadata=path.join(directory,id+'.json');
+  if(!(await lstat(metadata).catch(()=>null))?.isFile())return null;
+  const data=JSON.parse(await readFile(metadata,'utf8'));
+  if(!new RegExp(`^${id}\\.(png|jpg|gif|webp|mp4|mov|webm)$`).test(data.filename))return null;
+  const localPath=path.join(directory,data.filename);
+  if(!(await lstat(localPath).catch(()=>null))?.isFile())return null;
+  return {id,localPath,kind:/\.(mp4|mov|webm)$/.test(localPath)?'video':'image'};
+}
+
 export async function listLibraryUploads(project: string, cursor = '') {
   let after: { createdAt: string; id: string } | undefined;
   if (cursor) {

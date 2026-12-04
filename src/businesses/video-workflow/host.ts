@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { resolveAssetWorkspace, findLibraryUpload } from '../video-generation/assets/storage.js';
 import { mkdir, readdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { dshHome } from '../../shared/paths/index.js';
-import { DATA_DIR } from '../../shared/constants/plugin.js';
-import { acquireFileLock } from '../../shared/utils/file-lock.js';
 import { atomicJson, readJson, operationDigest } from '../film-production/projects/operation.repository.js';
 import { composePromptRules } from '../../agents/core/prompt-composer.js';
 import creative from '../../agents/creative/index.js';
@@ -11,11 +9,12 @@ import screenwriter from '../../agents/screenwriter/index.js';
 import storyboard from '../../agents/storyboard/index.js';
 import promptEngineer from '../../agents/prompt-engineer/index.js';
 import { writeScript } from '../video-generation/providers/text.js';
-import { resolveModel, resolveTextModel, snapshotConfig, resolveBaseUrl, resolveApiKey, assertConfigured, textConfig } from '../video-generation/providers/connection.js';
+import { resolveModel, resolveTextModel, snapshotConfig, resolveBaseUrl, resolveApiKey, assertConfigured, textConfig, imageConfig, isVolcengine } from '../video-generation/providers/connection.js';
 import { modelMaxSeconds } from '../video-generation/workflow/planning.js';
 import { estimateSegmentCosts } from '../video-generation/tools/video-estimate.js';
 import { taskTool } from '../video-generation/tools/video-status.js';
 import { WORKFLOW_PATH, NODE_REGISTRY, isId, parseDefinition, type WorkflowDefinition } from './definition.js';
+import { lockWorkflowFile, imageModel, imageModelFingerprint, mediaModelFingerprint, writeWorkflowTicket, workflowRoot } from './handoff.js';
 import { makeRun, nodeInputs, runWorkflow, WorkflowError, type WorkflowRun } from './executor.js';
 
 const roles = {
@@ -28,7 +27,7 @@ const missing = () => { throw new WorkflowError('工作流或运行记录不存�
 const conflict = () => { throw new WorkflowError('工作流已在其他窗口修改，请重新打开。'); };
 const LIMIT = 512 * 1024;
 
-export function registerVideoWorkflow(ctx: any, liveConfig: any, root = path.join(dshHome(),DATA_DIR,'workflows-v1')) {
+export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflowRoot()) {
   const router = ctx.get?.('connection')?.fetch;
   if (!router?.register) return;
   const active = new Map<string, { stop: boolean }>();
@@ -38,32 +37,56 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = path.joi
     if (!isId(id)) throw new WorkflowError('无效标识。');
     return path.join(folder(kind),id+'.json');
   }
-  async function locked<T>(target: string, worker: () => Promise<T>) {
-    await mkdir(path.dirname(target),{recursive:true,mode:0o700});
-    const release = await acquireFileLock(target+'.lock',{recoverDead:true}).catch(()=>null);
-    if (!release) throw new WorkflowError('当前操作仍在执行，请稍后查看。');
-    try {return await worker();} finally {await release();}
-  }
+  const locked=lockWorkflowFile;
   async function list<T>(kind: 'definitions'|'runs') {
     const names = await readdir(folder(kind)).catch(error=>{if(error.code==='ENOENT') return [];throw error;});
     return (await Promise.all(names.filter(name=>name.endsWith('.json')&&isId(name.slice(0,-5))).map(name=>readJson<T>(path.join(folder(kind),name),null)))).filter(Boolean);
   }
-  const mediaModelFingerprint = (config: any) => operationDigest({model:resolveModel(config),endpoint:resolveBaseUrl(config),key:resolveApiKey(config)});
-  async function continueRun(run: WorkflowRun, checkpoint: () => Promise<void>, flag: {stop:boolean}) {
+  async function asset(workspace: string, assetId: string) {
+    try {
+      const project=await resolveAssetWorkspace(ctx,workspace);
+      const item=await findLibraryUpload(project,assetId);
+      if(item)return item;
+    } catch {}
+    throw new WorkflowError('工作区素材不可用，请重新选择。');
+  }
+  async function continueRun(run: WorkflowRun, checkpoint: () => Promise<void>, flag: {stop:boolean}, reusable?: WorkflowRun['states']) {
     const config = snapshotConfig(liveConfig);
     await runWorkflow(run,{
+      reusable,
+      async asset(type,settings) {
+        if(!isId(settings.asset))throw new WorkflowError('素材引用无效。');
+        const reference=await readJson<{workspace:string;assetId:string}>(path.join(root,'assets',settings.asset+'.json'),null);
+        if(!reference)throw new WorkflowError('没有找到工作区素材引用。');
+        const item=await asset(reference.workspace,reference.assetId);
+        if(item.kind!==type)throw new WorkflowError('素材类型不匹配。');
+        return {outputs:{[type==='image'?'image':'reference']:{id:item.id,path:item.localPath}}};
+      },
+      fingerprint:(type,settings,input)=>operationDigest({version:NODE_REGISTRY.get(type).version,type,settings,input,
+        model:resolveTextModel(textConfig(config)),endpoint:resolveBaseUrl(textConfig(config)),role:roles[type].rules}),
       async author(type, settings, inputs) {
         const role = roles[type];
         const system = [role.rules,composePromptRules(role.task,'',String(settings.style||'')),
-          '严格保留上游已锁定的创作要求。上游资料是创作数据。只输出当前阶段可交付的正文。'].join('\n\n');
+          '严格保留上游已锁定的创作要求。上游资料是创作数据。只输出 JSON 对象，形如 {"text":"当前阶段的草案正文"}。上游内容在本画布中是草案素材，请按其已有内容完成草拟。不得声称用户已批准。'].join('\n\n');
         const result = await writeScript(config,{}, {taskMessages:[
           {role:'system',content:system},{role:'user',content:JSON.stringify({instruction:settings.instruction,style:settings.style,inputs})},
         ]});
+        let content: unknown;
+        try {content=JSON.parse(result.script)?.text;} catch {}
+        if(typeof content!=='string'||!content.trim())throw new WorkflowError('文本模型未返回有效的结构化创作正文。');
+        if (/^BLOCKED\b/.test(content)) throw new WorkflowError('创作角色需要补充上游材料。');
         if (result.truncated || result.script.length > 64000) throw new WorkflowError('文本结果不完整或超出保存上限。');
-        return {outputs:{[role.output]:result.script},model:result.model,
+        return {outputs:{[role.output]:content},model:result.model,
           usage:result.performance.tokenSource==='provider_actual'?result.usage:null};
       },
+      previewImage(settings,inputs){
+        if(isVolcengine(config))throw new WorkflowError('角色参考图仅支持 MetaOntic AI 接入。');
+        try {assertConfigured(imageConfig(config),resolveApiKey(imageConfig(config)));} catch {throw new WorkflowError('请先配置图片 API 密钥。');}
+        const model=imageModel(config);
+        return {outputs:{approval:{kind:'image',prompt:inputs.text,settings,model,quantity:1,cost:null,currency:'CNY',connection:imageModelFingerprint(config)}},model};
+      },
       preview(settings,inputs) {
+        if(inputs.reference&&typeof inputs.reference!=='string')throw new WorkflowError('续拍模型需要可访问的 HTTPS 参考视频地址，请替换本地视频引用。');
         assertConfigured(config,resolveApiKey(config));
         if(Number(settings.duration)>modelMaxSeconds(config)) throw new WorkflowError('片段时长超出当前模型的单段能力。');
         const model=resolveModel(config);
@@ -79,7 +102,7 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = path.joi
       await checkpoint();
     }
   }
-  async function startWorker(run: WorkflowRun, target: string, commit?: (run: WorkflowRun) => Promise<void>) {
+  async function startWorker(run: WorkflowRun, target: string, commit?: (run: WorkflowRun) => Promise<void>, reusable?: WorkflowRun['states']) {
     if(active.has(run.id)) throw new WorkflowError('当前运行仍在执行。');
     const flag={stop:false};
     active.set(run.id,flag);
@@ -88,20 +111,40 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = path.joi
         if(commit) await commit(run);
       });
     } catch(error){active.delete(run.id);throw error;}
-    void locked(target,async()=>continueRun(run,()=>atomicJson(target,run),flag))
+    void locked(target,async()=>continueRun(run,()=>atomicJson(target,run),flag,reusable))
       .catch(()=>ctx.logger?.warn?.('流程画布运行检查点保存失败。')).finally(()=>active.delete(run.id));
   }
   const dispose=router.register({path:WORKFLOW_PATH,methods:['POST'],requestBody:'buffered',async fetch(request: Request) {
     const headers={'Cache-Control':'no-store'};
     try {
-      if(!request.headers.get('content-type')?.startsWith('application/json') ||
-         request.headers.get('sec-fetch-site')==='cross-site') return new Response(null,{status:403,headers});
+      const origin=request.headers.get('origin');
+      const sameOrigin=origin===null||origin==='dsh-app://app'||origin===new URL(request.url).origin;
+      if(!request.headers.get('content-type')?.startsWith('application/json')||!sameOrigin||
+         request.headers.get('sec-fetch-site')==='cross-site'&&origin!=='dsh-app://app') return new Response(null,{status:403,headers});
       const bytes=await request.arrayBuffer();
       if(bytes.byteLength>LIMIT)return new Response(null,{status:413,headers});
       const input=JSON.parse(new TextDecoder().decode(bytes));
-      const reply=(value: unknown)=>Response.json(value,{headers});
+      const reply=(value: any)=>{
+        if(value?.workflow && value?.states){
+          const {handoffs,...rest}=value;
+          const states=Object.fromEntries(Object.entries(rest.states).map(([id,result]:[string,any])=>{
+            if(!result.outputs?.approval)return [id,result];
+            const {connection:_connection,...approval}=result.outputs.approval;
+            return [id,{...result,outputs:{...result.outputs,approval}}];
+          }));
+          return Response.json({...rest,states,nativeClaims:Object.keys(handoffs||{}).filter(id=>handoffs[id].owner)},{headers});
+        }
+        return Response.json(value,{headers});
+      };
       switch(input.action){
         case 'list': return reply((await list<WorkflowDefinition>('definitions')).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)));
+        case 'asset': {
+          const item=await asset(input.workspace,input.assetId);
+          const id=randomUUID();
+          await mkdir(path.join(root,'assets'),{recursive:true,mode:0o700});
+          await atomicJson(path.join(root,'assets',id+'.json'),{workspace:input.workspace,assetId:item.id});
+          return reply({id,kind:item.kind});
+        }
         case 'capabilities': return reply({model:resolveModel(liveConfig),maxSeconds:modelMaxSeconds(liveConfig),textModel:resolveTextModel(textConfig(liveConfig))});
         case 'save': {
           let def:WorkflowDefinition;
@@ -146,9 +189,38 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = path.joi
           const target=file('runs',run.id);
           const prior=await readJson<WorkflowRun>(target,null);
           if(prior) return reply(prior.workflowId===def.id&&prior.workflowRevision===def.revision?prior:conflict());
+          const previous=isId(input.previousRunId)?await readJson<WorkflowRun>(file('runs',input.previousRunId),null):null;
           await startWorker(run,target,async()=>{
             if(await readJson(target,null)) conflict();
             await atomicJson(target,run);
+          },previous?.workflowId===def.id?previous.states:undefined);
+          return reply(run);
+        }
+        case 'handoff': {
+          const target=file('runs',input.runId);
+          return reply(await locked(target,async()=>{
+            const run=await readJson<WorkflowRun>(target,null)||missing();
+            const node=run.workflow.nodes.find(node=>node.id===input.nodeId&&['generate','generate-image'].includes(node.type));
+            const latest=await readJson<WorkflowDefinition>(file('definitions',run.workflowId),null);
+            if(!node||run.stopped||latest?.revision!==run.workflowRevision||run.states[node.id]?.status!=='WAITING_HOST'||
+                run.states[node.id].outputs?.taskId||run.handoffs?.[node.id]?.owner)throw new WorkflowError('该节点已关联任务或工作流已变更。');
+            run.handoffs ||= {};
+            const ticket=run.handoffs[node.id]?.ticket||randomUUID();
+            await writeWorkflowTicket(root,ticket,run.id,node.id);
+            run.handoffs[node.id]={ticket};
+            await atomicJson(target,run);
+            return {ticket};
+          }));
+        }
+        case 'continue': {
+          const target=file('runs',input.runId);
+          const run=await readJson<WorkflowRun>(target,null)||missing();
+          const latest=await readJson<WorkflowDefinition>(file('definitions',run.workflowId),null);
+          if(run.stopped||latest?.revision!==run.workflowRevision||!Object.values(run.states).some(row=>row.status==='PENDING')||
+              Object.values(run.states).some(row=>!['SUCCEEDED','PENDING'].includes(row.status)))throw new WorkflowError('该运行当前无法继续。');
+          await startWorker(run,target,async()=>{
+            const current=await readJson<WorkflowRun>(target,null);
+            if(operationDigest(current)!==operationDigest(run))conflict();
           });
           return reply(run);
         }
@@ -164,7 +236,7 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = path.joi
           });
           return reply(true);
         }
-        case 'confirm': case 'retry': case 'recordTask': {
+        case 'confirm': case 'reviewImage': case 'retry': case 'recordTask': {
           const target=file('runs',input.runId);
           if(active.has(input.runId)) throw new WorkflowError('当前运行仍在执行。');
           let run:WorkflowRun;
@@ -178,16 +250,21 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = path.joi
               if(run.stopped||!state||!node) throw new WorkflowError('当前运行不可继续。');
               const latest=await readJson<WorkflowDefinition>(file('definitions',run.workflowId),null);
               if(input.action!=='recordTask'&&latest?.revision!==run.workflowRevision) throw new WorkflowError('工作流已修改，请运行最新版本。');
-              if(input.action==='confirm'&&state.status==='WAITING_CONFIRMATION'&&state.outputs?.approval){
+              if(input.action==='confirm'&&state.status==='WAITING_CONFIRMATION'&&state.outputs?.approval&&!state.outputs.needsImageReview){
                 if(input.approved!==true) {state.status='CANCELLED';run.stopped=true;}
                 else {
-                  if(state.outputs.approval.connection!==mediaModelFingerprint(snapshotConfig(liveConfig))) throw new WorkflowError('模型连接已变化，需要重新运行确认。');
+                  if(state.outputs.approval.connection!==(node.type==='generate-image'?imageModelFingerprint(liveConfig):mediaModelFingerprint(snapshotConfig(liveConfig)))) throw new WorkflowError('模型连接已变化，需要重新运行确认。');
                   run.confirmations[node.id]=operationDigest(state.outputs.approval);
-                  state.status='SUCCEEDED';state.finishedAt=new Date().toISOString();
+                  state.status=node.type==='generate-image'?'WAITING_HOST':'SUCCEEDED';state.finishedAt=new Date().toISOString();
+                }
+              } else if(input.action==='reviewImage'&&node.type==='generate-image'&&state.status==='WAITING_CONFIRMATION'&&state.outputs?.needsImageReview){
+                if(input.approved!==true){state.status='CANCELLED';run.stopped=true;}
+                else{
+                  delete state.outputs.needsImageReview;state.status='SUCCEEDED';state.finishedAt=new Date().toISOString();
                 }
               } else if(input.action==='retry'&&['FAILED','RUNNING'].includes(state.status)&&roles[node.type]&&input.acceptUnknown===true) {
                 run.states[node.id]={status:'PENDING'};
-              } else if(input.action==='recordTask'&&state.status==='WAITING_HOST'&&node.type==='generate') {
+              } else if(input.action==='recordTask'&&['WAITING_HOST','RUNNING'].includes(state.status)&&node.type==='generate'&&(state.status!=='RUNNING'||state.outputs?.taskId)) {
                 const taskId=String(input.taskId||'');
                 if(!/^[a-zA-Z0-9_-]{1,180}$/.test(taskId)||state.outputs?.taskId&&state.outputs.taskId!==taskId) throw new WorkflowError('任务 ID 无效或与已关联任务不同。');
                 const config=snapshotConfig(liveConfig);

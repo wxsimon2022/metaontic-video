@@ -75,7 +75,7 @@ export async function connectWorkbenchSession(sessions: any, conversation: any, 
 }
 
 /** Sidebar workbench uses the Host session catalog. Projects still live in their original sessions. */
-export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG, ProjectWorkbench, videoExecutionSource, templateCovers = {} }: any) {
+export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG, ProjectWorkbench, videoExecutionSource, WorkflowView, templateCovers = {} }: any) {
   const ProjectLibrary = createProjectLibrary({ React, h, t });
   const { css: commerceCss, CommerceHome, CommercePage } = createCommerceWorkbench({ React, h, t, templateCovers,
     localMediaUrl:(path:string) => { try { return new URL(`api/file?path=${encodeURIComponent(path)}`, document.baseURI).href; } catch { return ''; } }, });
@@ -535,6 +535,8 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
             previewError && (active.projectId || supported) ? h('button', { key:'retry', type:'button', className:'mov-wb-button', onClick:() => setAttempt(attempt + 1) }, t('panelPreviewRetry')) : null,
           ])
       : view === 'projects' ? projects
+      : view === 'workflow' && WorkflowView ? h(React.Suspense, { fallback: h('p', { role:'status' }, t('panelPreviewLoading')) },
+        h(WorkflowView, { workspace:currentCwd, startSession: typeof startWorkbenchSession === 'function' ? startNativeConversation : undefined }))
       : view === 'commerce' ? commerceRoute === 'home' ? h(CommerceHome, { products:commerceProducts, projects:commerceRows.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)), selectedProduct:commerceProductId,
         setSelectedProduct:setCommerceProductId, description:commerceIdea, setDescription:setCommerceIdea, assets:commerceAssets, busy:commerceBusy,
         error:commerceError || (!currentCwd ? t('commerceWorkspaceRequired') : ''), upload:(files:any[]) => { setCommerceError(''); void uploadCommerceAssets(files).then(items=>setCommerceAssets(old=>[...old,...items])).catch(()=>setCommerceError(t('commerceUploadUnavailable'))); },
@@ -574,6 +576,8 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
                 onClick:showProjects, title:t('panelAllProjects'), 'aria-label':t('panelAllProjects') }, [icon('folder'), h('span', { className:'mov-panel-nav-text' }, t('panelAllProjects'))]),
               h('button', { key:'commerce', type:'button', className:'mov-wb-button', 'aria-current':view === 'commerce' ? 'page' : undefined,
                 onClick:() => { setSelected(null); setView('commerce'); setCommerceRoute('home'); }, title:t('commerceNav'), 'aria-label':t('commerceNav') }, [icon('bag'), h('span', { className:'mov-panel-nav-text' }, t('commerceNav'))]),
+              WorkflowView ? h('button', { key:'workflow', type:'button', className:'mov-wb-button', 'aria-current':view === 'workflow' ? 'page' : undefined,
+                onClick:() => { setSelected(null); setView('workflow'); }, title:t('workflowNav'), 'aria-label':t('workflowNav') }, [icon('workflow'), h('span', { className:'mov-panel-nav-text' }, t('workflowNav'))]) : null,
             ]),
           ]),
           h('div', { key:'recent', className:'mov-panel-recent' }, [

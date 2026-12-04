@@ -1,3 +1,4 @@
+import { recordWorkflowTask } from '../../video-workflow/handoff.js';
 import { artifactLink } from './results.js';
 /** 真人参考图先转为非真人风格，结果独立保存供视频工具引用。 */
 import { ref } from '../config.js';
@@ -8,7 +9,7 @@ import { IMAGE_MODEL } from '../connection-defaults.js';
 
 const IMAGE_MODELS = [IMAGE_MODEL];
 
-export function prepareImageTool(liveConfig, progress = {}) {
+export function prepareImageTool(liveConfig, progress: Parameters<typeof generateSeedreamImage>[4] = {}) {
   return {
     name: 'video_prepare_image',
     description: 'A/B 模式：Seedream支持operation=create_character按文字生成角色定妆参考图（不需要原图），或默认convert_reference把真人参考图转为非真人角色。角色定妆图默认使用浅灰色纯色背景；用户明确指定其他背景时按用户要求。纯文生视频先询问是否出角色图，明确图片单独计费；同意后生成，逐张展示并审核后才能用于视频。须先说明图片调用单独计费并确认风格；返回 imageUrl，可交给 video_generate/video_extend 的参考图或首尾帧。不能识别图片是否真人，由助手看图或根据用户说明判断；失败禁止改用原真人图生成视频。',
@@ -33,13 +34,17 @@ export function prepareImageTool(liveConfig, progress = {}) {
     isConcurrencySafe() { return true; },
     async execute(args, exec) {
       const config = imageConfig(liveConfig);
+      const taskProgress={...progress,onCreated:async(id:string)=>{
+        await progress.onCreated?.(id);
+        await recordWorkflowTask(exec,id).catch(()=>{});
+      }};
       if (isVolcengine(config)) throw new Error('角色图生成与参考图处理目前支持MetaOntic AI接入；火山直连暂不提供此图片通道，可使用已准备好的角色参考图。');
       assertConfigured(config, resolveApiKey(config));
       const model = String(ref(config, 'imageModel', IMAGE_MODELS[0]));
       if (!IMAGE_MODELS.includes(model)) throw new Error('请选择受支持的 Seedream 图片模型。');
       if (args?.taskId !== undefined && !String(args.taskId).trim()) throw new Error('图片 taskId 不能为空白。');
       if (args?.taskId) {
-        const result = await generateSeedreamImage(config, undefined, exec?.signal, String(args.taskId).trim(), progress);
+        const result = await generateSeedreamImage(config, undefined, exec?.signal, String(args.taskId).trim(), taskProgress);
         return { ...result, model, reviewRequired: true };
       }
       const operation = args?.operation || 'convert_reference';
@@ -68,7 +73,7 @@ export function prepareImageTool(liveConfig, progress = {}) {
         ...(args?.seed !== undefined ? { seed: args.seed } : {}),
         model, ...(input ? { image: [input.url] } : {}), size: '2048x2048', n: 1, response_format: 'url', watermark: false,
         prompt,
-      }, exec?.signal, undefined, progress);
+      }, exec?.signal, undefined, taskProgress);
       return { ...result, model, reviewRequired: true };
     },
   };

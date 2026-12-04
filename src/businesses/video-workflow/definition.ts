@@ -6,11 +6,11 @@ export type WorkflowNode = { id: string; type: string; name: string; position: {
 export type WorkflowEdge = { id: string; source: string; sourceHandle: string; target: string; targetHandle: string };
 export type WorkflowDefinition = { id: string; name: string; description: string; schemaVersion: 1; revision: number; nodes: WorkflowNode[]; edges: WorkflowEdge[]; viewport: { x: number; y: number; zoom: number }; createdAt: string; updatedAt: string };
 type Port = { id: string; name: string; dataType: DataType; required: boolean; multiple: boolean };
-type Field = { kind: 'text' | 'textarea' | 'number' | 'boolean' | 'select' | 'url'; label: string; required?: boolean; options?: string[]; min?: number; max?: number };
+type Field = { kind: 'text' | 'textarea' | 'number' | 'boolean' | 'select' | 'url' | 'asset'; label: string; required?: boolean; options?: string[]; min?: number; max?: number };
 export type NodeDefinition = {
   type: string; version: 1; name: string; description: string; category: string; icon: string;
   inputPorts: Port[]; outputPorts: Port[]; configSchema: Record<string, Field>;
-  defaultConfig: Record<string, ConfigValue>; executionPolicy: 'local' | 'text' | 'confirmation' | 'host-media';
+  defaultConfig: Record<string, ConfigValue>; executionPolicy: 'local' | 'text' | 'confirmation' | 'host-media' | 'host-image';
 };
 const port = (id: string, name: string, dataType: DataType, required = true): Port => ({ id, name, dataType, required, multiple: false });
 const text = port('text', '文本', 'TEXT');
@@ -36,14 +36,17 @@ const generationFields = {
 };
 export const NODE_REGISTRY = new Map([
   node('text', '文本输入', '输入', '填写创作想法或完整提示词', [], [text], { value: field('textarea', '创作想法或完整提示词', { required: true }) }, { value: '' }, 'local', 'file'),
-  node('image', '图片输入', '输入', '引用可访问的 HTTPS 图片', [], [image], { url: field('url', '图片地址', { required: true }) }, { url: '' }, 'local', 'image'),
-  node('video', '视频输入', '输入', '引用可访问的 HTTPS 参考视频', [], [video], { url: field('url', '视频地址', { required: true }) }, { url: '' }, 'local', 'video'),
+  node('image', '图片输入', '输入', '引用可访问的 HTTPS 图片', [], [image], { url: field('url', '图片地址'), asset: field('asset', '工作区图片') }, { url: '', asset: '' }, 'local', 'image'),
+  node('video', '视频输入', '输入', '引用可访问的 HTTPS 参考视频', [], [video], { url: field('url', '视频地址'), asset: field('asset', '工作区视频') }, { url: '', asset: '' }, 'local', 'video'),
   node('creative', '创意增强', 'AI 创作', '使用专业创意规则完善原始想法', [text], [creative], agentFields, agentDefaults, 'text', 'spark'),
   node('script', '剧本生成', 'AI 创作', '根据创意方案撰写剧本', [creative], [script], agentFields, agentDefaults, 'text', 'file'),
   node('storyboard', '分镜设计', 'AI 创作', '将剧本组织为镜头和动作', [script], [storyboard], agentFields, agentDefaults, 'text', 'image'),
   node('prompt', '提示词生成', 'AI 创作', '根据文本或分镜编写视频提示词', [{ ...text, required: false }, { ...storyboard, required: false }, image], [prompt], agentFields, agentDefaults, 'text', 'spark'),
   node('confirm', '人工确认', '流程控制', '审阅一次制作的实际输入与参数', [{ ...text, required: false }, { ...prompt, required: false }, image, video], [confirmation], generationFields,
     { duration: 15, ratio: '9:16', resolution: '720p', audio: true }, 'confirmation', 'check'),
+  node('generate-image', '图片生成', '媒体生成', '使用现有 Seedream 角色定妆参考图能力', [text], [image],
+    { style:field('text','画面风格',{required:true}), characterType:field('select','角色类型',{options:['stylized','realistic'],required:true}) },
+    {style:'',characterType:'stylized'}, 'host-image', 'image'),
   node('generate', '视频生成', '媒体生成', '进入 DSH 会话完成原有审核和视频生成', [confirmation], [artifact], {}, {}, 'host-media', 'video'),
   node('output', '作品输出', '流程控制', '引用已有成片', [artifact], [artifact], {}, {}, 'local', 'folder'),
 ].map(def => [def.type, def] as const));
@@ -79,7 +82,7 @@ export function parseDefinition(value: unknown): WorkflowDefinition {
       const valid = spec.kind === 'boolean' ? typeof entry === 'boolean' :
         spec.kind === 'number' ? Number.isInteger(entry) && Number(entry) >= spec.min && Number(entry) <= spec.max :
         str(entry, spec.kind === 'textarea' ? 16000 : 2000) &&
-          (!spec.options || spec.options.includes(entry)) && (spec.kind !== 'url' || !entry || safeMediaUrl(entry));
+          (!spec.options || spec.options.includes(entry)) && (spec.kind !== 'url' || !entry || safeMediaUrl(entry)) && (spec.kind !== 'asset' || !entry || isId(entry));
       if (!valid) throw Error(`节点「${row.name}」的「${spec.label}」无效。`);
     }
   }
@@ -131,7 +134,12 @@ export function inspectGraph(workflow: WorkflowDefinition, run = true) {
     const needsText = ['prompt','confirm'].includes(item.type) && !['text','prompt','storyboard'].some(connected);
     const emptyField = Object.entries(def.configSchema).find(([key, spec]) => spec.required && (item.config[key] === undefined || String(item.config[key]).trim() === ''));
     const missingInput = def.inputPorts.find(input => input.required && !connected(input.id));
+    if (['image','video'].includes(item.type) && !item.config.url && !item.config.asset) issues.push({nodeId:item.id,message:`节点「${item.name}」需要选择工作区素材或填写 HTTPS 地址。`});
     if (needsText || emptyField || missingInput) issues.push({ nodeId: item.id, message: `节点「${item.name}」缺少${emptyField?.[1].label || missingInput?.name || '上游提示词或文本'}。` });
   }
   return { order, issues, outgoing };
+}
+
+export function portableDefinition(workflow: WorkflowDefinition): WorkflowDefinition {
+  return {...workflow,nodes:workflow.nodes.map(node=>node.config.asset?{...node,config:{...node.config,asset:''}}:node)};
 }

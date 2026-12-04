@@ -1,0 +1,318 @@
+import './no-network-analytics.mjs';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import { api } from './module-test-api.mjs';
+const { newWorkflow, newNode, WORKFLOW_TEMPLATES, parseDefinition, inspectGraph, portableDefinition,
+  makeRun, runWorkflow, registerVideoWorkflow } = api;
+const input = (template='direct') => {
+  const def=newWorkflow('测试',template);
+  def.nodes.find(node=>node.type==='text').config.value='清晨的咖啡店';
+  return def;
+};
+
+test('新建工作流、模板、节点配置及 JSON 往返',()=>{
+  const blank=newWorkflow('空白');
+  const node=newNode('text',{x:20,y:30});
+  blank.nodes.push(node);
+  assert.equal(parseDefinition(JSON.parse(JSON.stringify(blank))).nodes[0].id,node.id);
+  assert.equal(inspectGraph(blank).issues[0].nodeId,node.id);
+  blank.nodes.pop();
+  assert.equal(parseDefinition(blank).nodes.length,0);
+  assert.equal(WORKFLOW_TEMPLATES.length,4);
+  for(const template of WORKFLOW_TEMPLATES) {
+    const def=input(template.id);
+    const image=def.nodes.find(item=>item.type==='image');
+    if(image)image.config.url='https://example.com/sample.png';
+    assert.equal(inspectGraph(parseDefinition(def)).issues.length,0);
+  }
+});
+
+test('拒绝无效端口、重复连接、循环、路径、未知配置和非法标识',()=>{
+  const def=input();
+  const bad=structuredClone(def);
+  bad.edges[0].sourceHandle='wrong';
+  assert.throws(()=>parseDefinition(bad),/连接无效/);
+  const duplicate=structuredClone(def);
+  duplicate.edges.push({...duplicate.edges[0],id:randomUUID()});
+  assert.throws(()=>parseDefinition(duplicate),/连接无效/);
+  const cyc=newWorkflow('循环');
+  cyc.nodes=[newNode('output',{x:0,y:0}),newNode('output',{x:140,y:0})];
+  cyc.edges=cyc.nodes.map((node,i)=>({id:randomUUID(),source:node.id,sourceHandle:'artifact',target:cyc.nodes[1-i].id,targetHandle:'artifact'}));
+  assert.throws(()=>parseDefinition(cyc),/循环依赖/);
+  const file=newWorkflow('图片');
+  file.nodes.push(newNode('image',{x:0,y:0}));
+  file.nodes[0].config.url='file:///private/data.jpg';
+  assert.throws(()=>parseDefinition(file),/图片地址/);
+  file.nodes[0].config={url:'',asset:randomUUID()};
+  assert.equal(portableDefinition(parseDefinition(file)).nodes[0].config.asset,'');
+  file.nodes[0].config.apiKey='secret';
+  assert.throws(()=>parseDefinition(file),/配置字段/);
+  assert.throws(()=>parseDefinition({...def,id:'../other'}),/结构/);
+  assert.throws(()=>parseDefinition({...def,id:'__proto__'}),/结构/);
+  assert.throws(()=>parseDefinition({...def,schemaVersion:9}),/版本/);
+});
+
+test('顺序执行、端口数据传递、确认前暂停及付费节点不直连模型',async()=>{
+  const def=input('professional');
+  const run=makeRun(def,randomUUID());
+  const authored=[];
+  const checkpoints=[];
+  const outputIds={creative:'creative',script:'script',storyboard:'storyboard',prompt:'prompt'};
+  const adapters={
+    author:async(type,_config,inputs)=>{
+      authored.push([type,inputs]);
+      return {outputs:{[outputIds[type]]:type+' 内容'},model:'test-text',usage:{completionTokens:3}};
+    },
+    preview:(config,data)=>({outputs:{approval:{config,data}}}),
+  };
+  await runWorkflow(run,adapters,async()=>checkpoints.push(structuredClone(run.states)),()=>false);
+  assert.deepEqual(authored.map(([type])=>type),['creative','script','storyboard','prompt']);
+  assert.equal(authored[1][1].creative,'creative 内容');
+  assert.equal(checkpoints[0][def.nodes[0].id].status,'RUNNING');
+  const confirmation=def.nodes.find(node=>node.type==='confirm');
+  const generation=def.nodes.find(node=>node.type==='generate');
+  assert.equal(run.states[confirmation.id].status,'WAITING_CONFIRMATION');
+  assert.equal(run.states[generation.id].status,'PENDING');
+  run.states[confirmation.id].status='SUCCEEDED';
+  await runWorkflow(run,adapters,async()=>{},()=>false);
+  assert.equal(run.states[generation.id].status,'FAILED');
+  assert.match(run.states[generation.id].error,/缺少有效/);
+  assert.equal(authored.length,4);
+});
+
+test('同输入和模型复用上游，有变化的下游重新执行',async()=>{
+  const first=input('professional');
+  const previous=makeRun(first,randomUUID());
+  let calls=0;
+  const adapters={author:async(type,_config,inputs)=>{calls++;return {outputs:{[type]:JSON.stringify(inputs)}};},
+    preview:(_config,inputs)=>({outputs:{approval:inputs}}),fingerprint:(type,config,inputs)=>JSON.stringify([type,config,inputs])};
+  await runWorkflow(previous,adapters,async()=>{},()=>false);
+  assert.equal(calls,4);
+  const next=structuredClone(first);
+  next.nodes.find(node=>node.type==='storyboard').config.style='写实';
+  const run=makeRun(next,randomUUID());
+  await runWorkflow(run,{...adapters,reusable:previous.states},async()=>{},()=>false);
+  assert.equal(calls,5);
+  assert.equal(Object.values(run.states).filter(state=>state.status==='WAITING_CONFIRMATION').length,1);
+});
+
+test('宿主本地路由保存修订、恢复运行、关联原任务并限制重复关联',async t=>{
+  const root=await mkdtemp(path.join(tmpdir(),'metaontic-workflow-'));
+  let route;
+  const ctx={get:()=>({fetch:{register(args){route=args;return ()=>{};}}})};
+  const config={connectionMode:'metaontic',metaonticApiKey:'test-local-key',model:'doubao-seedance-2-0-mini-260615',baseUrl:'https://mock.invalid'};
+  let dispose=registerVideoWorkflow(ctx,config,root);
+  const realFetch=globalThis.fetch;
+  let providerQueries=0;
+  globalThis.fetch=async (url,options)=>{
+    assert.equal(options.method||'GET','GET','画布只查询已经提交的媒体任务');
+    assert.match(String(url),/task-verified/);
+    providerQueries++;
+    return Response.json({status:'succeeded',model:config.model,content:{video_url:'https://mock.invalid/video.mp4'}});
+  };
+  t.after(async()=>{globalThis.fetch=realFetch;dispose();await rm(root,{recursive:true,force:true});});
+  const action=async (action,data={})=>{
+    const response=await route.fetch(new Request('http://localhost/workflows',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})}));
+    return {status:response.status,value:await response.json()};
+  };
+  async function readUntil(id,predicate) {
+    for(let i=0;i<100;i++){
+      const {value}=await action('readRun',{runId:id});
+      if(predicate(value))return value;
+      await sleep(10);
+    }
+    throw Error('运行状态未改变');
+  }
+  const def=(await action('save',{definition:input()})).value;
+  assert.equal(def.revision,1);
+  assert.equal((await action('save',{definition:{...def,revision:0}})).status,400);
+  assert.equal((await action('list')).value[0].name,def.name);
+  const confirm=def.nodes.find(node=>node.type==='confirm').id;
+  const generate=def.nodes.find(node=>node.type==='generate').id;
+  const output=def.nodes.find(node=>node.type==='output').id;
+  const id=randomUUID();
+  assert.equal((await action('start',{id:def.id,revision:1,runId:id})).status,200);
+  assert.equal((await action('start',{id:def.id,revision:1,runId:id})).status,200);
+  assert.equal((await action('recordTask',{runId:id,nodeId:generate,taskId:'task-verified'})).status,400);
+  await readUntil(id,run=>run.states[confirm].status==='WAITING_CONFIRMATION');
+  await sleep(30);
+  dispose();
+  dispose=registerVideoWorkflow(ctx,config,root);
+  const restored=(await action('readRun',{runId:id})).value;
+  assert.equal(restored.states[confirm].status,'WAITING_CONFIRMATION');
+  assert.equal((await action('confirm',{runId:id,nodeId:confirm,approved:true})).status,200);
+  await readUntil(id,run=>run.states[generate].status==='WAITING_HOST');
+  await sleep(30);
+  assert.equal(providerQueries,0);
+  assert.equal((await action('recordTask',{runId:id,nodeId:generate,taskId:'task-verified'})).status,200);
+  const finished=await readUntil(id,run=>run.states[output].status==='SUCCEEDED');
+  assert.equal(finished.states[output].outputs.artifact.taskId,'task-verified');
+  assert.equal((await action('recordTask',{runId:id,nodeId:generate,taskId:'task-verified'})).status,400);
+  assert.equal(providerQueries,1);
+  assert.equal((await action('delete',{id:def.id,revision:1})).status,200);
+  assert.equal((await action('runs',{id:def.id})).value.length,1);
+});
+
+test('工作流改版后旧确认不能恢复，拒绝后不执行媒体',async t=>{
+  const root=await mkdtemp(path.join(tmpdir(),'metaontic-workflow-'));
+  let route;
+  const dispose=registerVideoWorkflow({get:()=>({fetch:{register(args){route=args;}}})},
+    {connectionMode:'metaontic',metaonticApiKey:'test-local-key',model:'doubao-seedance-2-0-mini-260615'},root);
+  t.after(async()=>{dispose();await rm(root,{recursive:true,force:true});});
+  const act=async (action,data={})=>{
+    const response=await route.fetch(new Request('http://localhost/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})}));
+    return {status:response.status,value:await response.json()};
+  };
+  const def=(await act('save',{definition:input()})).value;
+  const nodeId=def.nodes.find(node=>node.type==='confirm').id;
+  const runId=randomUUID();
+  await act('start',{id:def.id,revision:1,runId});
+  await sleep(100);
+  const next=(await act('save',{definition:{...def,nodes:def.nodes.map(node=>node.id===nodeId?{...node,config:{...node.config,ratio:'16:9'}}:node)}})).value;
+  assert.equal(next.revision,2);
+  assert.equal((await act('confirm',{runId,nodeId,approved:true})).status,400);
+  const newRun=randomUUID();
+  await act('start',{id:def.id,revision:2,runId:newRun});
+  await sleep(100);
+  assert.equal((await act('confirm',{runId:newRun,nodeId,approved:false})).value.stopped,true);
+});
+
+test('原生会话只可认领一次，严格匹配已确认输入，自动关联视频回包和作品',async t=>{
+  const root=await mkdtemp(path.join(tmpdir(),'metaontic-native-workflow-'));
+  let route;
+  const config={connectionMode:'metaontic',metaonticApiKey:'test-key',model:'doubao-seedance-2-0-mini-260615'};
+  const dispose=registerVideoWorkflow({get:()=>({fetch:{register(args){route=args;}}})},config,root);
+  t.after(async()=>{dispose();await rm(root,{recursive:true,force:true});});
+  async function send(action,fields={}) {
+    const response=await route.fetch(new Request('http://localhost/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields})}));
+    const value=await response.json();
+    assert.ok(response.ok,value.error);
+    return value;
+  }
+  const def=await send('save',{definition:input()});
+  const runId=randomUUID();
+  const confirm=def.nodes.find(node=>node.type==='confirm').id;
+  const nodeId=def.nodes.find(node=>node.type==='generate').id;
+  const output=def.nodes.find(node=>node.type==='output').id;
+  async function waitStatus(id,status){
+    for(let i=0;i<100;i++){
+      const result=await send('readRun',{runId});
+      if(result.states[id].status===status){await sleep(20);return result;}
+      await sleep(10);
+    }
+    throw Error('运行状态未改变');
+  }
+  await send('start',{id:def.id,revision:def.revision,runId});
+  await waitStatus(confirm,'WAITING_CONFIRMATION');
+  await send('confirm',{runId,nodeId:confirm,approved:true});
+  await waitStatus(nodeId,'WAITING_HOST');
+  const {ticket}=await send('handoff',{runId,nodeId});
+  const exec={name:'video_generate',callId:'test-native-call',agent:{session:{id:'original-session'}}};
+  const tool=api.workflowClaimTool(config,root);
+  const claim=await tool.execute({ticket},exec);
+  await assert.rejects(()=>tool.execute({ticket},{agent:{session:{id:'another-session'}}}),/另一会话/);
+  assert.equal(claim.arguments.duration,15);
+  assert.equal(claim.arguments.prompt,'清晨的咖啡店');
+  assert.doesNotMatch(JSON.stringify(await send('readRun',{runId})),new RegExp(ticket));
+  let attempts=0;
+  const generation=api.withWorkflowMedia({name:'video_generate',async execute(){
+    attempts++;
+    await api.recordWorkflowTask(exec,'actual-task-id',root);
+    return {status:'succeeded',segments:[{taskId:'actual-task-id',videoUrl:'https://example.com/actual.mp4'}]};
+  }},config,root);
+  await assert.rejects(()=>generation.execute({...claim.arguments,ratio:'16:9'},exec),/不一致/);
+  await generation.execute({...claim.arguments,projectId:'existing-project'},exec);
+  await assert.rejects(()=>generation.execute(claim.arguments,exec),/不重新提交/);
+  assert.equal(attempts,1);
+  const completed=await waitStatus(output,'SUCCEEDED');
+  assert.equal(completed.states[nodeId].outputs.taskId,'actual-task-id');
+  assert.equal(completed.states[output].outputs.artifact.association,'native_session');
+});
+
+test('图片节点在 DSH 提交前确认，结果审核前不流入视频',async t=>{
+  const root=await mkdtemp(path.join(tmpdir(),'metaontic-image-workflow-'));
+  let route;
+  const config={connectionMode:'metaontic',metaonticApiKey:'test-key',model:'doubao-seedance-2-0-mini-260615'};
+  const dispose=registerVideoWorkflow({get:()=>({fetch:{register(args){route=args;}}})},config,root);
+  t.after(async()=>{dispose();await rm(root,{recursive:true,force:true});});
+  async function send(action,fields={}) {
+    const response=await route.fetch(new Request('http://localhost/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields})}));
+    const value=await response.json();
+    assert.ok(response.ok,value.error);
+    return value;
+  }
+  const def=input();
+  const text=def.nodes.find(node=>node.type==='text');
+  const confirm=def.nodes.find(node=>node.type==='confirm');
+  const image=newNode('generate-image',{x:0,y:200});
+  image.config.style='二维动画';
+  def.nodes.push(image);
+  def.edges.push({id:randomUUID(),source:text.id,sourceHandle:'text',target:image.id,targetHandle:'text'},
+    {id:randomUUID(),source:image.id,sourceHandle:'image',target:confirm.id,targetHandle:'image'});
+  const saved=await send('save',{definition:def});
+  const runId=randomUUID();
+  await send('start',{id:saved.id,revision:saved.revision,runId});
+  await sleep(50);
+  const result=(await send('readRun',{runId})).states[image.id];
+  assert.equal(result.status,'WAITING_CONFIRMATION');
+  assert.equal(result.outputs.approval.cost,null);
+  await send('confirm',{runId,nodeId:image.id,approved:true});
+  await sleep(30);
+  const {ticket}=await send('handoff',{runId,nodeId:image.id});
+  const exec={name:'video_prepare_image',callId:'image-call',agent:{session:{id:'image-session'}}};
+  const claim=await api.workflowClaimTool(config,root).execute({ticket},exec);
+  assert.equal(claim.tool,'video_prepare_image');
+  const generate=api.withWorkflowMedia({name:claim.tool,async execute(){
+    return {taskId:'image-id',imageUrl:'https://example.com/character.png'};
+  }},config,root);
+  await generate.execute(claim.arguments,exec);
+  const pending=await send('readRun',{runId});
+  assert.equal(pending.states[image.id].outputs.needsImageReview,true);
+  assert.equal(pending.states[confirm.id].status,'PENDING');
+  await send('reviewImage',{runId,nodeId:image.id,approved:true});
+  await sleep(50);
+  const accepted=await send('readRun',{runId});
+  assert.equal(accepted.states[confirm.id].outputs.approval.image,'https://example.com/character.png');
+});
+
+test('创作节点使用现有文本传输、专业提示和真实用量字段',async t=>{
+  const root=await mkdtemp(path.join(tmpdir(),'metaontic-author-workflow-'));
+  let route;
+  const config={connectionMode:'metaontic',metaonticApiKey:'test-key',model:'doubao-seedance-2-0-mini-260615',textModel:'test-text'};
+  const dispose=registerVideoWorkflow({get:()=>({fetch:{register(args){route=args;}}})},config,root);
+  const original=globalThis.fetch;
+  let calls=0;
+  globalThis.fetch=async (url,options)=>{
+    assert.match(String(url),/chat\/completions$/);
+    assert.equal(options.method,'POST');
+    const body=JSON.parse(options.body);
+    assert.match(body.messages[0].content,/Director Agent|Prompt Engineer/);
+    assert.match(body.messages[1].content,/清晨的咖啡店/);
+    calls++;
+    return Response.json({model:'test-text',choices:[{message:{content:'{"text":"清晨的咖啡店，镜头缓慢前移。"}'},finish_reason:'stop'}],
+      usage:{prompt_tokens:11,completion_tokens:8,total_tokens:19}});
+  };
+  t.after(async()=>{globalThis.fetch=original;dispose();await rm(root,{recursive:true,force:true});});
+  const send=async(action,fields={})=>{
+    const response=await route.fetch(new Request('http://localhost/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields})}));
+    const value=await response.json();assert.ok(response.ok,value.error);return value;
+  };
+  const saved=await send('save',{definition:input('quick')});
+  const runId=randomUUID();
+  await send('start',{id:saved.id,revision:saved.revision,runId});
+  const id=saved.nodes.find(node=>node.type==='prompt').id;
+  for(let i=0;i<100;i++){
+    const run=await send('readRun',{runId});
+    if(run.states[id].status==='SUCCEEDED'){
+      assert.equal(run.states[id].usage.completionTokens,8);
+      assert.equal(calls,1);return;
+    }
+    await sleep(10);
+  }
+  assert.fail('未完成文本节点');
+});

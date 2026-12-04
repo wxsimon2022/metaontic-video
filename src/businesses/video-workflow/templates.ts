@@ -7,7 +7,7 @@ export const WORKFLOW_TEMPLATES = [
   { id:'direct', name:'直接提示词生成', types:['text','confirm','generate','output'] },
 ] as const;
 
-export function newNode(type: string, position: {x: number; y: number}, id = crypto.randomUUID()) {
+export function newNode(type: string, position: {x: number; y: number}, id: string = crypto.randomUUID()) {
   const definition = NODE_REGISTRY.get(type);
   if (!definition) throw Error('未知节点类型。');
   return { id, name:definition.name, type, position, config:{ ...definition.defaultConfig } };

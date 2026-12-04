@@ -147,6 +147,7 @@ export function workbenchIcon(h: any, name: string) {
     mic: 'M6 4a2 2 0 0 1 4 0v4a2 2 0 0 1-4 0zM4 7v1a4 4 0 0 0 8 0V7M8 12v2M6 14h4',
     image: 'M2 3h12v10H2zM2 11l4-4 3 3 2-2 3 3M10 6h.01',
     spark: 'M8 2l1.6 4.4L14 8l-4.4 1.6L8 14l-1.6-4.4L2 8l4.4-1.6z',
+    workflow: 'M2 2h5v4H2zM9 10h5v4H9zM4.5 6v6H9',
     grid: 'M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z',
     list: 'M5 3.5h8M5 8h8M5 12.5h8M2.5 3.5h.1M2.5 8h.1M2.5 12.5h.1',
     more: 'M3 8h.8M7.6 8h.8M12.2 8h.8',
