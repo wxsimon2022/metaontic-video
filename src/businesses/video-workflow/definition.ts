@@ -1,0 +1,137 @@
+export const WORKFLOW_PATH = '/metaontic-video/workflows-v1';
+export const TYPES = ['TEXT', 'IMAGE_ASSET', 'VIDEO_ASSET', 'CREATIVE_PLAN', 'SCRIPT', 'STORYBOARD', 'VIDEO_PROMPT', 'GENERATION_CONFIG', 'CONFIRMATION', 'VIDEO_TASK', 'VIDEO_ARTIFACT'] as const;
+type DataType = typeof TYPES[number];
+type ConfigValue = string | number | boolean;
+export type WorkflowNode = { id: string; type: string; name: string; position: { x: number; y: number }; config: Record<string, ConfigValue> };
+export type WorkflowEdge = { id: string; source: string; sourceHandle: string; target: string; targetHandle: string };
+export type WorkflowDefinition = { id: string; name: string; description: string; schemaVersion: 1; revision: number; nodes: WorkflowNode[]; edges: WorkflowEdge[]; viewport: { x: number; y: number; zoom: number }; createdAt: string; updatedAt: string };
+type Port = { id: string; name: string; dataType: DataType; required: boolean; multiple: boolean };
+type Field = { kind: 'text' | 'textarea' | 'number' | 'boolean' | 'select' | 'url'; label: string; required?: boolean; options?: string[]; min?: number; max?: number };
+export type NodeDefinition = {
+  type: string; version: 1; name: string; description: string; category: string; icon: string;
+  inputPorts: Port[]; outputPorts: Port[]; configSchema: Record<string, Field>;
+  defaultConfig: Record<string, ConfigValue>; executionPolicy: 'local' | 'text' | 'confirmation' | 'host-media';
+};
+const port = (id: string, name: string, dataType: DataType, required = true): Port => ({ id, name, dataType, required, multiple: false });
+const text = port('text', '文本', 'TEXT');
+const image = port('image', '参考图片', 'IMAGE_ASSET', false);
+const video = port('reference', '参考视频', 'VIDEO_ASSET', false);
+const creative = port('creative', '创意方案', 'CREATIVE_PLAN');
+const script = port('script', '剧本', 'SCRIPT');
+const storyboard = port('storyboard', '分镜', 'STORYBOARD');
+const prompt = port('prompt', '视频提示词', 'VIDEO_PROMPT');
+const confirmation = port('approval', '制作确认', 'CONFIRMATION');
+const artifact = port('artifact', '视频作品', 'VIDEO_ARTIFACT');
+const field = (kind: Field['kind'], label: string, extra: Partial<Field> = {}): Field => ({ kind, label, ...extra });
+const node = (type: string, name: string, category: string, description: string, inputPorts: Port[], outputPorts: Port[],
+  configSchema: NodeDefinition['configSchema'], defaultConfig: NodeDefinition['defaultConfig'], executionPolicy: NodeDefinition['executionPolicy'], icon: string): NodeDefinition =>
+  ({ type, version: 1, name, category, description, inputPorts, outputPorts, configSchema, defaultConfig, executionPolicy, icon });
+const agentFields = { instruction: field('textarea', '任务说明'), style: field('text', '创作风格') };
+const agentDefaults = { instruction: '', style: '' };
+const generationFields = {
+  duration: field('number', '视频时长（秒）', { required: true, min: 4, max: 30 }),
+  ratio: field('select', '画幅', { options: ['16:9', '9:16'], required: true }),
+  resolution: field('select', '清晰度', { options: ['480p', '720p'], required: true }),
+  audio: field('boolean', '原生音频'),
+};
+export const NODE_REGISTRY = new Map([
+  node('text', '文本输入', '输入', '填写创作想法或完整提示词', [], [text], { value: field('textarea', '创作想法或完整提示词', { required: true }) }, { value: '' }, 'local', 'file'),
+  node('image', '图片输入', '输入', '引用可访问的 HTTPS 图片', [], [image], { url: field('url', '图片地址', { required: true }) }, { url: '' }, 'local', 'image'),
+  node('video', '视频输入', '输入', '引用可访问的 HTTPS 参考视频', [], [video], { url: field('url', '视频地址', { required: true }) }, { url: '' }, 'local', 'video'),
+  node('creative', '创意增强', 'AI 创作', '使用专业创意规则完善原始想法', [text], [creative], agentFields, agentDefaults, 'text', 'spark'),
+  node('script', '剧本生成', 'AI 创作', '根据创意方案撰写剧本', [creative], [script], agentFields, agentDefaults, 'text', 'file'),
+  node('storyboard', '分镜设计', 'AI 创作', '将剧本组织为镜头和动作', [script], [storyboard], agentFields, agentDefaults, 'text', 'image'),
+  node('prompt', '提示词生成', 'AI 创作', '根据文本或分镜编写视频提示词', [{ ...text, required: false }, { ...storyboard, required: false }, image], [prompt], agentFields, agentDefaults, 'text', 'spark'),
+  node('confirm', '人工确认', '流程控制', '审阅一次制作的实际输入与参数', [{ ...text, required: false }, { ...prompt, required: false }, image, video], [confirmation], generationFields,
+    { duration: 15, ratio: '9:16', resolution: '720p', audio: true }, 'confirmation', 'check'),
+  node('generate', '视频生成', '媒体生成', '进入 DSH 会话完成原有审核和视频生成', [confirmation], [artifact], {}, {}, 'host-media', 'video'),
+  node('output', '作品输出', '流程控制', '引用已有成片', [artifact], [artifact], {}, {}, 'local', 'folder'),
+].map(def => [def.type, def] as const));
+
+export const isId = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(value) && !Object.hasOwn(Object.prototype, value);
+const object = (value: unknown): value is Record<string, any> => Boolean(value && typeof value === 'object' && !Array.isArray(value));
+const keys = (value: Record<string, any>, valid: string[]) => Object.keys(value).every(key => valid.includes(key));
+const bound = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 100000;
+const date = (value: unknown) => typeof value === 'string' && value.length <= 40 && Number.isFinite(Date.parse(value));
+const str = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max;
+export function safeMediaUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash;
+  } catch { return false; }
+}
+export function parseDefinition(value: unknown): WorkflowDefinition {
+  if (!object(value) || !keys(value, ['id','name','description','schemaVersion','revision','nodes','edges','viewport','createdAt','updatedAt']) ||
+      !isId(value.id) || !str(value.name, 120) || !value.name.trim() || !str(value.description, 2000) || value.schemaVersion !== 1 ||
+      !Number.isSafeInteger(value.revision) || value.revision < 0 || !date(value.createdAt) || !date(value.updatedAt) ||
+      !Array.isArray(value.nodes) || value.nodes.length > 100 || !Array.isArray(value.edges) || value.edges.length > 200 ||
+      !object(value.viewport) || !keys(value.viewport, ['x','y','zoom']) || !bound(value.viewport.x) || !bound(value.viewport.y) ||
+      !bound(value.viewport.zoom) || value.viewport.zoom < .2 || value.viewport.zoom > 3) throw Error('工作流结构或版本无效。');
+  const nodeIds = new Set();
+  for (const row of value.nodes) {
+    if (!object(row) || !keys(row, ['id','type','name','position','config']) || !isId(row.id) || nodeIds.has(row.id) || !str(row.name,120) ||
+        !object(row.position) || !keys(row.position,['x','y']) || !bound(row.position.x) || !bound(row.position.y) || !object(row.config)) throw Error('存在无效或重复的节点。');
+    nodeIds.add(row.id);
+    const type = NODE_REGISTRY.get(row.type);
+    if (!type || !keys(row.config, Object.keys(type.configSchema))) throw Error(`节点「${row.name}」的类型或配置字段无效。`);
+    for (const [id, entry] of Object.entries(row.config)) {
+      const spec = type.configSchema[id];
+      const valid = spec.kind === 'boolean' ? typeof entry === 'boolean' :
+        spec.kind === 'number' ? Number.isInteger(entry) && Number(entry) >= spec.min && Number(entry) <= spec.max :
+        str(entry, spec.kind === 'textarea' ? 16000 : 2000) &&
+          (!spec.options || spec.options.includes(entry)) && (spec.kind !== 'url' || !entry || safeMediaUrl(entry));
+      if (!valid) throw Error(`节点「${row.name}」的「${spec.label}」无效。`);
+    }
+  }
+  const edgeIds = new Set();
+  for (const edge of value.edges) {
+    if (!object(edge) || !keys(edge,['id','source','sourceHandle','target','targetHandle']) ||
+        ![edge.id,edge.source,edge.sourceHandle,edge.target,edge.targetHandle].every(isId) || edgeIds.has(edge.id)) throw Error('存在无效或重复的连接。');
+    edgeIds.add(edge.id);
+  }
+  const workflow = value as WorkflowDefinition;
+  const graph = inspectGraph(workflow, false);
+  if (graph.issues.length) throw Error(graph.issues[0].message);
+  return workflow;
+}
+
+export function inspectGraph(workflow: WorkflowDefinition, run = true) {
+  const nodes = new Map(workflow.nodes.map(item => [item.id, item]));
+  const pending = new Map(workflow.nodes.map(item => [item.id, 0]));
+  const outgoing = new Map<string, string[]>();
+  const inputKeys = new Set<string>();
+  const issues: { nodeId?: string; message: string }[] = [];
+  for (const edge of workflow.edges) {
+    const source = nodes.get(edge.source), target = nodes.get(edge.target);
+    const out = NODE_REGISTRY.get(source?.type)?.outputPorts.find(item => item.id === edge.sourceHandle);
+    const input = NODE_REGISTRY.get(target?.type)?.inputPorts.find(item => item.id === edge.targetHandle);
+    const key = `${edge.target}:${edge.targetHandle}`;
+    if (!out || !input || out.dataType !== input.dataType || edge.source === edge.target || inputKeys.has(key)) {
+      issues.push({ nodeId: edge.target, message: `节点「${target?.name || edge.target}」的连接无效、类型不兼容或端口已连接。` });
+      continue;
+    }
+    inputKeys.add(key);
+    pending.set(target.id, pending.get(target.id) + 1);
+    const children = outgoing.get(source.id) || [];
+    children.push(target.id);
+    outgoing.set(source.id, children);
+  }
+  const order = workflow.nodes.filter(item => pending.get(item.id) === 0).map(item => item.id);
+  for (let index = 0; index < order.length; index++) {
+    for (const child of outgoing.get(order[index]) || []) {
+      pending.set(child, pending.get(child) - 1);
+      if (pending.get(child) === 0) order.push(child);
+    }
+  }
+  if (order.length !== workflow.nodes.length) issues.push({ nodeId: workflow.nodes.find(item => !order.includes(item.id))?.id, message: '工作流存在循环依赖。' });
+  if (run && !workflow.nodes.length) issues.push({ message: '请先添加节点。' });
+  if (run) for (const item of workflow.nodes) {
+    const def = NODE_REGISTRY.get(item.type);
+    const connected = (portId: string) => inputKeys.has(`${item.id}:${portId}`);
+    const needsText = ['prompt','confirm'].includes(item.type) && !['text','prompt','storyboard'].some(connected);
+    const emptyField = Object.entries(def.configSchema).find(([key, spec]) => spec.required && (item.config[key] === undefined || String(item.config[key]).trim() === ''));
+    const missingInput = def.inputPorts.find(input => input.required && !connected(input.id));
+    if (needsText || emptyField || missingInput) issues.push({ nodeId: item.id, message: `节点「${item.name}」缺少${emptyField?.[1].label || missingInput?.name || '上游提示词或文本'}。` });
+  }
+  return { order, issues, outgoing };
+}
