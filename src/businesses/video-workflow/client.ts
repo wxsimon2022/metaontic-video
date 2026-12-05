@@ -26,6 +26,10 @@ const style = `
 .mov-flow-node-content img,.mov-flow-node-content video{display:block;max-width:100%;max-height:180px;border-radius:6px}.mov-flow-node[data-quick=true] .mov-flow-ports{display:none}
 .mov-flow-assistant{border:1px solid var(--home-border);border-radius:10px;background:var(--home-surface);padding:10px}
 .mov-flow-composer{display:grid;gap:8px;border:1px solid var(--home-brand);border-radius:12px;background:var(--home-surface);padding:12px}
+.mov-flow-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;max-width:960px}
+.mov-flow-start-card{display:grid;gap:5px;min-height:76px;padding:14px!important;text-align:start!important;align-content:center;border:1px solid var(--home-border)!important;border-radius:10px!important;background:var(--home-surface)!important}
+.mov-flow-start-card:hover{border-color:var(--home-brand)!important;background:var(--home-brand-soft)!important}
+.mov-flow-start-card small{color:var(--home-muted);font-weight:400}
 .mov-flow-node[aria-selected=true]{border-color:var(--home-brand);outline:1px solid var(--home-brand)}
 .mov-flow-node-title{display:flex;width:100%;gap:6px;align-items:center;cursor:grab;border:0;padding:0;color:inherit;background:none;text-align:left;touch-action:none}
 .mov-flow-node-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -572,13 +576,27 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const importControl=h('input',{hidden:true,type:'file',accept:'.json,application/json',ref:picker,onChange:importFile});
     const errors=issue?h('p',{className:'mov-flow-error',role:'alert'},issue):null;
     if(!doc){keyboardHandlers.current=null;return h('section',{className:'mov-flow'},[
-      h('style',null,style),importControl,h('h2',null,'流程画布'),
-      h('div',{className:'mov-flow-actions'},[button('新建工作流',()=>create('未命名工作流'),{disabled:busy}),button('导入 JSON',()=>picker.current?.click(),{disabled:busy})]),
-      h('h3',null,'从模板创建'),h('div',{className:'mov-flow-actions'},WORKFLOW_TEMPLATES.map(item=>button(item.name,()=>create(item.name,item.id),{key:item.id,disabled:busy}))),
+      h('style',null,style),importControl,h('h2',null,'开始创作'),
+      h('p',null,'选一种最接近你想做的内容，后续步骤会自动准备好。'),
+      h('div',{className:'mov-flow-start-grid'},[
+        ['一句话生成视频','写下想法，直接进入视频制作。','quick'],
+        ['让图片动起来','添加一张图片，再描述想要的动作。','image'],
+        ['AI 导演帮我创作','从想法开始，生成创意、剧本和分镜。','professional'],
+        ['自由创作','从空白开始，自由安排创作步骤。',undefined],
+      ].map(([title,description,templateId]:any)=>h('button',{type:'button',className:'mov-wb-button mov-flow-start-card',key:title,disabled:busy,onClick:()=>create(title,templateId)},[
+        h('strong',null,title),h('small',null,description),
+      ]))),
+      h('details',null,[h('summary',null,'更多创作方式'),
+        h('div',{className:'mov-flow-actions'},[
+          ...WORKFLOW_TEMPLATES.filter(item=>!['quick','image','professional'].includes(item.id)).map(item=>button(item.name,()=>create(item.name,item.id),{key:item.id,disabled:busy})),
+          button('导入已有创作',()=>picker.current?.click(),{disabled:busy}),
+        ]),
+      ]),
       errors,
-      h('div',{className:'mov-flow-list'},loaded&&list.length===0?h('p',null,'还没有工作流。'):list.map((item:WorkflowDefinition)=>
+      h('h3',null,'继续之前的创作'),
+      h('div',{className:'mov-flow-list'},loaded&&list.length===0?h('p',null,'还没有保存的创作。'):list.map((item:WorkflowDefinition)=>
         h('article',{key:item.id},[h('strong',null,item.name),h('div',{className:'mov-flow-actions'},[
-          button('打开',()=>command(()=>open(item)),{disabled:busy}),
+          button('继续创作',()=>command(()=>open(item)),{disabled:busy}),
           button('复制',()=>command(async()=>{await request('save',{definition:clone(item)});await refresh();}),{disabled:busy}),
           button('导出',()=>exportDefinition(item)),
           button('删除',()=>{if(window.confirm(`删除「${item.name}」？历史运行将保留。`))void command(async()=>{await request('delete',{id:item.id,revision:item.revision});await refresh();});},{disabled:busy}),
