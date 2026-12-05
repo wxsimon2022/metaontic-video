@@ -141,7 +141,8 @@ export function createVideoClient(require) {
         settings.register({ id: 'video', namespace: PLUGIN_PACKAGE, locale: NS, Page });
         // 面板组件要用当前配置快照与界面字典（form/t 在 apply 里才有），所以在这里构造。
         let loadWorkflow: Promise<any> | undefined;
-        class WorkflowRenderBoundary extends React.Component<any,any> {
+        const ReactComponent=React.Component||class {};
+        class WorkflowRenderBoundary extends ReactComponent<any,any> {
           state={error:false,attempt:0};
           static getDerivedStateFromError(){return {error:true};}
           render(){
