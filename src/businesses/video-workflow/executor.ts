@@ -28,12 +28,12 @@ export type WorkflowAdapters = {
 const isComplete=(status:NodeStatus)=>status==='SUCCEEDED'||status==='REUSED';
 const ancestors=(workflow:WorkflowDefinition,target:string)=>{
   const found=new Set<string>(),todo=[target];
-  while(todo.length){const id=todo.pop()!;for(const edge of workflow.edges)if(edge.target===id&&!found.has(edge.source)){found.add(edge.source);todo.push(edge.source);}}
+  while(todo.length){const id=todo.pop()!,node=workflow.nodes.find(item=>item.id===id);for(const edge of workflow.edges)if(edge.target===id&&node?.inputSources?.[edge.targetHandle]!=='manual'&&!found.has(edge.source)){found.add(edge.source);todo.push(edge.source);}}
   return found;
 };
 const descendants=(workflow:WorkflowDefinition,target:string)=>{
   const found=new Set<string>(),todo=[target];
-  while(todo.length){const id=todo.pop()!;for(const edge of workflow.edges)if(edge.source===id&&!found.has(edge.target)){found.add(edge.target);todo.push(edge.target);}}
+  while(todo.length){const id=todo.pop()!;for(const edge of workflow.edges){const node=edge.target===id?null:workflow.nodes.find(item=>item.id===edge.target);if(edge.source===id&&node?.inputSources?.[edge.targetHandle]!=='manual'&&!found.has(edge.target)){found.add(edge.target);todo.push(edge.target);}}}
   return found;
 };
 export function createExecutionPlan(workflow:WorkflowDefinition,runId:string,mode:ExecutionMode='RUN_ALL',targetNodeId?:string,prior?:WorkflowRun,reuseExisting=true):ExecutionPlan {
@@ -51,12 +51,17 @@ export function createExecutionPlan(workflow:WorkflowDefinition,runId:string,mod
     const item=workflow.nodes.find(node=>node.id===id)!,definition=NODE_REGISTRY.get(item.type)!;
     const inputs=workflow.edges.filter(edge=>edge.target===id);
     const has=(handle:string)=>inputs.some(edge=>edge.targetHandle===handle);
-    const needsText=['prompt','confirm'].includes(item.type)&&!['text','prompt','storyboard'].some(has);
+    const textPorts={creative:['text'],script:['creative'],storyboard:['script'],prompt:['text','storyboard','image'],confirm:['text','prompt'],
+      'generate-image':['text'],generate:['text','prompt','image','reference']}[item.type]||[];
+    const manual=String(item.config.manualInput||item.config.prompt||'').trim();
+    const approvalCarriesContent=item.type==='generate'&&inputs.some(edge=>edge.targetHandle==='approval'&&workflow.nodes.find(node=>node.id===edge.source)?.type==='confirm');
+    const needsText=['creative','script','storyboard','prompt','confirm','generate-image','generate'].includes(item.type)&&!textPorts.some(handle=>has(handle)&&item.inputSources?.[handle]!=='manual')&&!manual&&!approvalCarriesContent;
     const empty=Object.entries(definition.configSchema).find(([key,spec])=>spec.required&&(item.config[key]===undefined||String(item.config[key]).trim()===''));
     const missing=definition.inputPorts.find(input=>input.required&&!has(input.id));
     if((['image','video'].includes(item.type)&&!item.config.url&&!item.config.asset)||needsText||empty||missing)
       throw new WorkflowError(`节点「${item.name}」缺少${empty?.[1].label||missing?.name||'上游提示词或素材'}。`);
     for(const edge of inputs){
+      if(item.inputSources?.[edge.targetHandle]==='manual')continue;
       if(plannedSet.has(edge.source))continue;
       const state=prior?.states[edge.source];
       if(!state||!isComplete(state.status)||state.outputs?.[edge.sourceHandle]===undefined)
@@ -97,8 +102,16 @@ function appendResult(run:WorkflowRun,nodeId:string,nodeType:string,state:NodeRe
 }
 
 export function nodeInputs(run: WorkflowRun, id: string) {
-  return Object.fromEntries(run.workflow.edges.filter(edge => edge.target === id)
-    .map(edge => [edge.targetHandle, run.states[edge.source]?.outputs?.[edge.sourceHandle]]));
+  const node=run.workflow.nodes.find(item=>item.id===id),definition=node&&NODE_REGISTRY.get(node.type);
+  if(!node||!definition)return {};
+  return Object.fromEntries(definition.inputPorts.map(port=>{
+    const edge=run.workflow.edges.find(item=>item.target===id&&item.targetHandle===port.id);
+    const manual=port.dataType==='TEXT'?node.config.manualInput??node.config.prompt:port.dataType==='VIDEO_PROMPT'?node.config.prompt:
+      ['creative','script','storyboard'].includes(node.type)?node.config.manualInput:undefined;
+    const connected=edge?run.states[edge.source]?.outputs?.[edge.sourceHandle]:undefined;
+    const selected=node.inputSources?.[port.id];
+    return [port.id,selected==='manual'?manual:connected??manual];
+  }));
 }
 export function makeRun(workflow: WorkflowDefinition, id: string, mode:ExecutionMode='RUN_ALL',targetNodeId?:string,prior?:WorkflowRun,reuseExisting=true): WorkflowRun {
   const issue = inspectGraph(workflow,false).issues[0];
@@ -106,7 +119,7 @@ export function makeRun(workflow: WorkflowDefinition, id: string, mode:Execution
   const plan=createExecutionPlan(workflow,id,mode,targetNodeId,prior,reuseExisting);
   const states:Record<string,NodeResult>=Object.fromEntries(workflow.nodes.map(node=>[node.id,{status:plan.plannedNodeIds.includes(node.id)?'PENDING':'SKIPPED'}]));
   if(prior&&prior.workflowId===workflow.id){
-    for(const id of inspectGraph(workflow).order)if(!plan.plannedNodeIds.includes(id)){
+    for(const id of inspectGraph(workflow,false).order)if(!plan.plannedNodeIds.includes(id)){
       const old=prior.states[id];
       if(old&&isComplete(old.status)&&old.outputs){states[id]={...structuredClone(old),status:'REUSED',sourceRunId:prior.id};plan.reusedNodeIds.push(id);}
     }
@@ -165,11 +178,17 @@ export async function runWorkflow(run: WorkflowRun, adapters: WorkflowAdapters, 
         Object.assign(result, adapters.previewImage(node.config,input), {status:'WAITING_CONFIRMATION'});
         setEstimatedCost(run,id,result.outputs?.approval?.cost);
       } else if (definition.executionPolicy === 'host-media') {
-        const source = run.workflow.edges.find(edge=>edge.target===id && edge.targetHandle==='approval')?.source;
-        if (!input.approval || !source) throw new WorkflowError('缺少有效的制作方案。');
-        setEstimatedCost(run,id,input.approval.cost);
-        if (!run.confirmations[source]) Object.assign(result,{status:'WAITING_CONFIRMATION',outputs:{approval:input.approval}});
-        else result.status = 'WAITING_HOST';
+        const source = run.workflow.edges.find(edge=>edge.target===id && edge.targetHandle==='approval')?.source||id;
+        const approval=input.approval||result.outputs?.approval;
+        if(!approval){
+          Object.assign(result,adapters.preview(node.config,input),{status:'WAITING_CONFIRMATION'});
+          setEstimatedCost(run,id,result.outputs?.approval?.cost);
+        }else{
+          setEstimatedCost(run,id,approval.cost);
+          result.outputs={...(result.outputs||{}),approval};
+          if(!run.confirmations[source])Object.assign(result,{status:'WAITING_CONFIRMATION'});
+          else result.status='WAITING_HOST';
+        }
       } else {
         const value = definition.executionPolicy === 'text'
           ? await adapters.author(node.type,node.config,input) : node.config.asset && adapters.asset ?

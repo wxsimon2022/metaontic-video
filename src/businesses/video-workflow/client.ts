@@ -23,7 +23,7 @@ const style = `
 .mov-flow-composite{position:absolute;width:292px;min-height:148px;display:grid;align-content:start;gap:8px;padding:12px;background:var(--home-surface);border:1px solid var(--home-brand);border-radius:12px;box-shadow:var(--home-shadow)}
 .mov-flow-composite-frame{position:absolute;border:1px dashed var(--home-border-strong);border-radius:14px;pointer-events:none}
 .mov-flow-node-content{user-select:text;color:var(--home-secondary);line-height:1.45}.mov-flow-node-content textarea{min-height:62px;background:var(--home-surface);color:var(--home-text);border:1px solid var(--home-border);border-radius:6px}
-.mov-flow-node-content img,.mov-flow-node-content video{display:block;max-width:100%;max-height:180px;border-radius:6px}.mov-flow-node[data-type=script],.mov-flow-node[data-type=storyboard],.mov-flow-node[data-type=prompt]{width:270px}
+.mov-flow-node-content img,.mov-flow-node-content video{display:block;max-width:100%;max-height:180px;border-radius:6px}.mov-flow-node[data-quick=true] .mov-flow-ports{display:none}
 .mov-flow-assistant{border:1px solid var(--home-border);border-radius:10px;background:var(--home-surface);padding:10px}
 .mov-flow-node[aria-selected=true]{border-color:var(--home-brand);outline:1px solid var(--home-brand)}
 .mov-flow-node-title{display:flex;width:100%;gap:6px;align-items:center;cursor:grab;border:0;padding:0;color:inherit;background:none;text-align:left;touch-action:none}
@@ -69,6 +69,11 @@ const clone = (workflow: WorkflowDefinition): WorkflowDefinition => {
   const now=new Date().toISOString();
   return {...workflow,id:uid(),name:(workflow.name.slice(0,112)+'（副本）'),revision:0,createdAt:now,updatedAt:now};
 };
+function quickCompatible(workflow:WorkflowDefinition){
+  const grouped=new Set((workflow.composites||[]).flatMap(group=>group.memberNodeIds));
+  const supported=new Set(['text','image','video','generate-image','generate','output','confirm','creative','script','storyboard','prompt']);
+  return workflow.nodes.every(node=>supported.has(node.type)&&(!['creative','script','storyboard','prompt'].includes(node.type)||grouped.has(node.id)));
+}
 export function createWorkflowView(React: any, h: any, icon: (name: string) => any) {
   const button = (label: string, onClick: () => void, opts: Record<string,unknown>={}) =>
     h('button',{type:'button',className:'mov-wb-button',onClick,...opts},label);
@@ -134,8 +139,8 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const [open,setOpen]=React.useState(false);
     return open?h('video',{src,controls:true,preload:'none',title:label,onPointerDown:(event:any)=>event.stopPropagation(),onKeyDown:(event:any)=>event.stopPropagation()}):h('button',{type:'button',className:'mov-wb-button',onClick:()=>setOpen(true)},`预览${label}`);
   });
-  const NodeCard=React.memo(({node,definition,selected,status,elapsed,position,activePort,handlers,runState,simpleMode}:any)=>h('article',{
-    className:'mov-flow-node', 'data-type':node.type,role:'group','aria-label':node.name,'aria-selected':selected,style:{left:position.x,top:position.y},
+  const NodeCard=React.memo(({node,definition,selected,status,elapsed,position,activePort,handlers,runState,simpleMode,workspace,approvalState,approvalNodeId}:any)=>h('article',{
+    className:'mov-flow-node', 'data-type':node.type,'data-quick':simpleMode,role:'group','aria-label':node.name,'aria-selected':selected,style:{left:position.x,top:position.y},
     onPointerDown:event=>event.stopPropagation(),
   },[
     h('button',{type:'button',className:'mov-flow-node-title',onPointerDown:event=>handlers.current.startPointer(event,node),onClick:event=>{if(!event.detail)handlers.current.select(node.id);}},
@@ -143,13 +148,29 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     h('small',null,`${status}${elapsed!==undefined?` · ${elapsed} ms`:''}`),
     h('div',{className:'mov-flow-node-content'},[
       node.type==='text'?h(InlineText,{value:node.config.value,label:'创作想法',onCommit:(value:string)=>handlers.current.commitInline(node.id,'value',value)}):null,
+      node.type==='generate'&&simpleMode?h('details',null,[h('summary',null,'视频提示词与参数'),
+        h(InlineText,{value:node.config.prompt||'',label:'视频提示词（可由上游节点提供）',onCommit:(value:string)=>handlers.current.changeConfig(node.id,'prompt',value)}),
+        h('div',{className:'mov-flow-actions'},[
+          h('label',null,['时长',h('input',{type:'number',min:4,max:30,value:node.config.duration,onPointerDown:(event:any)=>event.stopPropagation(),onChange:(event:any)=>handlers.current.changeConfig(node.id,'duration',Number(event.target.value))})]),
+          h('label',null,['画幅',h('select',{value:node.config.ratio,onPointerDown:(event:any)=>event.stopPropagation(),onChange:(event:any)=>handlers.current.changeConfig(node.id,'ratio',event.target.value)},['9:16','16:9'].map(value=>h('option',{key:value},value)))]),
+          h('label',null,['清晰度',h('select',{value:node.config.resolution,onPointerDown:(event:any)=>event.stopPropagation(),onChange:(event:any)=>handlers.current.changeConfig(node.id,'resolution',event.target.value)},['480p','720p'].map(value=>h('option',{key:value},value)))]),
+        ])]):null,
+      ['image','video'].includes(node.type)&&simpleMode?h(AssetChooser,{workspace,kind:node.type,hasAsset:Boolean(node.config.asset),onChange:(asset:string)=>handlers.current.changeConfig(node.id,'asset',asset)}):null,
       ['creative','script','storyboard','prompt'].includes(node.type)?h('details',null,[h('summary',null,node.draftText!==undefined?'编辑中的创作稿':runState?.outputs?.[node.type]?'查看并编辑创作产物':'节点创作设置'),
+        h(InlineText,{value:node.config.manualInput||'',label:'独立运行输入（上游连接时默认优先使用上游）',onCommit:(value:string)=>handlers.current.changeConfig(node.id,'manualInput',value)}),
         h(InlineText,{value:node.draftText??runState?.outputs?.[node.type]??'',label:node.draftText!==undefined?'手动修改稿':'手动编辑产物',onCommit:(value:string)=>handlers.current.commitInline(node.id,'draftText',value)}),
         node.draftText!==undefined?h('button',{type:'button',className:'mov-wb-button',onClick:()=>handlers.current.clearDraft(node.id)},'清除手动稿，恢复 AI 生成'):null]):null,
       node.type==='image'&&runState?.outputs?.image?h('img',{src:typeof runState.outputs.image==='string'?runState.outputs.image:`/api/file?path=${encodeURIComponent(runState.outputs.image.path)}`,alt:'参考图片预览',loading:'lazy'}):null,
       node.type==='video'&&node.config.url?h(LazyVideo,{src:node.config.url,label:'参考视频'}):null,
       node.type==='generate-image'&&runState?.outputs?.image?h('img',{src:runState.outputs.image,alt:'图片生成结果',loading:'lazy'}):null,
       ['generate','output'].includes(node.type)&&runState?.outputs?.artifact?.url?h(LazyVideo,{src:runState.outputs.artifact.url,label:'生成视频'}):null,
+      node.type==='generate'&&approvalState?.status==='WAITING_CONFIRMATION'?h('div',{className:'mov-flow-actions'},[
+        h('p',null,`生成方案待确认 · ${approvalState.outputs?.approval?.model||'模型未知'} · ${approvalState.outputs?.approval?.settings?.duration||node.config.duration} 秒 · ${approvalState.outputs?.approval?.settings?.ratio||node.config.ratio} · ${approvalState.outputs?.approval?.cost===null||approvalState.outputs?.approval?.cost===undefined?'费用未知':`约 ¥${approvalState.outputs.approval.cost}`}`),
+        h('button',{type:'button',className:'mov-wb-button',onClick:()=>handlers.current.confirmMedia(approvalNodeId)},'确认生成方案'),
+      ]):null,
+      node.type==='generate'&&runState?.status==='WAITING_HOST'?h('button',{type:'button',className:'mov-wb-button',onClick:()=>handlers.current.handoff(node.id)},'继续到 DSH 确认与生成'):null,
+      ['creative','script','storyboard','prompt','generate-image','generate'].includes(node.type)&&!['WAITING_CONFIRMATION','WAITING_HOST','RUNNING'].includes(runState?.status)?h('button',{type:'button',className:'mov-wb-button',onClick:()=>handlers.current.runNode(node.id)},
+        runState?.status==='SUCCEEDED'||runState?.status==='REUSED'?'重新生成此节点':({creative:'完善创意',script:'生成剧本',storyboard:'设计分镜',prompt:'优化提示词','generate-image':'生成图片',generate:'开始生成视频'} as Record<string,string>)[node.type]):null,
       node.type==='text'&&simpleMode?h('div',{className:'mov-flow-actions'},[h('button',{type:'button',className:'mov-wb-button',onClick:()=>handlers.current.addDirectorAfter(node.id)},'添加 AI 导演')]):null,
     ]),
     h('div',{className:'mov-flow-ports'},[
@@ -235,6 +256,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const open=async (value:WorkflowDefinition)=>{
       latestDoc.current=value;savedRef.current=value;
       setDoc(value);setSaved(value);setSelected([]);setPort(null);setPast([]);setFuture([]);setRun(null);setRuns([]);setTaskId('');setSnapshotOnly(false);lastStart.current=null;
+      setSimpleMode(quickCompatible(value));setLibrary(false);setProperties(false);
       const rows=await request('runs',{id:value.id});setRuns(rows);
       if(rows.length)setRun(await request('readRun',{runId:rows[0].id}));
     };
@@ -278,7 +300,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const add=(type:string,position?:{x:number;y:number})=>{
       if(doc.nodes.length>=100){setIssue('最多可添加 100 个节点。');return;}
       const node=newNode(type,position||{x:40+(doc.nodes.length%4)*250,y:55+Math.floor(doc.nodes.length/4)*170});
-      if(type==='confirm')for(const field of ['duration','ratio','resolution','audio'])node.config[field]=doc.globalSettings?.[field]??node.config[field];
+      if(['confirm','generate'].includes(type))for(const field of ['duration','ratio','resolution','audio'])node.config[field]=doc.globalSettings?.[field]??node.config[field];
       if(Object.hasOwn(node.config,'style')){node.config.style=doc.globalSettings?.style||'';node.overrides=[];}
       change({...doc,nodes:[...doc.nodes,node]});setSelected([node.id]);
     };
@@ -302,17 +324,13 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       try{parseDefinition(next);change(next);setSelected([members.at(-1).id]);setProperties(true);setLibrary(false);}catch(error){setIssue(error.message);}
     };
     const addBusinessVideo=()=>{
-      if(doc.nodes.length+3>100){setIssue('节点数量达到上限。');return;}
+      if(doc.nodes.length+1>100){setIssue('节点数量达到上限。');return;}
       const origin={x:120+(doc.nodes.length%3)*260,y:100+Math.floor(doc.nodes.length/3)*180};
-      const confirmNode=newNode('confirm',{x:origin.x,y:origin.y});for(const field of ['duration','ratio','resolution','audio'])confirmNode.config[field]=doc.globalSettings?.[field]??confirmNode.config[field];confirmNode.overrides=[];
-      const generateNode=newNode('generate',{x:origin.x+260,y:origin.y});const outputNode=newNode('output',{x:origin.x+520,y:origin.y});
-      const edges:WorkflowEdge[]=[
-        {id:uid(),source:confirmNode.id,sourceHandle:'approval',target:generateNode.id,targetHandle:'approval'},
-        {id:uid(),source:generateNode.id,sourceHandle:'artifact',target:outputNode.id,targetHandle:'artifact'},
-      ];
+      const generateNode=newNode('generate',origin);for(const field of ['duration','ratio','resolution','audio'])generateNode.config[field]=doc.globalSettings?.[field]??generateNode.config[field];
+      const edges:WorkflowEdge[]=[];
       if(port){const source=doc.nodes.find(node=>node.id===port.node);const out=source&&NODE_REGISTRY.get(source.type).outputPorts.find(item=>item.id===port.id);
-        const input=NODE_REGISTRY.get('confirm').inputPorts.find(item=>item.dataType===out?.dataType);if(source&&out&&input)edges.push({id:uid(),source:source.id,sourceHandle:out.id,target:confirmNode.id,targetHandle:input.id});}
-      change({...doc,nodes:[...doc.nodes,confirmNode,generateNode,outputNode],edges:[...doc.edges,...edges]});setSelected([confirmNode.id]);setProperties(true);setLibrary(false);
+        const input=NODE_REGISTRY.get('generate').inputPorts.find(item=>item.dataType===out?.dataType&&['text','prompt','image','reference'].includes(item.id));if(source&&out&&input)edges.push({id:uid(),source:source.id,sourceHandle:out.id,target:generateNode.id,targetHandle:input.id});}
+      change({...doc,nodes:[...doc.nodes,generateNode],edges:[...doc.edges,...edges]});setSelected([generateNode.id]);setProperties(true);setLibrary(false);
     };
     const addBusiness=(kind:string)=>{
       if(kind==='ai-director'){addDirector();return;}
@@ -327,7 +345,10 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       try {parseDefinition(next);change(next);setPort(null);} catch(error){setIssue(error.message);}
     };
     const addDirectorAfter=(sourceId:string)=>addDirector(undefined,sourceId);
-    const toggleComposite=(id:string)=>change({...doc,composites:(doc.composites||[]).map(group=>group.id===id?{...group,collapsed:!group.collapsed}:group)});
+    const toggleComposite=(id:string)=>{
+      const group=doc.composites?.find(item=>item.id===id);if(group&&simpleMode&&group.collapsed){setSimpleMode(false);change({...doc,composites:(doc.composites||[]).map(item=>item.id===id?{...item,collapsed:false}:item)});return;}
+      change({...doc,composites:(doc.composites||[]).map(item=>item.id===id?{...item,collapsed:!item.collapsed}:item)});
+    };
     const runComposite=(nodeId:string)=>startMode('RUN_TO_NODE',nodeId);
     const activePort=(nodeId:string,portId:string)=>port?.node===nodeId&&port.id===portId;
     const commitInline=(nodeId:string,field:string,value:string)=>{
@@ -457,7 +478,6 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       }
       setDragPositions(null);setBox(null);
     };
-    nodeHandlers.current={startPointer,connect,setPort,select:setSelected,commitInline,clearDraft,addDirectorAfter,toggleComposite,runComposite,getActivePort:activePort};
     const layout=()=>{
       const columns=new Map();
       for(const id of inspectGraph(doc,false).order){
@@ -483,6 +503,11 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       setRun(await request(action,{runId,...data}));
       await history(doc.id);
     });
+    const changeConfig=(nodeId:string,name:string,value:any)=>{
+      const node=doc.nodes.find(item=>item.id===nodeId);if(!node)return;
+      replace(nodeId,{config:{...node.config,[name]:value,...(name==='url'&&value?{asset:''}:{})},
+        overrides:[...new Set([...(node.overrides||Object.keys(node.config)),name])]});
+    };
     const current=doc.nodes.find(node=>node.id===selected[0]);
     const definition=current&&NODE_REGISTRY.get(current.type);
     const result=current&&run?.states[current.id];
@@ -492,14 +517,13 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       for(const item of doc.nodes){
         const previous=old.get(item.id);
         const inbound=(graph:WorkflowDefinition)=>graph.edges.filter(edge=>edge.target===item.id).map(edge=>[edge.source,edge.sourceHandle,edge.targetHandle]).sort();
-        if(!previous||previous.type!==item.type||JSON.stringify(previous.config)!==JSON.stringify(item.config)||previous.draftText!==item.draftText||
+        if(!previous||previous.type!==item.type||JSON.stringify(previous.config)!==JSON.stringify(item.config)||previous.draftText!==item.draftText||JSON.stringify(previous.inputSources)!==JSON.stringify(item.inputSources)||
            JSON.stringify(inbound(doc))!==JSON.stringify(inbound(run.workflow)))affected.add(item.id);
       }
       for(const child of inspectGraph(doc,false).order)if(doc.edges.some(edge=>edge.target===child&&affected.has(edge.source)))affected.add(child);
     }
     const statusFor=(id:string)=>{const state=run?.states[id]?.status||'IDLE';return affected.has(id)&&state!=='IDLE'?'STALE':state;};
-    const changeField=(name:string,value:any)=>replace(current.id,{config:{...current.config,[name]:value,...(name==='url'&&value?{asset:''}:{})},
-      overrides:[...new Set([...(current.overrides||Object.keys(current.config)),name])]});
+    const changeField=(name:string,value:any)=>changeConfig(current.id,name,value);
     const updateGlobal=(name:string,value:any)=>{
       const nextSettings={...doc.globalSettings,[name]:value};
       const fields=name==='style'?['style']:['duration','ratio','resolution','audio'];
@@ -511,19 +535,25 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     };
     const position=(node:WorkflowNode)=>dragPositions?.[node.id]||node.position;
     const deletedEdge=(id:string)=>change({...doc,edges:doc.edges.filter(edge=>edge.id!==id)});
-    const handoff=()=>command(async()=>{
-      if(!startSession||!result)return;
-      const {ticket}=await request('handoff',{runId,nodeId:current.id});
+    const handoff=(nodeId=current?.id)=>command(async()=>{
+      if(!startSession||!run?.states[nodeId])return;
+      const {ticket}=await request('handoff',{runId,nodeId});
       startSession('这是一项已在流程画布审阅方案的制作。请先调用 video_workflow_claim，ticket=' + ticket +
         '。使用工具返回的原样参数继续现有项目脚本审核和费用确认。提交后使用原任务恢复，保留真实任务 ID。');
     });
+    nodeHandlers.current={startPointer,connect,setPort,select:setSelected,commitInline,clearDraft,addDirectorAfter,toggleComposite,runComposite,getActivePort:activePort,
+      changeConfig,confirmMedia:(nodeId:string)=>updateRun('confirm',{nodeId,approved:true}),handoff,runNode:(nodeId:string)=>{
+        const workflow=latestDoc.current,node=workflow?.nodes.find(item=>item.id===nodeId);
+        if(node?.draftText!==undefined){const nodes=workflow.nodes.map(item=>{if(item.id!==nodeId)return item;const {draftText,...rest}=item;return rest;});change({...workflow,nodes});}
+        return startMode('RUN_NODE',nodeId,false);
+      }};
     const artifact=result?.outputs?.artifact;
     const output=result?.outputs?.approval;
     const selectedHistory=current&&run?.results?.filter((item:any)=>item.nodeId===current.id)||[];
     const oldResult=selectedHistory.find((item:any)=>item.resultId===compareId);
     const currentText=current&&result?.outputs?.[current.type==='creative'?'creative':current.type==='script'?'script':current.type==='storyboard'?'storyboard':current.type==='prompt'?'prompt':'text'];
     const groups=doc.composites||[];
-    const collapsedOwners=new Map<string,any>();for(const group of groups)if(group.collapsed)for(const id of group.memberNodeIds)collapsedOwners.set(id,group);
+    const collapsedOwners=new Map<string,any>();for(const group of groups)if(group.collapsed||simpleMode)for(const id of group.memberNodeIds)collapsedOwners.set(id,group);
     const visibleNodes=doc.nodes.filter(node=>!collapsedOwners.has(node.id));
     const visibleEdges=doc.edges.filter(edge=>!collapsedOwners.has(edge.source)||collapsedOwners.get(edge.source)!==collapsedOwners.get(edge.target));
     const groupPorts=(group:any,direction:'input'|'output')=>{
@@ -551,13 +581,17 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         button('保存',()=>command(save),{disabled:busy||doc===saved}),
         button('撤销',()=>undo(false),{disabled:busy||!past.length}),
         button('重做',()=>undo(true),{disabled:busy||!future.length}),
-        button(simpleMode?'简洁模式':'专业模式',()=>setSimpleMode(!simpleMode),{'aria-pressed':simpleMode}),
+        button(simpleMode?'快速创作':'自由编排',()=>{
+          if(simpleMode)setSimpleMode(false);
+          else if(quickCompatible(doc))setSimpleMode(true);
+          else setIssue('当前流程包含快速创作视图无法安全表示的自定义节点，请继续使用自由编排。');
+        },{'aria-pressed':simpleMode}),
         button('全局参数',()=>setGlobalOpen(!globalOpen),{'aria-pressed':globalOpen}),
         button('AI 流程助手',()=>setAssistantOpen(!assistantOpen),{'aria-pressed':assistantOpen}),
         button('自动布局',layout,{disabled:busy}),
         button('导入',()=>picker.current?.click(),{disabled:busy}),
         button('导出',()=>{try{exportDefinition(parseDefinition(doc));}catch(error){setIssue(error.message);}}),
-        button('运行流程',start,{disabled:busy||Boolean(run&&!run.stopped&&inProgress&&run.workflowRevision===saved?.revision&&doc===saved)}),
+        button(simpleMode?'开始创作':'运行流程',start,{disabled:busy||Boolean(run&&!run.stopped&&inProgress&&run.workflowRevision===saved?.revision&&doc===saved)}),
         run&&!run.stopped&&Object.values(run.states).some((state:any)=>state.status==='PENDING')&&
           Object.values(run.states).every((state:any)=>['SUCCEEDED','PENDING'].includes(state.status))?
           button('继续运行',()=>updateRun('continue',{}),{disabled:busy||doc!==saved}):null,
@@ -584,7 +618,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
             [...NODE_REGISTRY.values()].filter(def=>`${def.name} ${def.category}`.includes(search.trim())).map(def=>
               button(def.name,()=>add(def.type),{key:def.type,draggable:true,title:def.description,onDragStart:event=>event.dataTransfer.setData('application/x-metaontic-node',def.type),disabled:busy}))),
         ]):null,
-        h('div',{className:'mov-flow-board',ref:board,role:'region','aria-label':'节点画布',onPointerDown:event=>startPointer(event),onPointerMove:movePointer,onPointerUp:endPointer,onPointerCancel:endPointer,
+        h('div',{className:'mov-flow-board','data-quick':simpleMode,ref:board,role:'region','aria-label':'节点画布',onPointerDown:event=>startPointer(event),onPointerMove:movePointer,onPointerUp:endPointer,onPointerCancel:endPointer,
           onDragOver:event=>event.preventDefault(),onDrop:event=>{event.preventDefault();const type=event.dataTransfer.getData('application/x-metaontic-node');if(NODE_REGISTRY.has(type))add(type,point(event.clientX,event.clientY));}},[
           h('div',{className:'mov-flow-plane',style:{transform:`translate(${view.x}px,${view.y}px) scale(${view.zoom})`}},[
             h('svg',{className:'mov-flow-wires',width:1,height:1},visibleEdges.map(edge=>{
@@ -603,10 +637,10 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
                 edgeInsert===edge.id?h('foreignObject',{x:(a.x+sourceEndpoint+b.x+targetEndpoint)/2,y:(y1+y2)/2+12,width:170,height:155,style:{overflow:'visible',pointerEvents:'all'}},
                   h('div',{style:{display:'grid',gap:3}},suggestedTypes(edge).slice(0,5).map(def=>h('button',{key:def.type,type:'button',className:'mov-wb-button',onPointerDown:event=>event.stopPropagation(),onClick:()=>insertOnEdge(edge.id,def.type)},`插入 ${def.name}`)))):null]);
             })),
-            ...groups.filter(group=>group.collapsed).map(group=>h(CompositeCard,{key:group.id,composite:group,inputs:groupPorts(group,'input'),outputs:groupPorts(group,'output'),
+            ...groups.filter(group=>group.collapsed||simpleMode).map(group=>h(CompositeCard,{key:group.id,composite:{...group,collapsed:simpleMode||group.collapsed},inputs:groupPorts(group,'input'),outputs:groupPorts(group,'output'),
               status:group.memberNodeIds.some(id=>statusFor(id)==='FAILED')?'内部节点失败':group.memberNodeIds.some(id=>statusFor(id)==='WAITING_CONFIRMATION')?'等待确认':group.memberNodeIds.some(id=>statusFor(id)==='WAITING_HOST')?'等待 DSH 任务':group.memberNodeIds.some(id=>statusFor(id)==='STALE')?'结果需要更新':group.memberNodeIds.some(id=>statusFor(id)==='RUNNING')?'执行中':group.memberNodeIds.every(id=>['SUCCEEDED','REUSED'].includes(statusFor(id)))?'已完成':group.memberNodeIds.some(id=>['SUCCEEDED','REUSED'].includes(statusFor(id)))?'部分完成':'未运行',
               summary:group.memberNodeIds.map(id=>run?.states[id]?.outputs?.[doc.nodes.find(node=>node.id===id)?.type]).filter(Boolean).map(value=>String(value).slice(0,90)).join(' · '),handlers:nodeHandlers})),
-            ...groups.filter(group=>!group.collapsed).map(group=>{
+            ...groups.filter(group=>!group.collapsed&&!simpleMode).map(group=>{
               const members=group.memberNodeIds.map(id=>doc.nodes.find(node=>node.id===id)).filter(Boolean);
               const left=Math.min(...members.map(node=>position(node).x))-12,top=Math.min(...members.map(node=>position(node).y))-40;
               const right=Math.max(...members.map(node=>position(node).x))+NODE_WIDTH+12,bottom=Math.max(...members.map(node=>position(node).y))+130;
@@ -617,8 +651,13 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
                 ]),
               ]);
             }),
-            ...visibleNodes.map(node=>h(NodeCard,{key:node.id,node,definition:NODE_REGISTRY.get(node.type),selected:selected.includes(node.id),status:statusNames[statusFor(node.id)],
-              elapsed:run?.states[node.id]?.elapsedTime,position:position(node),activePort:port?.node===node.id?port.id:null,handlers:nodeHandlers})),
+            ...visibleNodes.map(node=>{
+              const approvalEdge=node.type==='generate'&&doc.edges.find(edge=>edge.target===node.id&&edge.targetHandle==='approval');
+              const approvalNodeId=approvalEdge?.source||node.id;
+              return h(NodeCard,{key:node.id,node,definition:NODE_REGISTRY.get(node.type),selected:selected.includes(node.id),status:statusNames[statusFor(node.id)],
+                elapsed:run?.states[node.id]?.elapsedTime,position:position(node),activePort:port?.node===node.id?port.id:null,handlers:nodeHandlers,workspace,simpleMode,
+                approvalNodeId,approvalState:run?.states[approvalNodeId],runState:run?.states[node.id]});
+            }),
             box?h('div',{style:{position:'absolute',pointerEvents:'none',border:'1px solid var(--home-brand)',background:'var(--home-brand-soft)',
               left:Math.min(box.x,box.right),top:Math.min(box.y,box.bottom),width:Math.abs(box.right-box.x),height:Math.abs(box.bottom-box.y),opacity:.5}}):null,
           ]),
@@ -654,9 +693,17 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
           current&&inspectorTab==='配置'&&['image','video'].includes(current.type)?h(AssetChooser,{key:current.id,workspace,kind:current.type,hasAsset:Boolean(current.config.asset),onChange:(asset:string)=>replace(current.id,{config:{...current.config,asset,url:asset?'':current.config.url}})}):null,
           current&&inspectorTab==='配置'&&current.type==='image'&&current.config.url&&safeMediaUrl(String(current.config.url))?h('img',{src:current.config.url,alt:'参考图片',style:{maxWidth:'100%'}}):null,
           current&&inspectorTab==='配置'&&doc.edges.filter(edge=>edge.target===current.id||edge.source===current.id).map(edge=>button(`断开 ${edge.sourceHandle} → ${edge.targetHandle}`,()=>deletedEdge(edge.id),{key:edge.id,disabled:busy})),
-          current&&inspectorTab==='输入'?h('div',null,doc.edges.filter(edge=>edge.target===current.id).map(edge=>{
-            const source=doc.nodes.find(item=>item.id===edge.source);const value=run?nodeInputs(run,current.id)[edge.targetHandle]:undefined;
-            return h('article',{key:edge.id},[h('strong',null,`${source?.name||'上游节点'} · ${edge.sourceHandle} → ${edge.targetHandle}`),h('pre',null,typeof value==='string'?value:JSON.stringify(value??'尚无有效输入',null,2))]);
+          current&&inspectorTab==='输入'?h('div',null,(definition?.inputPorts||[]).map((input:any)=>{
+            const edge=doc.edges.find(item=>item.target===current.id&&item.targetHandle===input.id),source=edge&&doc.nodes.find(item=>item.id===edge.source);
+            const mode=current.inputSources?.[input.id]||'auto';const value=run?nodeInputs(run,current.id)[input.id]:mode==='manual'?current.config.manualInput??current.config.prompt:edge?undefined:current.config.manualInput??current.config.prompt;
+            return h('article',{key:input.id},[
+              h('strong',null,`${input.name} · ${input.dataType} · ${mode==='manual'?'手动输入':'自动来源'}`),
+              input.dataType==='TEXT'?h('label',null,['输入来源',h('select',{className:'mov-ws-select',value:mode,onChange:event=>replace(current.id,{inputSources:{...current.inputSources,[input.id]:event.target.value}})},[
+                h('option',{value:'auto'},edge?`上游：${source?.name||'节点产物'}`:'手动输入（未连接时自动使用）'),h('option',{value:'manual'},'手动输入'),
+              ])]):null,
+              edge?h('p',null,`上游：${source?.name||'节点'} · ${edge.sourceHandle}`):null,
+              h('pre',null,typeof value==='string'?value:JSON.stringify(value??'尚无有效输入',null,2)),
+            ]);
           })):null,
           current&&inspectorTab==='输出'&&result?h('div',null,[
             currentText?h('pre',null,currentText):null,

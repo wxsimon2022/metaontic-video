@@ -48,8 +48,10 @@ export async function writeWorkflowTicket(root:string,ticket:string,runId:string
 const resolveReference=(value:any)=>typeof value==='string'?value:value?.path;
 function requireApproval(run:WorkflowRun,nodeId:string,config:any) {
   const image=run.workflow.nodes.find(node=>node.id===nodeId)?.type==='generate-image';
-  const approval=image?run.states[nodeId]?.outputs?.approval:nodeInputs(run,nodeId).approval;
-  const source=image?nodeId:run.workflow.edges.find(edge=>edge.target===nodeId&&edge.targetHandle==='approval')?.source;
+  const approval=image||run.workflow.nodes.find(node=>node.id===nodeId)?.type==='generate'?run.states[nodeId]?.outputs?.approval:nodeInputs(run,nodeId).approval;
+  const source=image||run.workflow.nodes.find(node=>node.id===nodeId)?.type==='generate'?
+    run.workflow.edges.find(edge=>edge.target===nodeId&&edge.targetHandle==='approval')?.source||nodeId:
+    run.workflow.edges.find(edge=>edge.target===nodeId&&edge.targetHandle==='approval')?.source;
   if(!approval||!source||run.confirmations[source]!==operationDigest(approval)||
     approval.connection!==(image?imageModelFingerprint(config):mediaModelFingerprint(snapshotConfig(config))))
     throw new WorkflowError('画布的制作确认不可用或模型连接已变化，请回到画布重新确认。');

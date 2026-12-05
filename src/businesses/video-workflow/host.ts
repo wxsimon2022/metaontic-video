@@ -93,16 +93,20 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
         if(isVolcengine(config))throw new WorkflowError('角色参考图仅支持 MetaOntic AI 接入。');
         try {assertConfigured(imageConfig(config),resolveApiKey(imageConfig(config)));} catch {throw new WorkflowError('请先配置图片 API 密钥。');}
         const model=imageModel(config);
-        return {outputs:{approval:{kind:'image',prompt:inputs.text,settings,model,quantity:1,cost:null,currency:'CNY',connection:imageModelFingerprint(config)}},model};
+        const prompt=inputs.text||settings.manualInput;
+        if(typeof prompt!=='string'||!prompt.trim())throw new WorkflowError('请填写图片生成内容。');
+        return {outputs:{approval:{kind:'image',prompt,settings,model,quantity:1,cost:null,currency:'CNY',connection:imageModelFingerprint(config)}},model};
       },
       preview(settings,inputs) {
         if(inputs.reference&&typeof inputs.reference!=='string')throw new WorkflowError('续拍模型需要可访问的 HTTPS 参考视频地址，请替换本地视频引用。');
         assertConfigured(config,resolveApiKey(config));
         if(Number(settings.duration)>modelMaxSeconds(config)) throw new WorkflowError('片段时长超出当前模型的单段能力。');
         const model=resolveModel(config);
+        const prompt=inputs.prompt||inputs.text||settings.prompt||settings.manualInput;
+        if(typeof prompt!=='string'||!prompt.trim())throw new WorkflowError('请填写视频提示词或创作想法。');
         let cost=null;
         if(!inputs.reference) try {cost=estimateSegmentCosts(config,settings,[{kind:'generate',seconds:settings.duration}]).cny;} catch {}
-        return {outputs:{approval:{prompt:inputs.prompt||inputs.text,image:inputs.image,reference:inputs.reference,
+        return {outputs:{approval:{prompt,image:inputs.image,reference:inputs.reference,
           settings,model,quantity:1,cost,currency:'CNY',connection:mediaModelFingerprint(config)}}, model};
       },
     },checkpoint,()=>closed||flag.stop);
@@ -205,7 +209,7 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
               try {assertConfigured(cfg,resolveApiKey(cfg));if(!resolveTextModel(cfg))throw Error();}
               catch {throw new WorkflowError(`「${item.name}」需要配置文本模型及其 API 密钥。`);}
             }
-            if(policy==='confirmation'&&Number(item.config.duration)>modelMaxSeconds(liveConfig))
+            if(['confirmation','host-media'].includes(policy)&&item.type!=='generate-image'&&Number(item.config.duration)>modelMaxSeconds(liveConfig))
               throw new WorkflowError(`「${item.name}」的时长超出当前模型能力。`);
           }
           if(previous?.workflowId===def.id){
@@ -301,8 +305,7 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
                 if(input.approved!==true) {state.status='CANCELLED';run.stopped=true;}
                 else {
                   if(state.outputs.approval.connection!==(node.type==='generate-image'?imageModelFingerprint(liveConfig):mediaModelFingerprint(snapshotConfig(liveConfig)))) throw new WorkflowError('模型连接已变化，需要重新运行确认。');
-                  const source=node.type!=='generate'?node.id:run.workflow.edges.find(edge=>edge.target===node.id&&edge.targetHandle==='approval')?.source;
-                  if(!source)throw new WorkflowError('缺少确认节点连接。');
+                  const source=node.type==='generate'?run.workflow.edges.find(edge=>edge.target===node.id&&edge.targetHandle==='approval')?.source||node.id:node.id;
                   run.confirmations[source]=operationDigest(state.outputs.approval);
                   state.status=['generate-image','generate'].includes(node.type)?'WAITING_HOST':'SUCCEEDED';state.finishedAt=new Date().toISOString();
                   state.resultId=randomUUID();run.results||=[];run.results.push({...structuredClone(state),nodeId:node.id,nodeType:node.type,workflowId:run.workflowId,runId:run.id,workflowRevision:run.workflowRevision,createdAt:state.finishedAt});
@@ -319,7 +322,7 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
                 const taskId=String(input.taskId||'');
                 if(!/^[a-zA-Z0-9_-]{1,180}$/.test(taskId)||state.outputs?.taskId&&state.outputs.taskId!==taskId) throw new WorkflowError('任务 ID 无效或与已关联任务不同。');
                 const config=snapshotConfig(liveConfig);
-                const approved=nodeInputs(run,node.id).approval;
+                const approved=nodeInputs(run,node.id).approval||state.outputs?.approval;
                 if(approved?.connection!==mediaModelFingerprint(config)) throw new WorkflowError('请切回生成这次任务所用的模型连接。');
                 state.outputs={taskId};
                 await atomicJson(target,run);

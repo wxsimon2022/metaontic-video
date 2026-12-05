@@ -7,11 +7,26 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { api } from './module-test-api.mjs';
-const { newWorkflow, newNode, WORKFLOW_TEMPLATES, parseDefinition, inspectGraph, portableDefinition,
+const { newWorkflow, newNode, WORKFLOW_TEMPLATES, parseDefinition, inspectGraph, portableDefinition, NODE_REGISTRY,
   makeRun, runWorkflow, createExecutionPlan, registerVideoWorkflow, workflowDependencySnapshot } = api;
 const input = (template='direct') => {
   const def=newWorkflow('测试',template);
-  def.nodes.find(node=>node.type==='text').config.value='清晨的咖啡店';
+  const text=def.nodes.find(node=>node.type==='text');if(text)text.config.value='清晨的咖啡店';
+  const generation=def.nodes.find(node=>node.type==='generate');
+  if(generation){
+    const incoming=def.edges.find(edge=>edge.target===generation.id);
+    const source=incoming&&def.nodes.find(node=>node.id===incoming.source);
+    const output=source&&NODE_REGISTRY.get(source.type).outputPorts.find(port=>port.id===incoming.sourceHandle);
+    const approval=newNode('confirm',{x:generation.position.x-180,y:generation.position.y});
+    const target=output&&NODE_REGISTRY.get('confirm').inputPorts.find(port=>port.dataType===output.dataType);
+    def.edges=def.edges.filter(edge=>edge.target!==generation.id);
+    if(source&&output&&target)def.edges.push({id:randomUUID(),source:source.id,sourceHandle:output.id,target:approval.id,targetHandle:target.id});
+    def.edges.push({id:randomUUID(),source:approval.id,sourceHandle:'approval',target:generation.id,targetHandle:'approval'});
+    def.nodes.push(approval);
+    const delivery=newNode('output',{x:generation.position.x+260,y:generation.position.y});
+    def.nodes.push(delivery);def.edges.push({id:randomUUID(),source:generation.id,sourceHandle:'artifact',target:delivery.id,targetHandle:'artifact'});
+    if(template==='direct')def.nodes=[text,approval,generation,delivery];
+  }
   return def;
 };
 
@@ -23,12 +38,13 @@ test('新建工作流、模板、节点配置及 JSON 往返',()=>{
   assert.equal(inspectGraph(blank).issues[0].nodeId,node.id);
   blank.nodes.pop();
   assert.equal(parseDefinition(blank).nodes.length,0);
-  assert.equal(WORKFLOW_TEMPLATES.length,4);
+  assert.equal(WORKFLOW_TEMPLATES.length,6);
+  const quick=newWorkflow('快速','quick');assert.equal(quick.nodes.some(node=>node.type==='confirm'),false);
   for(const template of WORKFLOW_TEMPLATES) {
     const def=input(template.id);
     const image=def.nodes.find(item=>item.type==='image');
     if(image)image.config.url='https://example.com/sample.png';
-    assert.equal(inspectGraph(parseDefinition(def)).issues.length,0);
+    assert.equal(inspectGraph(parseDefinition(def)).issues.length,0,`${template.id}: ${JSON.stringify(inspectGraph(def).issues)}`);
   }
 });
 
@@ -399,10 +415,14 @@ test('创作节点使用现有文本传输、专业提示和真实用量字段',
     const response=await route.fetch(new Request('http://localhost/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields})}));
     const value=await response.json();assert.ok(response.ok,value.error);return value;
   };
-  const saved=await send('save',{definition:input('quick')});
+  const workflow=newWorkflow('提示词单节点');
+  const source=newNode('text',{x:0,y:0});source.config.value='清晨的咖啡店';
+  const promptNode=newNode('prompt',{x:280,y:0});workflow.nodes=[source,promptNode];
+  workflow.edges=[{id:randomUUID(),source:source.id,sourceHandle:'text',target:promptNode.id,targetHandle:'text'}];
+  const saved=await send('save',{definition:workflow});
   const runId=randomUUID();
   await send('start',{id:saved.id,revision:saved.revision,runId});
-  const id=saved.nodes.find(node=>node.type==='prompt').id;
+  const id=promptNode.id;
   for(let i=0;i<100;i++){
     const run=await send('readRun',{runId});
     if(run.states[id].status==='SUCCEEDED'){
@@ -412,4 +432,25 @@ test('创作节点使用现有文本传输、专业提示和真实用量字段',
     await sleep(10);
   }
   assert.fail('未完成文本节点');
+});
+
+test('提示词和视频节点可在无连接时独立运行，视频先停在付费确认',async()=>{
+  const promptFlow=newWorkflow('独立提示词');
+  const promptNode=newNode('prompt',{x:0,y:0});promptNode.config.manualInput='雨后街道上的咖啡馆';
+  promptFlow.nodes=[promptNode];
+  assert.deepEqual(inspectGraph(promptFlow).issues,[]);
+  let authorCalls=0;
+  const promptRun=makeRun(promptFlow,randomUUID());
+  await runWorkflow(promptRun,{author:async()=>{authorCalls++;return {outputs:{prompt:'电影感咖啡馆镜头'}};},preview:()=>({outputs:{}})},async()=>{},()=>false);
+  assert.equal(promptRun.states[promptNode.id].outputs.prompt,'电影感咖啡馆镜头');
+  assert.equal(authorCalls,1);
+
+  const videoFlow=newWorkflow('独立视频');
+  const videoNode=newNode('generate',{x:0,y:0});videoNode.config.prompt='雨后街道上的咖啡馆';videoFlow.nodes=[videoNode];
+  assert.deepEqual(inspectGraph(videoFlow).issues,[]);
+  let mediaCalls=0;
+  const videoRun=makeRun(videoFlow,randomUUID());
+  await runWorkflow(videoRun,{author:async()=>{mediaCalls++;return {outputs:{}};},preview:()=>({outputs:{approval:{prompt:videoNode.config.prompt,cost:null}}})},async()=>{},()=>false);
+  assert.equal(videoRun.states[videoNode.id].status,'WAITING_CONFIRMATION');
+  assert.equal(mediaCalls,0);
 });
