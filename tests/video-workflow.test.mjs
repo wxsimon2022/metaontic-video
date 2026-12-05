@@ -182,6 +182,18 @@ test('输入指纹忽略密钥及展示/画布字段，变化模型会失效',()
   });
 });
 
+test('视频描述可明确使用手动输入并跳过无关的上游文本节点',()=>{
+  const def=newWorkflow('手动视频描述','direct');
+  const text=def.nodes.find(node=>node.type==='text'),video=def.nodes.find(node=>node.type==='generate');
+  video.config.prompt='手动填写的视频描述';video.inputSources={text:'manual',prompt:'manual'};
+  const parsed=parseDefinition(def),plan=createExecutionPlan(parsed,randomUUID(),'RUN_TO_NODE',video.id);
+  assert.deepEqual(plan.plannedNodeIds,[video.id]);
+  const run=makeRun(parsed,randomUUID(),'RUN_TO_NODE',video.id);
+  assert.equal(nodeInputs(run,video.id).text,'手动填写的视频描述');
+  assert.deepEqual(workflowDependencySnapshot(parsed,[video.id]).nodes.map(node=>node.id),[video.id]);
+  assert.ok(text);
+});
+
 test('顺序执行、端口数据传递、确认前暂停及付费节点不直连模型',async()=>{
   const def=input('professional');
   const run=makeRun(def,randomUUID());

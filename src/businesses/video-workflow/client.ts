@@ -25,6 +25,7 @@ const style = `
 .mov-flow-composite{position:absolute;width:292px;min-height:148px;display:grid;align-content:start;gap:8px;padding:12px;background:var(--home-surface);border:1px solid var(--home-brand);border-radius:12px;box-shadow:var(--home-shadow)}
 .mov-flow-composite-frame{position:absolute;border:1px dashed var(--home-border-strong);border-radius:14px;pointer-events:none}
 .mov-flow-node-content{user-select:text;color:var(--home-secondary);line-height:1.45}.mov-flow-node-content textarea{min-height:62px;background:var(--home-surface);color:var(--home-text);border:1px solid var(--home-border);border-radius:6px}
+.mov-flow-generation-config{display:grid;gap:8px;min-width:0}.mov-flow-generation-config .mov-flow-actions label{display:grid;gap:3px;min-width:76px}.mov-flow-generation-config input,.mov-flow-generation-config select{max-width:110px}.mov-flow-reference{display:grid;gap:5px;padding-top:7px;border-top:1px solid var(--home-border)}
 .mov-flow-node-content img,.mov-flow-node-content video{display:block;max-width:100%;max-height:180px;border-radius:6px}.mov-flow-node[data-quick=true] .mov-flow-ports{display:none}
 .mov-flow-assistant{border:1px solid var(--home-border);border-radius:10px;background:var(--home-surface);padding:10px}
 .mov-flow-composer{display:grid;gap:8px;border:1px solid var(--home-brand);border-radius:12px;background:var(--home-surface);padding:12px}
@@ -166,7 +167,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const [open,setOpen]=React.useState(false);
     return open?h('video',{src,controls:true,preload:'none',title:label,onPointerDown:(event:any)=>event.stopPropagation(),onKeyDown:(event:any)=>event.stopPropagation()}):h('button',{type:'button',className:'mov-wb-button',onClick:()=>setOpen(true)},`预览${label}`);
   });
-  const NodeCard=React.memo(({node,definition,selected,status,elapsed,position,activePort,activeDataType,connectedInputs,connectedOutputs,handlers,runState,simpleMode,workspace,approvalState,approvalNodeId}:any)=>h('article',{
+  const NodeCard=React.memo(({node,definition,selected,status,elapsed,position,activePort,activeDataType,connectedInputs,connectedOutputs,imageReferenceLabel,promptSourceLabel,history,currentResultId,handlers,runState,simpleMode,workspace,capabilities,approvalState,approvalNodeId}:any)=>h('article',{
     className:'mov-flow-node', 'data-type':node.type,'data-quick':simpleMode,'data-compatible':Boolean(activeDataType&&definition.inputPorts.some((input:any)=>input.dataType===activeDataType)),role:'group','aria-label':node.name,'aria-selected':selected,style:{left:position.x,top:position.y,width:position.width||NODE_WIDTH,height:position.height||undefined},
     onPointerDown:event=>event.stopPropagation(),
     onContextMenu:event=>{event.preventDefault();event.stopPropagation();handlers.current.contextNode(event,node.id);},
@@ -179,13 +180,22 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     h('small',null,`${status}${elapsed!==undefined?` · ${elapsed} ms`:''}`),
     h('div',{className:'mov-flow-node-content'},[
       node.type==='text'?h(InlineText,{value:node.config.value,label:'创作想法',onCommit:(value:string)=>handlers.current.commitInline(node.id,'value',value)}):null,
-      node.type==='generate'&&simpleMode?h('details',null,[h('summary',null,'视频描述和设置'),
-        h(InlineText,{value:node.config.prompt||'',label:'视频描述（也可以使用上一步的创作内容）',onCommit:(value:string)=>handlers.current.changeConfig(node.id,'prompt',value)}),
+      node.type==='generate'?h('div',{className:'mov-flow-generation-config'},[
+        h(InlineText,{value:node.config.prompt||'',label:'视频描述',onCommit:(value:string)=>handlers.current.changeVideoPrompt(node.id,value)}),
+        h('small',null,`描述来源：${node.inputSources?.prompt==='manual'?'你填写的内容':promptSourceLabel||'此节点直接输入'}`),
+        h('small',null,`当前模型：${capabilities?.model||'未配置'}${capabilities?.maxSeconds?` · 单段最长 ${capabilities.maxSeconds} 秒`:''}`),
         h('div',{className:'mov-flow-actions'},[
-          h('label',null,['时长',h('input',{type:'number',min:4,max:30,value:node.config.duration,onPointerDown:(event:any)=>event.stopPropagation(),onChange:(event:any)=>handlers.current.changeConfig(node.id,'duration',Number(event.target.value))})]),
+          h('label',null,['时长',h('input',{type:'number',min:4,max:capabilities?.maxSeconds||30,value:node.config.duration,onPointerDown:(event:any)=>event.stopPropagation(),onChange:(event:any)=>handlers.current.changeConfig(node.id,'duration',Number(event.target.value))})]),
           h('label',null,['画幅',h('select',{value:node.config.ratio,onPointerDown:(event:any)=>event.stopPropagation(),onChange:(event:any)=>handlers.current.changeConfig(node.id,'ratio',event.target.value)},['9:16','16:9'].map(value=>h('option',{key:value},value)))]),
           h('label',null,['清晰度',h('select',{value:node.config.resolution,onPointerDown:(event:any)=>event.stopPropagation(),onChange:(event:any)=>handlers.current.changeConfig(node.id,'resolution',event.target.value)},['480p','720p'].map(value=>h('option',{key:value},value)))]),
-        ])]):null,
+          capabilities?.video?.native_audio_supported===true?h('label',null,['原生音频',h('input',{type:'checkbox',checked:Boolean(node.config.audio),onPointerDown:(event:any)=>event.stopPropagation(),onChange:(event:any)=>handlers.current.changeConfig(node.id,'audio',event.target.checked)})]):null,
+        ]),
+        capabilities?.video?.reference_image_supported===true?h('div',{className:'mov-flow-reference'},[
+          h('strong',null,'参考图片'),
+          imageReferenceLabel?h('small',null,`当前引用：${imageReferenceLabel}`):h('small',null,'可选；添加后会自动关联到此视频制作。'),
+          h(AssetChooser,{key:`${node.id}-reference-image`,workspace,kind:'image',hasAsset:Boolean(imageReferenceLabel),onChange:(asset:string)=>handlers.current.attachReferenceImage(node.id,asset)}),
+        ]):h('small',null,'当前模型未声明支持图片参考；可在高级编排中检查已连接的素材。'),
+      ]):null,
       ['image','video'].includes(node.type)&&simpleMode?h(AssetChooser,{workspace,kind:node.type,hasAsset:Boolean(node.config.asset),onChange:(asset:string)=>handlers.current.changeConfig(node.id,'asset',asset)}):null,
       ['creative','script','storyboard','prompt'].includes(node.type)?h('details',null,[h('summary',null,node.draftText!==undefined?'编辑中的创作稿':runState?.outputs?.[node.type]?'查看并编辑创作产物':'节点创作设置'),
         h(InlineText,{value:node.config.manualInput||'',label:'独立运行输入（上游连接时默认优先使用上游）',onCommit:(value:string)=>handlers.current.changeConfig(node.id,'manualInput',value)}),
@@ -195,6 +205,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       node.type==='video'&&node.config.url?h(LazyVideo,{src:node.config.url,label:'参考视频'}):null,
       node.type==='generate-image'&&runState?.outputs?.image?h('img',{src:typeof runState.outputs.image==='string'?runState.outputs.image:`/api/file?path=${encodeURIComponent(runState.outputs.image.path)}`,alt:'图片生成结果',loading:'lazy',draggable:true,onDragStart:event=>handlers.current.dragOutput(event,node.id,'image')}):null,
       ['generate','output'].includes(node.type)&&(runState?.outputs?.artifact?.url||runState?.outputs?.artifact?.path)?h(LazyVideo,{src:runState.outputs.artifact.path?`/api/file?path=${encodeURIComponent(runState.outputs.artifact.path)}`:runState.outputs.artifact.url,label:'生成视频'}):null,
+      node.type==='generate'&&history?.length>1?h('label',null,['历史视频',h('select',{className:'mov-ws-select',value:currentResultId||'',onPointerDown:(event:any)=>event.stopPropagation(),onChange:(event:any)=>handlers.current.selectResult(node.id,event.target.value)},history.map((item:any)=>h('option',{key:item.resultId,value:item.resultId},`${new Date(item.createdAt).toLocaleString()} · ${item.model||'模型未知'}`))) ]):null,
       ['text','image','generate-image'].includes(node.type)&&runState?.status==='SUCCEEDED'?h('button',{type:'button',className:'mov-wb-button',onClick:()=>handlers.current.createVideoFrom(node.id)},node.type==='text'?'用这段文字创建视频':'用此图片创建视频'):null,
       node.type==='generate'&&(runState?.outputs?.artifact?.url||runState?.outputs?.artifact?.path)?h('div',{className:'mov-flow-actions'},[
         h('a',{href:runState.outputs.artifact.path?`/api/file?path=${encodeURIComponent(runState.outputs.artifact.path)}`:runState.outputs.artifact.url,target:'_blank',rel:'noreferrer',download:true},'下载视频'),
@@ -461,6 +472,25 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       const edge=handle&&input?{id:uid(),source:from.id,sourceHandle:handle.id,target:target.id,targetHandle:input.id}:null;
       const next={...doc,nodes:[...doc.nodes,...nodes],edges:edge?[...doc.edges,edge]:doc.edges};
       try{parseDefinition(next);change(next);setSelected([target.id]);setProperties(true);setNotice('已准备好后续视频步骤。检查描述和素材后，点击“开始创作”继续。');}catch(error){setIssue(error.message);}
+    };
+    const attachReferenceImage=(targetId:string,assetId:string)=>{
+      const target=doc.nodes.find(node=>node.id===targetId);if(!target||target.type!=='generate')return;
+      const imageInput=NODE_REGISTRY.get(target.type).inputPorts.find(port=>port.id==='image'&&port.dataType==='IMAGE_ASSET');
+      if(!imageInput){setIssue('当前视频节点不支持参考图片。');return;}
+      const baseEdges=doc.edges.filter(edge=>edge.target!==targetId||edge.targetHandle!==imageInput.id);
+      const baseNodes=doc.nodes;
+      if(!assetId){
+        try{change(parseDefinition({...doc,nodes:baseNodes.map(node=>node.id===targetId?{...node,fixedInputs:Object.fromEntries(Object.entries(node.fixedInputs||{}).filter(([handle])=>handle!==imageInput.id))}:node),edges:baseEdges}));setNotice('已移除参考图片；原始素材仍保留在素材库。');}
+        catch(error){setIssue(error.message);}return;
+      }
+      if(doc.nodes.length>=100){setIssue('画布节点数量已达上限，无法添加参考素材。');return;}
+      const source=newNode('image',{x:target.position.x-nodeWidth(target)-36,y:target.position.y});source.config.asset=assetId;source.config.purpose='动作';
+      const output=NODE_REGISTRY.get(source.type).outputPorts.find(port=>port.dataType===imageInput.dataType);
+      if(!output){setIssue('找不到可连接的图片输出。');return;}
+      const edge={id:uid(),source:source.id,sourceHandle:output.id,target:target.id,targetHandle:imageInput.id};
+      const next={...doc,nodes:[...baseNodes,source],edges:[...baseEdges,edge]};
+      try{change(parseDefinition(next));setSelected([target.id]);setNotice('参考图片已关联。点击“开始生成视频”后会先准备素材，再展示费用确认。');}
+      catch(error){setIssue(error.message);}
     };
     const addBusiness=(kind:string,position?:{x:number;y:number})=>{
       if(kind==='ai-director'){addDirector(position);return;}
@@ -796,6 +826,11 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       replace(nodeId,{config:{...node.config,[name]:value,...(name==='url'&&value?{asset:''}:{})},
         overrides:[...new Set([...(node.overrides||Object.keys(node.config)),name])]});
     };
+    const changeVideoPrompt=(nodeId:string,value:string)=>{
+      const node=doc.nodes.find(item=>item.id===nodeId);if(!node||node.type!=='generate')return;
+      const source=value.trim()?'manual':'auto';
+      replace(nodeId,{config:{...node.config,prompt:value},inputSources:{...node.inputSources,text:source,prompt:source}});
+    };
     const current=doc.nodes.find(node=>node.id===selected[0]);
     const definition=current&&NODE_REGISTRY.get(current.type);
     const nodeState=current&&run?.states[current.id];
@@ -835,8 +870,8 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       startSession('这是一项已在流程画布审阅方案的制作。请先调用 video_workflow_claim，ticket=' + ticket +
         '。使用工具返回的原样参数继续现有项目脚本审核和费用确认。提交后使用原任务恢复，保留真实任务 ID。');
     });
-    nodeHandlers.current={startPointer,startResize,connect,setPort,select:setSelected,commitInline,clearDraft,addDirectorAfter,toggleComposite,runComposite,getActivePort:activePort,
-      changeConfig,createVideoFrom,dragOutput,dropOnNode,dropOnPort,contextNode:(event:MouseEvent,nodeId:string)=>{const rect=board.current.getBoundingClientRect();setSelected([nodeId]);setContextMenu({nodeId,x:event.clientX-rect.left,y:event.clientY-rect.top});setPickerOpen(false);},
+    nodeHandlers.current={startPointer,startResize,connect,setPort,select:setSelected,commitInline,clearDraft,addDirectorAfter,toggleComposite,runComposite,getActivePort:activePort,attachReferenceImage,
+      changeConfig,changeVideoPrompt,selectResult:(nodeId:string,resultId:string)=>command(async()=>setRun(await request('selectResult',{runId,nodeId,resultId}))),createVideoFrom,dragOutput,dropOnNode,dropOnPort,contextNode:(event:MouseEvent,nodeId:string)=>{const rect=board.current.getBoundingClientRect();setSelected([nodeId]);setContextMenu({nodeId,x:event.clientX-rect.left,y:event.clientY-rect.top});setPickerOpen(false);},
       confirmMedia:(nodeId:string)=>updateRun('confirm',{nodeId,approved:true}),handoff,runNode:(nodeId:string)=>{
         const workflow=latestDoc.current,node=workflow?.nodes.find(item=>item.id===nodeId);
         if(node?.draftText!==undefined){const nodes=workflow.nodes.map(item=>{if(item.id!==nodeId)return item;const {draftText,...rest}=item;return rest;});change({...workflow,nodes});}
@@ -984,11 +1019,18 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
             }),
             ...visibleNodes.map(node=>{
               const approvalEdge=node.type==='generate'&&doc.edges.find(edge=>edge.target===node.id&&edge.targetHandle==='approval');
+              const imageEdge=node.type==='generate'&&doc.edges.find(edge=>edge.target===node.id&&edge.targetHandle==='image');
+              const imageSource=imageEdge&&doc.nodes.find(item=>item.id===imageEdge.source);
+              const promptEdge=node.type==='generate'&&doc.edges.find(edge=>edge.target===node.id&&edge.targetHandle==='prompt');
+              const promptSource=promptEdge&&doc.nodes.find(item=>item.id===promptEdge.source);
               const approvalNodeId=approvalEdge?.source||node.id;
               const activeSource=port&&doc.nodes.find(item=>item.id===port.node),activeDataType=activeSource&&NODE_REGISTRY.get(activeSource.type)?.outputPorts.find(item=>item.id===port.id)?.dataType;
               return h(NodeCard,{key:node.id,node,definition:NODE_REGISTRY.get(node.type),selected:selected.includes(node.id),status:statusNames[statusFor(node.id)],
-                elapsed:run?.states[node.id]?.elapsedTime,position:position(node),activePort:port?.node===node.id?port.id:null,activeDataType,handlers:nodeHandlers,workspace,simpleMode,
+                elapsed:run?.states[node.id]?.elapsedTime,position:position(node),activePort:port?.node===node.id?port.id:null,activeDataType,handlers:nodeHandlers,workspace,simpleMode,capabilities,
                 connectedInputs:doc.edges.filter(edge=>edge.target===node.id).map(edge=>edge.targetHandle),connectedOutputs:doc.edges.filter(edge=>edge.source===node.id).map(edge=>edge.sourceHandle),
+                imageReferenceLabel:imageSource?`${imageSource.name}${imageSource.config.asset?'（素材库）':''}`:null,
+                promptSourceLabel:promptSource?.name?`上游：${promptSource.name}`:null,
+                history:run?.results?.filter((item:any)=>item.nodeId===node.id&&['SUCCEEDED','REUSED'].includes(item.status))||[],currentResultId:run?.currentResults?.[node.id],
                 approvalNodeId,approvalState:run?.states[approvalNodeId],runState:run?.states[node.id]?.status==='STALE'?{...run.states[node.id],outputs:undefined}:
                   run?.currentResults?.[node.id]?{...run.states[node.id],outputs:run.results?.find((item:any)=>item.nodeId===node.id&&item.resultId===run.currentResults[node.id])?.outputs||run.states[node.id]?.outputs}:run?.states[node.id]});
             }),
@@ -1046,7 +1088,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
             const sourceResults=edge&&run?.results?.filter((item:any)=>item.nodeId===edge.source&&['SUCCEEDED','REUSED'].includes(item.status))||[];
             return h('article',{key:input.id},[
               h('strong',null,`${input.name} · ${input.dataType} · ${mode==='manual'?'手动输入':'自动来源'}`),
-              input.dataType==='TEXT'?h('label',null,['输入来源',h('select',{className:'mov-ws-select',value:mode,onChange:event=>replace(current.id,{inputSources:{...current.inputSources,[input.id]:event.target.value}})},[
+              ['TEXT','VIDEO_PROMPT'].includes(input.dataType)?h('label',null,['输入来源',h('select',{className:'mov-ws-select',value:mode,onChange:event=>replace(current.id,{inputSources:{...current.inputSources,[input.id]:event.target.value}})},[
                 h('option',{value:'auto'},edge?`上游：${source?.name||'节点产物'}`:'手动输入（未连接时自动使用）'),h('option',{value:'manual'},'手动输入'),
               ])]):null,
               edge?h('p',null,`上游：${source?.name||'节点'} · ${edge.sourceHandle}`):null,

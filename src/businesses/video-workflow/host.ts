@@ -13,6 +13,7 @@ import { resolveModel, resolveTextModel, snapshotConfig, resolveApiKey, assertCo
 import { modelMaxSeconds } from '../video-generation/workflow/planning.js';
 import { estimateSegmentCosts } from '../video-generation/tools/video-estimate.js';
 import { taskTool } from '../video-generation/tools/video-status.js';
+import { videoCapabilities } from '../video-generation/providers/capabilities.js';
 import { WORKFLOW_PATH, NODE_REGISTRY, inspectGraph, isId, parseDefinition, workflowDependencySnapshot, type WorkflowDefinition } from './definition.js';
 import { lockWorkflowFile, imageModel, imageModelFingerprint, mediaModelFingerprint, safeEndpoint, writeWorkflowTicket, workflowRoot } from './handoff.js';
 import { appendCurrentResult, makeRun, nodeInputs, runWorkflow, selectWorkflowResult, WorkflowError, type ExecutionMode, type WorkflowRun } from './executor.js';
@@ -159,7 +160,10 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
           await atomicJson(path.join(root,'assets',id+'.json'),{workspace:input.workspace,assetId:item.id});
           return reply({id,kind:item.kind});
         }
-        case 'capabilities': return reply({model:resolveModel(liveConfig),maxSeconds:modelMaxSeconds(liveConfig),textModel:resolveTextModel(textConfig(liveConfig))});
+        case 'capabilities': {
+          const model=resolveModel(liveConfig);
+          return reply({model,maxSeconds:modelMaxSeconds(liveConfig),textModel:resolveTextModel(textConfig(liveConfig)),video:videoCapabilities(model)});
+        }
         case 'save': {
           let def:WorkflowDefinition;
           try {def=parseDefinition(input.definition);} catch(error){throw new WorkflowError(error.message);}

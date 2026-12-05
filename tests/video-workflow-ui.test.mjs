@@ -38,7 +38,7 @@ test('quick and advanced modes share the same canvas, with ports hidden in quick
   assert.match(canvas, /当前为快速创作，切换到自由编排/);
   assert.match(canvas, /默认创作设置/);
   assert.match(canvas, /内容已修改，需要更新/);
-  assert.match(canvas, /视频描述（也可以使用上一步的创作内容）/);
+  assert.match(canvas, /label:'视频描述'/);
 });
 
 test('Spotlight opens from Space, slash, and the existing platform shortcut', () => {
@@ -91,6 +91,16 @@ test('connected ports are visually marked and node editing is reachable in quick
   assert.match(canvas, /data-connected':connectedInputs\.includes\(input\.id\)/);
   assert.match(canvas, /data-connected':connectedOutputs\.includes\(output\.id\)/);
   assert.match(canvas, /setSimpleMode\(false\);setProperties\(true\)/);
+});
+
+test('video generation exposes its description, compatible inputs, settings, model, and history in the node', () => {
+  assert.match(canvas, /node\.type==='generate'\?h\('div',\{className:'mov-flow-generation-config'\}/);
+  assert.match(canvas, /label:'视频描述'/);
+  assert.match(canvas, /当前模型：\$\{capabilities\?\.model/);
+  assert.match(canvas, /attachReferenceImage\(node\.id,asset\)/);
+  assert.match(canvas, /history\?\.length>1/);
+  assert.match(canvas, /描述来源：/);
+  assert.match(canvas, /native_audio_supported===true/);
 });
 
 test('flow canvas render exceptions produce a recoverable panel instead of a blank workbench', () => {

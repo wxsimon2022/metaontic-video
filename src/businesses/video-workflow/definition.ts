@@ -85,7 +85,7 @@ export function parseDefinition(value: unknown): WorkflowDefinition {
     if (!type || !keys(row.config, Object.keys(type.configSchema))) throw Error(`节点「${row.name}」的类型或配置字段无效。`);
     if(row.draftText!==undefined&&(!['creative','script','storyboard','prompt'].includes(row.type)||!str(row.draftText,16000)))throw Error(`节点「${row.name}」的手动稿无效。`);
     if(row.overrides!==undefined&&(!Array.isArray(row.overrides)||row.overrides.some((field:any)=>typeof field!=='string'||!Object.hasOwn(type.configSchema,field))))throw Error(`节点「${row.name}」的全局参数覆盖无效。`);
-    if(row.inputSources!==undefined&&(!object(row.inputSources)||Object.entries(row.inputSources).some(([id,mode])=>!type.inputPorts.some(input=>input.id===id)||!['auto','manual'].includes(String(mode))||mode==='manual'&&type.inputPorts.find(input=>input.id===id)?.dataType!=='TEXT')))throw Error(`节点「${row.name}」的输入来源无效。`);
+    if(row.inputSources!==undefined&&(!object(row.inputSources)||Object.entries(row.inputSources).some(([id,mode])=>!type.inputPorts.some(input=>input.id===id)||!['auto','manual'].includes(String(mode))||mode==='manual'&&!['TEXT','VIDEO_PROMPT'].includes(type.inputPorts.find(input=>input.id===id)?.dataType||''))))throw Error(`节点「${row.name}」的输入来源无效。`);
     if(row.fixedInputs!==undefined&&(!object(row.fixedInputs)||Object.entries(row.fixedInputs).some(([id,resultId])=>!type.inputPorts.some(input=>input.id===id)||!isId(resultId))))throw Error(`节点「${row.name}」的固定产物版本无效。`);
     for (const [id, entry] of Object.entries(row.config)) {
       const spec = type.configSchema[id];
