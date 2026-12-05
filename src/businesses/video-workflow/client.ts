@@ -943,7 +943,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
           else setIssue('当前流程包含快速创作视图无法安全表示的自定义节点，请继续使用自由编排。');
         },{'aria-pressed':simpleMode,'aria-label':simpleMode?'当前为快速创作，切换到自由编排':'当前为自由编排，切换到快速创作'}),
         button(simpleMode?'默认创作设置':'全局参数',()=>setGlobalOpen(!globalOpen),{'aria-pressed':globalOpen}),
-        button(simpleMode?'开始创作':'运行流程',start,{disabled:busy||Boolean(run&&!run.stopped&&inProgress&&run.workflowRevision===saved?.revision&&doc===saved)}),
+        simpleMode?null:button('运行流程',start,{disabled:busy||Boolean(run&&!run.stopped&&inProgress&&run.workflowRevision===saved?.revision&&doc===saved)}),
         h('details',{className:'mov-flow-more'},[h('summary',null,'更多'),
           button(simpleMode?'添加创作步骤':'节点库',()=>setLibrary(!library),{'aria-pressed':library}),button(simpleMode?'详细设置':'节点属性',()=>setProperties(!properties),{'aria-pressed':properties}),
           button('运行日志',()=>setLogs(!logs),{'aria-pressed':logs}),button('AI 流程助手',()=>setAssistantOpen(!assistantOpen),{'aria-pressed':assistantOpen}),
@@ -965,7 +965,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       ]):null,
       errors,
       h('div',{className:'mov-flow-editor','data-library':library,'data-properties':properties},[
-        library?h('aside',{className:'mov-flow-side'},[
+        !simpleMode&&library?h('aside',{className:'mov-flow-side'},[
           h('h3',null,'节点库'),
           h('input',{className:'mov-ws-input',type:'search',placeholder:'搜索节点','aria-label':'搜索节点',value:search,onChange:event=>setSearch(event.target.value)}),
           h('div',{className:'mov-flow-library'},simpleMode?[
@@ -974,7 +974,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
             [...NODE_REGISTRY.values()].filter(def=>`${def.name} ${def.category}`.includes(search.trim())).map(def=>
               button(def.name,()=>add(def.type),{key:def.type,draggable:true,title:def.description,onDragStart:event=>event.dataTransfer.setData('application/x-metaontic-node',def.type),disabled:busy}))),
         ]):null,
-        h('div',{className:'mov-flow-board','data-quick':simpleMode,ref:board,tabIndex:0,role:'region','aria-label':'节点画布',onPointerDown:event=>{if(event.target===event.currentTarget)event.currentTarget.focus();startPointer(event);},onPointerMove:movePointer,onPointerUp:endPointer,onPointerCancel:endPointer,onWheel:wheelBoard,
+        simpleMode?quickPanel:h('div',{className:'mov-flow-board','data-quick':false,ref:board,tabIndex:0,role:'region','aria-label':'节点画布',onPointerDown:event=>{if(event.target===event.currentTarget)event.currentTarget.focus();startPointer(event);},onPointerMove:movePointer,onPointerUp:endPointer,onPointerCancel:endPointer,onWheel:wheelBoard,
           onDoubleClick:event=>{if(!event.target.closest?.('.mov-flow-node,.mov-flow-composite,.mov-flow-picker,.mov-flow-tools'))openPicker(event.clientX,event.clientY);},
           onContextMenu:event=>{if(!event.target.closest?.('.mov-flow-node,.mov-flow-composite,.mov-flow-picker,.mov-flow-tools')){event.preventDefault();openPicker(event.clientX,event.clientY);}},
           onDragOver:event=>{if(Array.from(event.dataTransfer.types).some((type:string)=>['Files','application/x-metaontic-node','application/x-metaontic-port'].includes(type)))event.preventDefault();},
@@ -1048,9 +1048,9 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
             const minX=Math.min(...visibleNodes.map(node=>node.position.x))-20,minY=Math.min(...visibleNodes.map(node=>node.position.y))-20;
             return `${minX} ${minY} ${Math.max(...visibleNodes.map(node=>node.position.x))+NODE_WIDTH-minX} ${Math.max(...visibleNodes.map(node=>node.position.y))+126-minY}`;
           })(),'aria-label':'画布小地图',onPointerDown:event=>event.stopPropagation()},visibleNodes.map(node=>h('rect',{key:node.id,x:node.position.x,y:node.position.y,width:NODE_WIDTH,height:100,rx:8,fill:selected.includes(node.id)?'var(--home-brand)':'var(--home-border-strong)'}))):null,
-        ]),
-        properties?h('aside',{className:'mov-flow-side mov-flow-properties'},[
-          h('h3',null,simpleMode?'详细设置':'节点属性'),
+        ])),
+        !simpleMode&&properties?h('aside',{className:'mov-flow-side mov-flow-properties'},[
+          h('h3',null,'节点属性'),
           current?h('label',null,['节点名称',h('input',{className:'mov-ws-input',maxLength:120,value:current.name,onChange:event=>replace(current.id,{name:event.target.value})})]):h('p',null,'选择节点以查看属性。'),
           current?h('div',{className:'mov-flow-actions'},[button('复制',copySelected,{disabled:busy}),button('删除',remove,{disabled:busy})]):null,
           current?h('div',{className:'mov-flow-actions','aria-label':'节点运行操作'},[
@@ -1143,7 +1143,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
           })()):null,
         ]):null,
       ]),
-      h('section',{className:'mov-flow-composer','data-open':composerOpen,'aria-label':'开始创作'},[
+      !simpleMode?h('section',{className:'mov-flow-composer','data-open':composerOpen,'aria-label':'开始创作'},[
         h('div',{className:'mov-flow-actions'},[h('strong',null,'准备创作步骤'),h('small',null,composerOpen?'这里先帮你准备步骤，不会开始生成；准备好后再点顶部“开始创作”。':'输入想法，自动准备后续步骤。'),button(composerOpen?'收起':'添加创作步骤',()=>setComposerOpen(!composerOpen),{'aria-expanded':composerOpen})]),
         composerOpen?[
         h('div',{className:'mov-flow-actions'},['video','image','director','script','prompt'].map((type:string)=>button(
@@ -1157,7 +1157,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         ]),
         h('small',null,'点击后只会添加步骤，不会调用模型或产生费用。开始生成前仍会展示方案并请你确认。'),
         ]:null,
-      ]),
+      ]):null,
       assistantOpen?h('section',{className:'mov-flow-assistant','aria-label':'AI 流程助手'},[
         h('div',{className:'mov-flow-actions'},[h('strong',null,'创作下一步'),button('收起',()=>setAssistantOpen(false))]),
         h('p',null,simpleMode?'根据当前创作内容推荐下一步，不会调用模型。':'根据所选节点的真实输出类型推荐兼容操作；不会调用模型。'),
