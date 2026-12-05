@@ -41,7 +41,7 @@ const style = `
 .mov-flow-port{border:0;padding:1px 0;background:none;color:var(--home-secondary);font-size:10px;text-align:start;cursor:crosshair}
 .mov-flow-port:before{content:'';display:inline-block;width:7px;height:7px;margin-inline-end:3px;border:1px solid var(--home-brand);border-radius:50%}
 .mov-flow-port[data-type="TEXT"]:before{border-color:#4b8df8}.mov-flow-port[data-type="IMAGE_ASSET"]:before{border-color:#9b72e8}.mov-flow-port[data-type="VIDEO_ASSET"]:before{border-color:#39a879}
-.mov-flow-port[aria-pressed=true]:before{background:var(--home-brand)}
+.mov-flow-port[aria-pressed=true]:before,.mov-flow-port[data-connected=true]:before{background:var(--home-brand)}
 .mov-flow-status{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--home-secondary)}
 .mov-flow-log{padding:10px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-surface);max-height:340px;overflow:auto}
 .mov-flow-log ul{margin:4px 0;padding-inline-start:18px}.mov-flow pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:200px;overflow:auto}
@@ -67,6 +67,8 @@ const style = `
 const statusNames = {IDLE:'还没开始',PENDING:'准备中',RUNNING:'正在创作',WAITING_CONFIRMATION:'等你确认',WAITING_HOST:'等待继续生成',SUCCEEDED:'已完成',REUSED:'沿用已有结果',FAILED:'遇到问题',SKIPPED:'本次未执行',CANCELLED:'已停止',STALE:'内容已修改，需要更新'};
 const portTypeNames:Record<string,string>={TEXT:'文字',IMAGE_ASSET:'图片',VIDEO_ASSET:'视频',CREATIVE_PLAN:'创作方案',SCRIPT:'剧本',STORYBOARD:'分镜',VIDEO_PROMPT:'视频描述',GENERATION_CONFIG:'生成设置',CONFIRMATION:'确认信息',VIDEO_TASK:'生成任务',VIDEO_ARTIFACT:'视频作品'};
 const NODE_WIDTH=232;
+const nodeWidth=(node:WorkflowNode)=>node.position.width||NODE_WIDTH;
+const nodeHeight=(node:WorkflowNode)=>node.position.height||140;
 const editableTarget=(target:any)=>Boolean(target?.closest?.('input,textarea,select,[contenteditable="true"]'));
 const uid = () => crypto.randomUUID();
 async function request(action: string, data: Record<string, unknown> = {}, signal?: AbortSignal) {
@@ -443,14 +445,14 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const createVideoFrom=(sourceId:string)=>{
       const source=doc.nodes.find(node=>node.id===sourceId);if(!source)return;
       if(doc.nodes.length>=99){setIssue('节点数量达到上限。');return;}
-      const target=newNode('generate',{x:source.position.x+NODE_WIDTH+45,y:source.position.y});
+      const target=newNode('generate',{x:source.position.x+nodeWidth(source)+45,y:source.position.y});
       for(const field of ['duration','ratio','resolution','audio'])target.config[field]=doc.globalSettings?.[field]??target.config[field];
       let from=source,handle=NODE_REGISTRY.get(source.type).outputPorts[0];
       if(source.type==='generate'){
         const selected=run?.results?.find((item:any)=>item.nodeId===source.id&&item.resultId===run.currentResults?.[source.id]);
         const url=selected?.outputs?.artifact?.url||run?.states[source.id]?.outputs?.artifact?.url;
         if(!safeMediaUrl(String(url||''))){setIssue('当前视频结果没有可作为参考素材的安全 URL。');return;}
-        from=newNode('video',{x:source.position.x+NODE_WIDTH+25,y:source.position.y});from.config.url=url;from.config.purpose='动作';
+        from=newNode('video',{x:source.position.x+nodeWidth(source)+25,y:source.position.y});from.config.url=url;from.config.purpose='动作';
         handle=NODE_REGISTRY.get('video').outputPorts.find(port=>port.dataType==='VIDEO_ASSET');
         target.config.prompt=source.config.prompt||selected?.outputs?.approval?.prompt||run?.states[source.id]?.outputs?.approval?.prompt||'';
       }
@@ -530,12 +532,12 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     };
     const dropOnPort=(event:DragEvent,targetId:string,targetHandle:string)=>{
       event.preventDefault();event.stopPropagation();
-      const files=Array.from(event.dataTransfer?.files||[]);if(files.length){void addDroppedFiles(files,{x:doc.nodes.find(node=>node.id===targetId)?.position.x-NODE_WIDTH-36||0,y:doc.nodes.find(node=>node.id===targetId)?.position.y||0},targetId);return;}
+      const files=Array.from(event.dataTransfer?.files||[]);if(files.length){const target=doc.nodes.find(node=>node.id===targetId);void addDroppedFiles(files,{x:target?target.position.x-nodeWidth(target)-36:0,y:target?.position.y||0},targetId);return;}
       try{const value=JSON.parse(event.dataTransfer?.getData('application/x-metaontic-port')||'');if(value.node&&value.handle)connectFrom(value.node,value.handle,targetId,targetHandle);}
       catch{setIssue('无法识别拖入的节点产物。');}
     };
-    const dropOnNode=(event:DragEvent,targetId:string,position:{x:number;y:number})=>{
-      const files=Array.from(event.dataTransfer?.files||[]);if(files.length){void addDroppedFiles(files,{x:position.x-NODE_WIDTH-36,y:position.y},targetId);return;}
+    const dropOnNode=(event:DragEvent,targetId:string,position:{x:number;y:number;width?:number})=>{
+      const files=Array.from(event.dataTransfer?.files||[]);if(files.length){void addDroppedFiles(files,{x:position.x-(position.width||NODE_WIDTH)-36,y:position.y},targetId);return;}
       try{
         const value=JSON.parse(event.dataTransfer?.getData('application/x-metaontic-port')||'');
         const source=doc.nodes.find(node=>node.id===value.node),out=source&&NODE_REGISTRY.get(source.type).outputPorts.find(item=>item.id===value.handle);
@@ -663,10 +665,10 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     };
     const fit=()=>{
       if(!doc.nodes.length)return;
-      const xs=doc.nodes.map(node=>node.position.x),ys=doc.nodes.map(node=>node.position.y);
-      const zoom=Math.min(1,Math.max(.2,(board.current.clientWidth-45)/(Math.max(...xs)-Math.min(...xs)+186)),
-        Math.max(.2,(board.current.clientHeight-45)/(Math.max(...ys)-Math.min(...ys)+130)));
-      change({...doc,viewport:{zoom,x:22-Math.min(...xs)*zoom,y:22-Math.min(...ys)*zoom}});
+      const left=Math.min(...doc.nodes.map(node=>node.position.x)),top=Math.min(...doc.nodes.map(node=>node.position.y));
+      const right=Math.max(...doc.nodes.map(node=>node.position.x+nodeWidth(node))),bottom=Math.max(...doc.nodes.map(node=>node.position.y+nodeHeight(node)));
+      const zoom=Math.min(1,Math.max(.2,(board.current.clientWidth-45)/(right-left+45)),Math.max(.2,(board.current.clientHeight-45)/(bottom-top+45)));
+      change({...doc,viewport:{zoom,x:22-left*zoom,y:22-top*zoom}});
     };
     const zoom=(step:number)=>change({...doc,viewport:{...view,zoom:Math.min(3,Math.max(.2,view.zoom+step))}});
     const startPointer=(event,node?:WorkflowNode)=>{
@@ -688,11 +690,24 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       }
       board.current.setPointerCapture(event.pointerId);
     };
+    const startResize=(event:PointerEvent,node:WorkflowNode)=>{
+      if(busy||event.button!==0)return;
+      event.preventDefault();event.stopPropagation();
+      const rect=(event.currentTarget as HTMLElement).closest('.mov-flow-node')?.getBoundingClientRect();
+      if(!rect)return;
+      setSelected([node.id]);
+      gesture.current={kind:'resize',nodeId:node.id,x:event.clientX,y:event.clientY,width:node.position.width||rect.width/view.zoom,height:node.position.height||rect.height/view.zoom};
+      board.current.setPointerCapture(event.pointerId);
+    };
     const movePointer=event=>{
       const drag=gesture.current;
       if(!drag)return;
       const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
       if(drag.kind==='move')setDragPositions(Object.fromEntries(Object.entries(drag.positions).map(([id,p]:[string,any])=>[id,{x:p.x+dx/view.zoom,y:p.y+dy/view.zoom}])));
+      if(drag.kind==='resize'){
+        const node=doc.nodes.find(item=>item.id===drag.nodeId);if(!node)return;
+        setDragPositions({[drag.nodeId]:{...node.position,width:Math.max(180,Math.min(900,drag.width+dx/view.zoom)),height:Math.max(110,Math.min(1200,drag.height+dy/view.zoom))}});
+      }
       if(drag.kind==='pan')board.current.querySelector('.mov-flow-plane').style.transform=`translate(${view.x+dx}px,${view.y+dy}px) scale(${view.zoom})`;
       if(drag.kind==='box'){const end=point(event.clientX,event.clientY);setBox({...drag.start,right:end.x,bottom:end.y});}
     };
@@ -704,11 +719,13 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         board.current.querySelector('.mov-flow-plane').style.transform=`translate(${view.x}px,${view.y}px) scale(${view.zoom})`;
       }else if(drag.kind==='move'&&(dx||dy))change({...doc,nodes:doc.nodes.map(node=>Object.hasOwn(drag.positions,node.id)?
         {...node,position:{x:node.position.x+dx/view.zoom,y:node.position.y+dy/view.zoom}}:node)});
+      else if(drag.kind==='resize'&&(dx||dy))change({...doc,nodes:doc.nodes.map(node=>node.id===drag.nodeId?{...node,position:{...node.position,
+        width:Math.max(180,Math.min(900,drag.width+dx/view.zoom)),height:Math.max(110,Math.min(1200,drag.height+dy/view.zoom))}}:node)});
       else if(drag.kind==='pan'&&(dx||dy))change({...doc,viewport:{...view,x:view.x+dx,y:view.y+dy}});
       else if(drag.kind==='box'){
         const end=point(event.clientX,event.clientY);
-        setSelected(doc.nodes.filter(node=>node.position.x+186>=Math.min(drag.start.x,end.x)&&node.position.x<=Math.max(drag.start.x,end.x)&&
-          node.position.y+80>=Math.min(drag.start.y,end.y)&&node.position.y<=Math.max(drag.start.y,end.y)).map(node=>node.id));
+        setSelected(doc.nodes.filter(node=>node.position.x+nodeWidth(node)>=Math.min(drag.start.x,end.x)&&node.position.x<=Math.max(drag.start.x,end.x)&&
+          node.position.y+nodeHeight(node)>=Math.min(drag.start.y,end.y)&&node.position.y<=Math.max(drag.start.y,end.y)).map(node=>node.id));
       }
       setDragPositions(null);setBox(null);
     };
@@ -818,7 +835,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       startSession('这是一项已在流程画布审阅方案的制作。请先调用 video_workflow_claim，ticket=' + ticket +
         '。使用工具返回的原样参数继续现有项目脚本审核和费用确认。提交后使用原任务恢复，保留真实任务 ID。');
     });
-    nodeHandlers.current={startPointer,connect,setPort,select:setSelected,commitInline,clearDraft,addDirectorAfter,toggleComposite,runComposite,getActivePort:activePort,
+    nodeHandlers.current={startPointer,startResize,connect,setPort,select:setSelected,commitInline,clearDraft,addDirectorAfter,toggleComposite,runComposite,getActivePort:activePort,
       changeConfig,createVideoFrom,dragOutput,dropOnNode,dropOnPort,contextNode:(event:MouseEvent,nodeId:string)=>{const rect=board.current.getBoundingClientRect();setSelected([nodeId]);setContextMenu({nodeId,x:event.clientX-rect.left,y:event.clientY-rect.top});setPickerOpen(false);},
       confirmMedia:(nodeId:string)=>updateRun('confirm',{nodeId,approved:true}),handoff,runNode:(nodeId:string)=>{
         const workflow=latestDoc.current,node=workflow?.nodes.find(item=>item.id===nodeId);
@@ -938,7 +955,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
               const from=doc.nodes.find(node=>node.id===edge.source),to=doc.nodes.find(node=>node.id===edge.target);
               const sourceGroup=collapsedOwners.get(edge.source),targetGroup=collapsedOwners.get(edge.target);
               const a=sourceGroup?sourceGroup.position:position(from),b=targetGroup?targetGroup.position:position(to);
-              const sourceEndpoint=sourceGroup?NODE_WIDTH+60:NODE_WIDTH,targetEndpoint=targetGroup?0:0;
+              const sourceEndpoint=sourceGroup?NODE_WIDTH+60:(position(from).width||NODE_WIDTH),targetEndpoint=0;
               const y1=sourceGroup?a.y+86:a.y+57+18*NODE_REGISTRY.get(from.type).outputPorts.findIndex(port=>port.id===edge.sourceHandle);
               const y2=targetGroup?b.y+86:b.y+57+18*NODE_REGISTRY.get(to.type).inputPorts.findIndex(port=>port.id===edge.targetHandle);
               const dx=Math.max(35,Math.abs(b.x-a.x-sourceEndpoint)*.45);
@@ -957,7 +974,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
             ...groups.filter(group=>!group.collapsed&&!simpleMode).map(group=>{
               const members=group.memberNodeIds.map(id=>doc.nodes.find(node=>node.id===id)).filter(Boolean);
               const left=Math.min(...members.map(node=>position(node).x))-12,top=Math.min(...members.map(node=>position(node).y))-40;
-              const right=Math.max(...members.map(node=>position(node).x))+NODE_WIDTH+12,bottom=Math.max(...members.map(node=>position(node).y))+130;
+              const right=Math.max(...members.map(node=>position(node).x+nodeWidth(node)))+12,bottom=Math.max(...members.map(node=>position(node).y+nodeHeight(node)))+12;
               return h(React.Fragment,{key:group.id},[
                 h('div',{className:'mov-flow-composite-frame',style:{left,top,width:right-left,height:bottom-top}}),
                 h('div',{className:'mov-flow-assistant',style:{position:'absolute',left,top:top-38,padding:'4px 8px'}},[
@@ -971,6 +988,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
               const activeSource=port&&doc.nodes.find(item=>item.id===port.node),activeDataType=activeSource&&NODE_REGISTRY.get(activeSource.type)?.outputPorts.find(item=>item.id===port.id)?.dataType;
               return h(NodeCard,{key:node.id,node,definition:NODE_REGISTRY.get(node.type),selected:selected.includes(node.id),status:statusNames[statusFor(node.id)],
                 elapsed:run?.states[node.id]?.elapsedTime,position:position(node),activePort:port?.node===node.id?port.id:null,activeDataType,handlers:nodeHandlers,workspace,simpleMode,
+                connectedInputs:doc.edges.filter(edge=>edge.target===node.id).map(edge=>edge.targetHandle),connectedOutputs:doc.edges.filter(edge=>edge.source===node.id).map(edge=>edge.sourceHandle),
                 approvalNodeId,approvalState:run?.states[approvalNodeId],runState:run?.states[node.id]?.status==='STALE'?{...run.states[node.id],outputs:undefined}:
                   run?.currentResults?.[node.id]?{...run.states[node.id],outputs:run.results?.find((item:any)=>item.nodeId===node.id&&item.resultId===run.currentResults[node.id])?.outputs||run.states[node.id]?.outputs}:run?.states[node.id]});
             }),
@@ -985,16 +1003,16 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
               h('small',null,'没有匹配的可用节点。')),
           ]):null,
           contextMenu?h('div',{className:'mov-flow-context',style:{left:contextMenu.x,top:contextMenu.y},onPointerDown:event=>event.stopPropagation(),onContextMenu:event=>event.preventDefault()},[
-            button('编辑节点',()=>{setSelected([contextMenu.nodeId]);setProperties(true);setContextMenu(null);}),
+        button('编辑节点',()=>{setSelected([contextMenu.nodeId]);setSimpleMode(false);setProperties(true);setContextMenu(null);}),
             button('运行节点',()=>{setContextMenu(null);void nodeHandlers.current.runNode(contextMenu.nodeId);},{disabled:busy||inProgress||doc!==saved}),
             button('复制节点',()=>{nodeClipboard.current={nodes:structuredClone(doc.nodes.filter(node=>node.id===contextMenu.nodeId)),edges:[]};setContextMenu(null);pasteNodes();},{disabled:busy}),
             button('删除节点',()=>{setContextMenu(null);removeIds(new Set([contextMenu.nodeId]));},{disabled:busy}),
           ]):null,
-          h('div',{className:'mov-flow-zoom',onPointerDown:event=>event.stopPropagation()},[button('−',()=>zoom(-.1),{'aria-label':'缩小'}),button('适应',fit),button('+',()=>zoom(.1),{'aria-label':'放大'})]),
+          h('div',{className:'mov-flow-zoom',onPointerDown:event=>event.stopPropagation()},[button('−',()=>zoom(-.1),{'aria-label':'缩小'}),h('span',{'aria-live':'polite','aria-label':'当前缩放比例'},`${Math.round(view.zoom*100)}%`),button('适应',fit),button('+',()=>zoom(.1),{'aria-label':'放大'})]),
           visibleNodes.length?h('svg',{className:'mov-flow-minimap',width:90,height:60,viewBox:(()=>{
             const minX=Math.min(...visibleNodes.map(node=>node.position.x))-20,minY=Math.min(...visibleNodes.map(node=>node.position.y))-20;
-            return `${minX} ${minY} ${Math.max(...visibleNodes.map(node=>node.position.x))+NODE_WIDTH-minX} ${Math.max(...visibleNodes.map(node=>node.position.y))+126-minY}`;
-          })(),'aria-label':'画布小地图',onPointerDown:event=>event.stopPropagation()},visibleNodes.map(node=>h('rect',{key:node.id,x:node.position.x,y:node.position.y,width:NODE_WIDTH,height:100,rx:8,fill:selected.includes(node.id)?'var(--home-brand)':'var(--home-border-strong)'}))):null,
+            return `${minX} ${minY} ${Math.max(...visibleNodes.map(node=>node.position.x+nodeWidth(node)))-minX} ${Math.max(...visibleNodes.map(node=>node.position.y+nodeHeight(node)))-minY}`;
+          })(),'aria-label':'画布小地图',onPointerDown:event=>event.stopPropagation()},visibleNodes.map(node=>h('rect',{key:node.id,x:node.position.x,y:node.position.y,width:nodeWidth(node),height:nodeHeight(node),rx:8,fill:selected.includes(node.id)?'var(--home-brand)':'var(--home-border-strong)'}))):null,
         ]),
         !simpleMode&&properties?h('aside',{className:'mov-flow-side mov-flow-properties'},[
           h('h3',null,'节点属性'),

@@ -78,6 +78,21 @@ test('node actions are available from an explicit more button and use the safe q
   assert.match(canvas, /nodeHandlers\.current\.runNode\(contextMenu\.nodeId\)/);
 });
 
+test('node resizing persists dimensions and updates canvas geometry without changing business inputs', () => {
+  assert.match(canvas, /className:'mov-flow-node-resize'/);
+  assert.match(canvas, /kind:'resize'/);
+  assert.match(canvas, /width:Math\.max\(180,Math\.min\(900,/);
+  assert.match(canvas, /height:Math\.max\(110,Math\.min\(1200,/);
+  assert.match(canvas, /position:\{\.\.\.node\.position,\s*width:/);
+  assert.match(canvas, /当前缩放比例/);
+});
+
+test('connected ports are visually marked and node editing is reachable in quick mode', () => {
+  assert.match(canvas, /data-connected':connectedInputs\.includes\(input\.id\)/);
+  assert.match(canvas, /data-connected':connectedOutputs\.includes\(output\.id\)/);
+  assert.match(canvas, /setSimpleMode\(false\);setProperties\(true\)/);
+});
+
 test('flow canvas render exceptions produce a recoverable panel instead of a blank workbench', () => {
   assert.match(client, /class WorkflowRenderBoundary extends ReactComponent/);
   assert.match(client, /流程画布暂时无法显示。/);
