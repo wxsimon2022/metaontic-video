@@ -10,7 +10,7 @@ export const WORKFLOW_TEMPLATES = [
 export function newNode(type: string, position: {x: number; y: number}, id: string = crypto.randomUUID()) {
   const definition = NODE_REGISTRY.get(type);
   if (!definition) throw Error('未知节点类型。');
-  return { id, name:definition.name, type, position, config:{ ...definition.defaultConfig } };
+  return { id, name:definition.name, type, position, config:{ ...definition.defaultConfig },...(type==='confirm'||Object.hasOwn(definition.configSchema,'style')?{overrides:[]}: {}) };
 }
 export function newWorkflow(name: string, templateId?: string, uuid: () => string = () => crypto.randomUUID()): WorkflowDefinition {
   const now = new Date().toISOString();
@@ -26,5 +26,5 @@ export function newWorkflow(name: string, templateId?: string, uuid: () => strin
       if (input) edges.push({ id:uuid(),source:source.id,sourceHandle:out.id,target:target.id,targetHandle:input.id });
     }
   }
-  return { id:uuid(), name, description:'',schemaVersion:1,revision:0,nodes,edges,viewport:{x:0,y:0,zoom:1},createdAt:now,updatedAt:now };
+  return { id:uuid(), name, description:'',schemaVersion:1,revision:0,nodes,edges,composites:[],globalSettings:{duration:15,ratio:'9:16',resolution:'720p',audio:true,style:''},viewport:{x:0,y:0,zoom:1},createdAt:now,updatedAt:now };
 }

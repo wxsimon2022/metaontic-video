@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { api } from './module-test-api.mjs';
 const { newWorkflow, newNode, WORKFLOW_TEMPLATES, parseDefinition, inspectGraph, portableDefinition,
-  makeRun, runWorkflow, createExecutionPlan, registerVideoWorkflow } = api;
+  makeRun, runWorkflow, createExecutionPlan, registerVideoWorkflow, workflowDependencySnapshot } = api;
 const input = (template='direct') => {
   const def=newWorkflow('测试',template);
   def.nodes.find(node=>node.type==='text').config.value='清晨的咖啡店';
@@ -30,6 +30,35 @@ test('新建工作流、模板、节点配置及 JSON 往返',()=>{
     if(image)image.config.url='https://example.com/sample.png';
     assert.equal(inspectGraph(parseDefinition(def)).issues.length,0);
   }
+});
+
+test('组合节点、全局参数与手动产物结构可持久化，展示布局变化不使依赖失效',async()=>{
+  const def=newWorkflow('AI 导演');
+  const text=newNode('text',{x:0,y:0});text.config.value='创作想法';
+  const nodes=['creative','script','storyboard','prompt'].map((type,index)=>newNode(type,{x:240+index*240,y:0}));
+  for(let i=0;i<nodes.length-1;i++){
+    const source=api.NODE_REGISTRY.get(nodes[i].type).outputPorts[0];
+    const input=api.NODE_REGISTRY.get(nodes[i+1].type).inputPorts.find(item=>item.dataType===source.dataType);
+    def.edges.push({id:randomUUID(),source:nodes[i].id,sourceHandle:source.id,target:nodes[i+1].id,targetHandle:input.id});
+  }
+  const textInput=api.NODE_REGISTRY.get('creative').inputPorts[0];
+  def.edges.unshift({id:randomUUID(),source:text.id,sourceHandle:'text',target:nodes[0].id,targetHandle:textInput.id});
+  def.nodes=[text,...nodes];def.composites=[{id:randomUUID(),type:'ai-director',name:'AI 导演',memberNodeIds:nodes.map(node=>node.id),position:{x:240,y:0},collapsed:true}];
+  nodes[1].draftText='人工修改对白';
+  const parsed=parseDefinition(JSON.parse(JSON.stringify(def)));
+  assert.equal(parsed.composites[0].collapsed,true);
+  assert.equal(parsed.nodes[2].draftText,'人工修改对白');
+  const before=workflowDependencySnapshot(parsed,[nodes[3].id]);
+  const viewOnly=structuredClone(parsed);viewOnly.nodes[0].position={x:900,y:700};viewOnly.nodes[0].name='展示名';viewOnly.composites[0].collapsed=false;
+  assert.deepEqual(workflowDependencySnapshot(viewOnly,[nodes[3].id]),before);
+  viewOnly.nodes[2].draftText='另一版本';
+  assert.notDeepEqual(workflowDependencySnapshot(viewOnly,[nodes[3].id]),before);
+  let modelCalls=0;
+  const run=makeRun(parsed,randomUUID());
+  await runWorkflow(run,{author:async(type)=>{modelCalls++;return {outputs:{[type]:`${type} result`}};},fingerprint:()=> 'stable'},async()=>{},()=>false);
+  assert.equal(modelCalls,3);
+  assert.equal(run.states[nodes[1].id].outputs.script,'人工修改对白');
+  assert.equal(run.states[nodes[1].id].manualOverride,true);
 });
 
 test('拒绝无效端口、重复连接、循环、路径、未知配置和非法标识',()=>{
@@ -70,12 +99,14 @@ test('四种运行模式只计划依赖范围内节点，单节点与从此运�
   assert.ok(!toConfirm.plannedNodeIds.includes(extra.id));
   assert.throws(()=>createExecutionPlan(def,randomUUID(),'RUN_NODE',generate.id),/上游结果缺失/);
   const prior=makeRun(def,randomUUID());
-  for(const node of def.nodes.filter(item=>[text.id,confirm.id].includes(item.id)))prior.states[node.id]={status:'SUCCEEDED',outputs:{text:'完成'},inputFingerprint:'valid'};
+  for(const node of def.nodes.filter(item=>[text.id,confirm.id].includes(item.id)))prior.states[node.id]={status:'SUCCEEDED',outputs:node.type==='confirm'?{approval:{approved:true}}:{text:'完成'},inputFingerprint:'valid'};
   const runNode=createExecutionPlan(def,randomUUID(),'RUN_NODE',generate.id,prior);
   assert.deepEqual(runNode.plannedNodeIds,[generate.id]);
   const fromText=createExecutionPlan(def,randomUUID(),'RUN_FROM_NODE',text.id,prior);
   assert.ok(fromText.plannedNodeIds.includes(output.id));
   assert.ok(fromText.plannedNodeIds.includes(extra.id));
+  const unrelatedInvalid=newNode('image',{x:900,y:300});def.nodes.push(unrelatedInvalid);
+  assert.ok(createExecutionPlan(def,randomUUID(),'RUN_TO_NODE',confirm.id).plannedNodeIds.includes(confirm.id),'unrelated unconfigured media nodes do not block a targeted run');
 });
 
 test('输入指纹忽略密钥及展示/画布字段，变化模型会失效',()=>{

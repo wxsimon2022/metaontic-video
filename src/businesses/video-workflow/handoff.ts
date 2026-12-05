@@ -8,7 +8,7 @@ import { resolveBaseUrl, resolveModel, snapshotConfig, imageConfig, isVolcengine
 import { IMAGE_MODEL, resolveImageModel } from '../video-generation/connection-defaults.js';
 import { sessionOwner } from '../video-generation/workflow/project.repository.js';
 import { completeWorkflowDelivery, nodeInputs, WorkflowError, type WorkflowRun } from './executor.js';
-import { isId } from './definition.js';
+import { isId, workflowDependencySnapshot } from './definition.js';
 
 export const workflowRoot = () => path.join(dshHome(),DATA_DIR,'workflows-v1');
 export const imageModel = (config: any) => resolveImageModel(imageConfig(config).imageModel || IMAGE_MODEL);
@@ -84,9 +84,10 @@ const bindingOf=async(root:string,exec:any)=>{
   try {owner=sessionOwner(exec);} catch {return null;}
   return await readJson<Binding>(ownerFile(root,owner),null);
 };
-async function currentWorkflow(run:WorkflowRun,root:string){
-  const current=await readJson<{revision:number}>(path.join(root,'definitions',run.workflowId+'.json'),null);
-  if(current?.revision!==run.workflowRevision)throw new WorkflowError('工作流已变更，不能启动此运行的新付费任务。');
+async function currentWorkflow(run:WorkflowRun,root:string,nodeId:string){
+  const current=await readJson<WorkflowRun['workflow']>(path.join(root,'definitions',run.workflowId+'.json'),null);
+  if(!current||operationDigest(workflowDependencySnapshot(current,[nodeId]))!==operationDigest(workflowDependencySnapshot(run.workflow,[nodeId])))
+    throw new WorkflowError('当前节点或其上游内容已变化，不能启动新的付费任务。');
 }
 
 export function workflowClaimTool(config:any,root=workflowRoot()){
@@ -107,7 +108,7 @@ export function workflowClaimTool(config:any,root=workflowRoot()){
         const handoff=run?.handoffs?.[ref.nodeId];
         if(!run||run.stopped||handoff?.ticket!==ticket||run.states[ref.nodeId]?.status!=='WAITING_HOST'||handoff.owner&&handoff.owner!==owner)
           throw new WorkflowError('画布请求已停止、已使用，或已关联另一会话。');
-        await currentWorkflow(run,root);
+        await currentWorkflow(run,root,ref.nodeId);
         const approval=requireApproval(run,ref.nodeId,config);
         await lockWorkflowFile(ownerFile(root,owner),async()=>{
           const existing=await bindingOf(root,exec);
@@ -187,7 +188,7 @@ export function withWorkflowMedia<T extends MediaTool>(tool:T,config:any,root=wo
         !resuming&&(state.status!=='WAITING_HOST'||state.outputs?.taskId||args?.resume))
         throw new WorkflowError('已有或不确定的原任务必须先核对，不重新提交。');
       const approval=requireApproval(run,link.nodeId,config);
-      if(!resuming){await currentWorkflow(run,root);checkExactRequest(tool.name,args,approval);}
+      if(!resuming){await currentWorkflow(run,root,link.nodeId);checkExactRequest(tool.name,args,approval);}
       handoff.callId=exec.callId;
       if(args.projectId)handoff.projectId ||= args.projectId;
       handoff.submissionUnknown=true;

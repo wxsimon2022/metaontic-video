@@ -13,7 +13,7 @@ import { resolveModel, resolveTextModel, snapshotConfig, resolveApiKey, assertCo
 import { modelMaxSeconds } from '../video-generation/workflow/planning.js';
 import { estimateSegmentCosts } from '../video-generation/tools/video-estimate.js';
 import { taskTool } from '../video-generation/tools/video-status.js';
-import { WORKFLOW_PATH, NODE_REGISTRY, inspectGraph, isId, parseDefinition, type WorkflowDefinition } from './definition.js';
+import { WORKFLOW_PATH, NODE_REGISTRY, inspectGraph, isId, parseDefinition, workflowDependencySnapshot, type WorkflowDefinition } from './definition.js';
 import { lockWorkflowFile, imageModel, imageModelFingerprint, mediaModelFingerprint, safeEndpoint, writeWorkflowTicket, workflowRoot } from './handoff.js';
 import { makeRun, nodeInputs, runWorkflow, WorkflowError, type ExecutionMode, type WorkflowRun } from './executor.js';
 
@@ -26,6 +26,7 @@ const roles = {
 const missing = () => { throw new WorkflowError('工作流或运行记录不存在。'); };
 const conflict = () => { throw new WorkflowError('工作流已在其他窗口修改，请重新打开。'); };
 const LIMIT = 512 * 1024;
+const executionScope=(definition:WorkflowDefinition,targetIds:string[])=>operationDigest(workflowDependencySnapshot(definition,targetIds));
 
 export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflowRoot()) {
   const router = ctx.get?.('connection')?.fetch;
@@ -217,7 +218,7 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
             for(const item of inspectGraph(def,false).order.map(id=>def.nodes.find(node=>node.id===id)!)){
               const old=previous.states[item.id],state=run.states[item.id];
               if(state?.sourceRunId){
-                const expected=operationDigest({executorVersion:2,version:NODE_REGISTRY.get(item.type).version,type:item.type,settings:item.config,input:nodeInputs(run,item.id),
+                const expected=operationDigest({executorVersion:2,version:NODE_REGISTRY.get(item.type).version,type:item.type,settings:{...item.config,...(item.draftText!==undefined?{draftText:item.draftText}:{})},input:nodeInputs(run,item.id),
                   model:resolveTextModel(textConfig(config)),endpoint:safeEndpoint(textConfig(config)),promptVersion:roles[item.type]?.rules||null});
                 let valid=Boolean(old?.inputFingerprint&&old.inputFingerprint===expected&&old.outputs);
                 const outputs=old.outputReferences||old.outputs;const paths:string[]=[];
@@ -246,7 +247,7 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
             const run=await readJson<WorkflowRun>(target,null)||missing();
             const node=run.workflow.nodes.find(node=>node.id===input.nodeId&&['generate','generate-image'].includes(node.type));
             const latest=await readJson<WorkflowDefinition>(file('definitions',run.workflowId),null);
-            if(!node||run.stopped||latest?.revision!==run.workflowRevision||run.states[node.id]?.status!=='WAITING_HOST'||
+            if(!node||run.stopped||!latest||executionScope(latest,[node.id])!==executionScope(run.workflow,[node.id])||run.states[node.id]?.status!=='WAITING_HOST'||
                 run.states[node.id].outputs?.taskId||run.handoffs?.[node.id]?.owner)throw new WorkflowError('该节点已关联任务或工作流已变更。');
             run.handoffs ||= {};
             const ticket=run.handoffs[node.id]?.ticket||randomUUID();
@@ -261,7 +262,7 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
           const run=await readJson<WorkflowRun>(target,null)||missing();
           const latest=await readJson<WorkflowDefinition>(file('definitions',run.workflowId),null);
           const planned=new Set(run.plan?.plannedNodeIds||[]);
-          if(run.stopped||latest?.revision!==run.workflowRevision||!Object.values(run.states).some(row=>row.status==='PENDING')||
+          if(run.stopped||!latest||executionScope(latest,run.plan?.plannedNodeIds||[])!==executionScope(run.workflow,run.plan?.plannedNodeIds||[])||!Object.values(run.states).some(row=>row.status==='PENDING')||
               Object.entries(run.states).some(([id,row])=>planned.has(id)&&!['SUCCEEDED','REUSED','PENDING'].includes(row.status)))throw new WorkflowError('该运行当前无法继续。');
           await startWorker(run,target,async()=>{
             const current=await readJson<WorkflowRun>(target,null);
@@ -295,7 +296,7 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
               const node=run.workflow.nodes.find(item=>item.id===input.nodeId);
               if(run.stopped||!state||!node) throw new WorkflowError('当前运行不可继续。');
               const latest=await readJson<WorkflowDefinition>(file('definitions',run.workflowId),null);
-              if(input.action!=='recordTask'&&latest?.revision!==run.workflowRevision) throw new WorkflowError('工作流已修改，请运行最新版本。');
+              if(input.action!=='recordTask'&&(!latest||executionScope(latest,[node.id])!==executionScope(run.workflow,[node.id]))) throw new WorkflowError('当前节点或其上游内容已变化，请重新运行。');
               if(input.action==='confirm'&&state.status==='WAITING_CONFIRMATION'&&state.outputs?.approval&&!state.outputs.needsImageReview){
                 if(input.approved!==true) {state.status='CANCELLED';run.stopped=true;}
                 else {

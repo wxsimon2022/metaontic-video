@@ -2,9 +2,11 @@ export const WORKFLOW_PATH = '/metaontic-video/workflows-v1';
 export const TYPES = ['TEXT', 'IMAGE_ASSET', 'VIDEO_ASSET', 'CREATIVE_PLAN', 'SCRIPT', 'STORYBOARD', 'VIDEO_PROMPT', 'GENERATION_CONFIG', 'CONFIRMATION', 'VIDEO_TASK', 'VIDEO_ARTIFACT'] as const;
 type DataType = typeof TYPES[number];
 type ConfigValue = string | number | boolean;
-export type WorkflowNode = { id: string; type: string; name: string; position: { x: number; y: number }; config: Record<string, ConfigValue> };
+export type WorkflowNode = { id: string; type: string; name: string; position: { x: number; y: number }; config: Record<string, ConfigValue>; draftText?:string; overrides?:string[] };
 export type WorkflowEdge = { id: string; source: string; sourceHandle: string; target: string; targetHandle: string };
-export type WorkflowDefinition = { id: string; name: string; description: string; schemaVersion: 1; revision: number; nodes: WorkflowNode[]; edges: WorkflowEdge[]; viewport: { x: number; y: number; zoom: number }; createdAt: string; updatedAt: string };
+export type WorkflowComposite = {id:string;type:'ai-director';name:string;memberNodeIds:string[];position:{x:number;y:number};collapsed:boolean};
+export type WorkflowGlobalSettings = {duration:number;ratio:'16:9'|'9:16';resolution:'480p'|'720p';audio:boolean;style:string};
+export type WorkflowDefinition = { id: string; name: string; description: string; schemaVersion: 1; revision: number; nodes: WorkflowNode[]; edges: WorkflowEdge[]; viewport: { x: number; y: number; zoom: number }; createdAt: string; updatedAt: string; composites?:WorkflowComposite[];globalSettings?:WorkflowGlobalSettings };
 type Port = { id: string; name: string; dataType: DataType; required: boolean; multiple: boolean };
 type Field = { kind: 'text' | 'textarea' | 'number' | 'boolean' | 'select' | 'url' | 'asset'; label: string; required?: boolean; options?: string[]; min?: number; max?: number };
 export type NodeDefinition = {
@@ -36,8 +38,8 @@ const generationFields = {
 };
 export const NODE_REGISTRY = new Map([
   node('text', '文本输入', '输入', '填写创作想法或完整提示词', [], [text], { value: field('textarea', '创作想法或完整提示词', { required: true }) }, { value: '' }, 'local', 'file'),
-  node('image', '图片输入', '输入', '引用可访问的 HTTPS 图片', [], [image], { url: field('url', '图片地址'), asset: field('asset', '工作区图片') }, { url: '', asset: '' }, 'local', 'image'),
-  node('video', '视频输入', '输入', '引用可访问的 HTTPS 参考视频', [], [video], { url: field('url', '视频地址'), asset: field('asset', '工作区视频') }, { url: '', asset: '' }, 'local', 'video'),
+  node('image', '图片输入', '输入', '引用可访问的 HTTPS 图片', [], [image], { url: field('url', '图片地址'), asset: field('asset', '工作区图片'),purpose:field('select','参考用途',{options:['人物','场景','商品','动作','视觉风格']}) }, { url: '', asset: '',purpose:'视觉风格' }, 'local', 'image'),
+  node('video', '视频输入', '输入', '引用可访问的 HTTPS 参考视频', [], [video], { url: field('url', '视频地址'), asset: field('asset', '工作区视频'),purpose:field('select','参考用途',{options:['人物','场景','商品','动作','视觉风格']}) }, { url: '', asset: '',purpose:'动作' }, 'local', 'video'),
   node('creative', '创意增强', 'AI 创作', '使用专业创意规则完善原始想法', [text], [creative], agentFields, agentDefaults, 'text', 'spark'),
   node('script', '剧本生成', 'AI 创作', '根据创意方案撰写剧本', [creative], [script], agentFields, agentDefaults, 'text', 'file'),
   node('storyboard', '分镜设计', 'AI 创作', '将剧本组织为镜头和动作', [script], [storyboard], agentFields, agentDefaults, 'text', 'image'),
@@ -64,7 +66,7 @@ export function safeMediaUrl(value: string) {
   } catch { return false; }
 }
 export function parseDefinition(value: unknown): WorkflowDefinition {
-  if (!object(value) || !keys(value, ['id','name','description','schemaVersion','revision','nodes','edges','viewport','createdAt','updatedAt']) ||
+  if (!object(value) || !keys(value, ['id','name','description','schemaVersion','revision','nodes','edges','viewport','createdAt','updatedAt','composites','globalSettings']) ||
       !isId(value.id) || !str(value.name, 120) || !value.name.trim() || !str(value.description, 2000) || value.schemaVersion !== 1 ||
       !Number.isSafeInteger(value.revision) || value.revision < 0 || !date(value.createdAt) || !date(value.updatedAt) ||
       !Array.isArray(value.nodes) || value.nodes.length > 100 || !Array.isArray(value.edges) || value.edges.length > 200 ||
@@ -72,11 +74,13 @@ export function parseDefinition(value: unknown): WorkflowDefinition {
       !bound(value.viewport.zoom) || value.viewport.zoom < .2 || value.viewport.zoom > 3) throw Error('工作流结构或版本无效。');
   const nodeIds = new Set();
   for (const row of value.nodes) {
-    if (!object(row) || !keys(row, ['id','type','name','position','config']) || !isId(row.id) || nodeIds.has(row.id) || !str(row.name,120) ||
+    if (!object(row) || !keys(row, ['id','type','name','position','config','draftText','overrides']) || !isId(row.id) || nodeIds.has(row.id) || !str(row.name,120) ||
         !object(row.position) || !keys(row.position,['x','y']) || !bound(row.position.x) || !bound(row.position.y) || !object(row.config)) throw Error('存在无效或重复的节点。');
     nodeIds.add(row.id);
     const type = NODE_REGISTRY.get(row.type);
     if (!type || !keys(row.config, Object.keys(type.configSchema))) throw Error(`节点「${row.name}」的类型或配置字段无效。`);
+    if(row.draftText!==undefined&&(!['creative','script','storyboard','prompt'].includes(row.type)||!str(row.draftText,16000)))throw Error(`节点「${row.name}」的手动稿无效。`);
+    if(row.overrides!==undefined&&(!Array.isArray(row.overrides)||row.overrides.some((field:any)=>typeof field!=='string'||!Object.hasOwn(type.configSchema,field))))throw Error(`节点「${row.name}」的全局参数覆盖无效。`);
     for (const [id, entry] of Object.entries(row.config)) {
       const spec = type.configSchema[id];
       const valid = spec.kind === 'boolean' ? typeof entry === 'boolean' :
@@ -86,13 +90,28 @@ export function parseDefinition(value: unknown): WorkflowDefinition {
       if (!valid) throw Error(`节点「${row.name}」的「${spec.label}」无效。`);
     }
   }
+  const composites=value.composites??[];
+  if(!Array.isArray(composites)||composites.length>20)throw Error('组合节点结构无效。');
+  const compositeIds=new Set<string>(),members=new Set<string>();
+  for(const group of composites){
+    if(!object(group)||!keys(group,['id','type','name','memberNodeIds','position','collapsed'])||!isId(group.id)||nodeIds.has(group.id)||compositeIds.has(group.id)||
+      group.type!=='ai-director'||!str(group.name,120)||!Array.isArray(group.memberNodeIds)||group.memberNodeIds.length<2||group.memberNodeIds.length>12||
+      !object(group.position)||!keys(group.position,['x','y'])||!bound(group.position.x)||!bound(group.position.y)||typeof group.collapsed!=='boolean')throw Error('组合节点结构无效。');
+    compositeIds.add(group.id);
+    for(const id of group.memberNodeIds){if(!isId(id)||!nodeIds.has(id)||members.has(id))throw Error('组合节点引用了无效或重复的内部节点。');members.add(id);}
+    const types=group.memberNodeIds.map((id:string)=>value.nodes.find((item:any)=>item.id===id)?.type);
+    if(!['creative','script','storyboard','prompt'].every(type=>types.includes(type)))throw Error('AI 导演组合需要创意、剧本、分镜和提示词真实节点。');
+  }
+  const globalSettings=value.globalSettings??{duration:15,ratio:'9:16',resolution:'720p',audio:true,style:''};
+  if(!object(globalSettings)||!keys(globalSettings,['duration','ratio','resolution','audio','style'])||!Number.isInteger(globalSettings.duration)||globalSettings.duration<4||globalSettings.duration>30||
+    !['16:9','9:16'].includes(globalSettings.ratio)||!['480p','720p'].includes(globalSettings.resolution)||typeof globalSettings.audio!=='boolean'||!str(globalSettings.style,2000))throw Error('全局创作参数无效。');
   const edgeIds = new Set();
   for (const edge of value.edges) {
     if (!object(edge) || !keys(edge,['id','source','sourceHandle','target','targetHandle']) ||
         ![edge.id,edge.source,edge.sourceHandle,edge.target,edge.targetHandle].every(isId) || edgeIds.has(edge.id)) throw Error('存在无效或重复的连接。');
     edgeIds.add(edge.id);
   }
-  const workflow = value as WorkflowDefinition;
+  const workflow = {...value,composites,globalSettings} as WorkflowDefinition;
   const graph = inspectGraph(workflow, false);
   if (graph.issues.length) throw Error(graph.issues[0].message);
   return workflow;
@@ -142,4 +161,12 @@ export function inspectGraph(workflow: WorkflowDefinition, run = true) {
 
 export function portableDefinition(workflow: WorkflowDefinition): WorkflowDefinition {
   return {...workflow,nodes:workflow.nodes.map(node=>node.config.asset?{...node,config:{...node.config,asset:''}}:node)};
+}
+
+/** Stable dependency snapshot used to decide whether display-only edits should invalidate approval. */
+export function workflowDependencySnapshot(workflow:WorkflowDefinition,targetIds:string[]){
+  const ids=new Set(targetIds),todo=[...targetIds];
+  while(todo.length){const target=todo.pop()!;for(const edge of workflow.edges)if(edge.target===target&&!ids.has(edge.source)){ids.add(edge.source);todo.push(edge.source);}}
+  return {nodes:workflow.nodes.filter(node=>ids.has(node.id)).map(({id,type,config,draftText})=>({id,type,config,draftText})).sort((a,b)=>a.id.localeCompare(b.id)),
+    edges:workflow.edges.filter(edge=>ids.has(edge.source)&&ids.has(edge.target)).map(edge=>[edge.source,edge.sourceHandle,edge.target,edge.targetHandle]).sort()};
 }
