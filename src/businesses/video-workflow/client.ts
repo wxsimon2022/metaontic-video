@@ -254,6 +254,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const spacePressed=React.useRef(false);
     const nodeClipboard=React.useRef(null as {nodes:WorkflowNode[];edges:WorkflowEdge[]}|null);
     const nodeHandlers=React.useRef({});
+    const keyboardHandlers=React.useRef(null as Record<string,((event:any)=>void)>|null);
     const latestDoc=React.useRef(doc);
     latestDoc.current=doc;
     const savedRef=React.useRef(saved);
@@ -316,6 +317,13 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       },650);
     };
     React.useEffect(()=>()=>clearTimeout(autosaveTimer.current),[]);
+    React.useEffect(()=>{if(pickerOpen)nodeSearch.current?.focus();},[pickerOpen]);
+    React.useEffect(()=>{
+      const dispatch=(name:string)=>(event:any)=>keyboardHandlers.current?.[name]?.(event);
+      const keydown=dispatch('keydown'),keyup=dispatch('keyup'),blur=dispatch('blur'),paste=dispatch('paste');
+      window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);window.addEventListener('blur',blur);window.addEventListener('paste',paste);
+      return()=>{window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);window.removeEventListener('paste',paste);};
+    },[]);
     const recordChange=(previous:WorkflowDefinition,next:WorkflowDefinition)=>{
       setPast((items:WorkflowDefinition[])=>[...items.slice(-49),previous]);setFuture([]);latestDoc.current=next;setDoc(next);setIssue('');setNotice('自动保存待处理…');scheduleAutosave();
     };
@@ -563,7 +571,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     };
     const importControl=h('input',{hidden:true,type:'file',accept:'.json,application/json',ref:picker,onChange:importFile});
     const errors=issue?h('p',{className:'mov-flow-error',role:'alert'},issue):null;
-    if(!doc)return h('section',{className:'mov-flow'},[
+    if(!doc){keyboardHandlers.current=null;return h('section',{className:'mov-flow'},[
       h('style',null,style),importControl,h('h2',null,'流程画布'),
       h('div',{className:'mov-flow-actions'},[button('新建工作流',()=>create('未命名工作流'),{disabled:busy}),button('导入 JSON',()=>picker.current?.click(),{disabled:busy})]),
       h('h3',null,'从模板创建'),h('div',{className:'mov-flow-actions'},WORKFLOW_TEMPLATES.map(item=>button(item.name,()=>create(item.name,item.id),{key:item.id,disabled:busy}))),
@@ -576,7 +584,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
           button('删除',()=>{if(window.confirm(`删除「${item.name}」？历史运行将保留。`))void command(async()=>{await request('delete',{id:item.id,revision:item.revision});await refresh();});},{disabled:busy}),
         ])])),
       ),
-    ]);
+    ]);}
 
     if(snapshotOnly&&run)return h('section',{className:'mov-flow'},[
       h('style',null,style),h('h2',null,`${run.workflow.name} · 历史运行快照`),
@@ -601,7 +609,6 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       const rect=board.current.getBoundingClientRect();setPickerAt({world:point(clientX,clientY),screen:{x:Math.max(8,Math.min(rect.width-288,clientX-rect.left)),y:Math.max(8,Math.min(rect.height-80,clientY-rect.top))}});
       setPendingConnection(connection||null);setPickerQuery('');setPickerIndex(0);setPickerOpen(true);setContextMenu(null);
     };
-    React.useEffect(()=>{if(pickerOpen)nodeSearch.current?.focus();},[pickerOpen]);
     const fit=()=>{
       if(!doc.nodes.length)return;
       const xs=doc.nodes.map(node=>node.position.x),ys=doc.nodes.map(node=>node.position.y);
@@ -662,8 +669,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         const ratio=nextZoom/currentView.zoom;changeViewport({zoom:nextZoom,x:cx-(cx-currentView.x)*ratio,y:cy-(cy-currentView.y)*ratio});
       }else changeViewport({...currentView,x:currentView.x-(event.shiftKey?event.deltaY:event.deltaX),y:currentView.y-(event.shiftKey?0:event.deltaY)});
     };
-    React.useEffect(()=>{
-      const keydown=(event:KeyboardEvent)=>{
+    const keydown=(event:KeyboardEvent)=>{
         if(!document.activeElement?.closest?.('.mov-flow')||editableTarget(event.target)||event.isComposing)return;
         const modifier=event.metaKey||event.ctrlKey,key=event.key.toLowerCase();
         if(event.key===' '&&!modifier&&!(event.target as HTMLElement)?.closest?.('button,a,[role="button"]')){spacePressed.current=true;event.preventDefault();return;}
@@ -675,20 +681,18 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         if(modifier&&key==='v'&&nodeClipboard.current){event.preventDefault();pasteNodes();return;}
         if(modifier&&key==='a'){event.preventDefault();setSelected(doc.nodes.map(node=>node.id));return;}
         if(event.key==='Delete'||event.key==='Backspace'){if(selected.length){event.preventDefault();remove();}}
-      };
-      const keyup=(event:KeyboardEvent)=>{if(event.key===' ')spacePressed.current=false;};
-      const blur=()=>{spacePressed.current=false;};
-      const paste=(event:ClipboardEvent)=>{
+    };
+    const keyup=(event:KeyboardEvent)=>{if(event.key===' ')spacePressed.current=false;};
+    const blur=()=>{spacePressed.current=false;};
+    const paste=(event:ClipboardEvent)=>{
         if(!document.activeElement?.closest?.('.mov-flow')||editableTarget(event.target))return;
         const file=(Array.from(event.clipboardData?.items||[]) as DataTransferItem[]).map(item=>item.getAsFile()).find((item):item is File=>Boolean(item));
         if(file){event.preventDefault();void addDroppedFile(file,{x:40+(doc.nodes.length%4)*250,y:55+Math.floor(doc.nodes.length/4)*170});return;}
         const text=event.clipboardData?.getData('text/plain')?.trim();if(!text)return;
         event.preventDefault();const node=newNode('text',{x:40+(doc.nodes.length%4)*250,y:55+Math.floor(doc.nodes.length/4)*170});node.config.value=text;
         change({...doc,nodes:[...doc.nodes,node]});setSelected([node.id]);
-      };
-      window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);window.addEventListener('blur',blur);window.addEventListener('paste',paste);
-      return()=>{window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);window.removeEventListener('paste',paste);};
-    },[doc,selected,past,future,pickerOpen,contextMenu]);
+    };
+    keyboardHandlers.current={keydown,keyup,blur,paste};
     const layout=()=>{
       const columns=new Map();
       for(const id of inspectGraph(doc,false).order){

@@ -141,6 +141,18 @@ export function createVideoClient(require) {
         settings.register({ id: 'video', namespace: PLUGIN_PACKAGE, locale: NS, Page });
         // 面板组件要用当前配置快照与界面字典（form/t 在 apply 里才有），所以在这里构造。
         let loadWorkflow: Promise<any> | undefined;
+        class WorkflowRenderBoundary extends React.Component<any,any> {
+          state={error:false,attempt:0};
+          static getDerivedStateFromError(){return {error:true};}
+          render(){
+            if(this.state.error)return h('section',{role:'alert','aria-label':t('workflowNav'),style:{padding:24}},[
+              h('strong',null,'流程画布暂时无法显示。'),
+              h('p',null,'工作流保存在本机。可以重试打开画布，已有工作流和生成结果不会因此删除。'),
+              h('button',{type:'button',className:'mov-wb-button',onClick:()=>this.setState(state=>({error:false,attempt:state.attempt+1}))},'重试'),
+            ]);
+            return h(this.props.component,{...this.props.componentProps,key:this.state.attempt});
+          }
+        }
         function WorkflowView(props: any) {
           const [component, setComponent] = React.useState(null);
           const [failed, setFailed] = React.useState(false);
@@ -154,7 +166,7 @@ export function createVideoClient(require) {
             });
             return () => { active = false; };
           }, []);
-          return component ? h(component, props) : h('p', { role: 'status' }, t(failed ? 'panelPreviewUnavailable' : 'panelPreviewLoading'));
+          return component ? h(WorkflowRenderBoundary,{component,componentProps:props}) : h('p', { role: 'status' }, t(failed ? 'panelPreviewUnavailable' : 'panelPreviewLoading'));
         }
         const { PanelIcon, VideoPanel } = createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG: iconMark, ProjectWorkbench, videoExecutionSource, WorkflowView,
           templateCovers: { drama:dramaCover, product:productCover, documentary:documentaryCover, presenter:presenterCover, scenery:sceneryCover, free:freeCover }, });
