@@ -4,9 +4,9 @@
 
 | 指标 | 优化前 | 优化后 | 证据/状态 |
 |---|---:|---:|---|
-| 白屏和首次进入回归用例 | 0 | 3 个 UI 源码契约测试 | `tests/video-workflow-ui.test.mjs` |
+| 画布体验回归用例 | 0 | 4 个 UI 源码契约测试 | `tests/video-workflow-ui.test.mjs` |
 | 首次进入创作选择 | 通用新建/导入/6 个模板 | 4 个按目标命名入口，其他方式折叠 | 自动化检查；尚未在桌面插件窗口观察 |
-| 定向测试 | — | 20/20 通过 | Workflow、客户端启动及新增 UI 回归测试 |
+| 定向测试 | — | 21/21 通过 | Workflow、客户端启动及新增 UI 回归测试 |
 | TypeScript 类型检查 | — | 通过 | `npm run typecheck` |
 | 活动视频任务 | — | 0 | `node scripts/check-active-video.mjs` |
 | 文生视频操作次数 | 未测 | 未测 | 修复后 Harness 实机路径未完成 |
@@ -15,4 +15,4 @@
 | 首屏加载与节点交互响应 | 未测 | 未测 | 未采集性能时间线 |
 | 模型调用/付费任务 | 0 | 0 | 本轮未发起创作任务 |
 
-全量测试：968 项通过（`node --test --test-reporter=dot tests/*.test.mjs`，退出码 0）。
+全量测试：969 项通过（`node --test --test-reporter=dot tests/*.test.mjs`，退出码 0）。

@@ -22,6 +22,17 @@ test('first-time entry offers creation goals without asking users to choose a wo
   assert.match(emptyState, /继续之前的创作/);
 });
 
+test('quick mode distinguishes preparing steps from starting generation and uses creator-facing labels', () => {
+  assert.match(canvas, /准备创作步骤/);
+  assert.match(canvas, /点击后只会添加步骤，不会调用模型或产生费用/);
+  assert.doesNotMatch(canvas, /button\('添加到画布'/);
+  assert.match(canvas, /切换到自由编排/);
+  assert.match(canvas, /当前为快速创作，切换到自由编排/);
+  assert.match(canvas, /默认创作设置/);
+  assert.match(canvas, /内容已修改，需要更新/);
+  assert.match(canvas, /视频描述（也可以使用上一步的创作内容）/);
+});
+
 test('flow canvas render exceptions produce a recoverable panel instead of a blank workbench', () => {
   assert.match(client, /class WorkflowRenderBoundary extends ReactComponent/);
   assert.match(client, /流程画布暂时无法显示。/);
