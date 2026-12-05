@@ -2,7 +2,7 @@ export const WORKFLOW_PATH = '/metaontic-video/workflows-v1';
 export const TYPES = ['TEXT', 'IMAGE_ASSET', 'VIDEO_ASSET', 'CREATIVE_PLAN', 'SCRIPT', 'STORYBOARD', 'VIDEO_PROMPT', 'GENERATION_CONFIG', 'CONFIRMATION', 'VIDEO_TASK', 'VIDEO_ARTIFACT'] as const;
 type DataType = typeof TYPES[number];
 type ConfigValue = string | number | boolean;
-export type WorkflowNode = { id: string; type: string; name: string; position: { x: number; y: number }; config: Record<string, ConfigValue>; draftText?:string; overrides?:string[];inputSources?:Record<string,'auto'|'manual'>;fixedInputs?:Record<string,string> };
+export type WorkflowNode = { id: string; type: string; name: string; position: { x: number; y: number; width?:number; height?:number }; config: Record<string, ConfigValue>; draftText?:string; overrides?:string[];inputSources?:Record<string,'auto'|'manual'>;fixedInputs?:Record<string,string> };
 export type WorkflowEdge = { id: string; source: string; sourceHandle: string; target: string; targetHandle: string };
 export type WorkflowComposite = {id:string;type:'ai-director';name:string;memberNodeIds:string[];position:{x:number;y:number};collapsed:boolean};
 export type WorkflowGlobalSettings = {duration:number;ratio:'16:9'|'9:16';resolution:'480p'|'720p';audio:boolean;style:string};
@@ -77,7 +77,9 @@ export function parseDefinition(value: unknown): WorkflowDefinition {
   const nodeIds = new Set();
   for (const row of value.nodes) {
     if (!object(row) || !keys(row, ['id','type','name','position','config','draftText','overrides','inputSources','fixedInputs']) || !isId(row.id) || nodeIds.has(row.id) || !str(row.name,120) ||
-        !object(row.position) || !keys(row.position,['x','y']) || !bound(row.position.x) || !bound(row.position.y) || !object(row.config)) throw Error('存在无效或重复的节点。');
+        !object(row.position) || !keys(row.position,['x','y','width','height']) || !bound(row.position.x) || !bound(row.position.y) ||
+        row.position.width!==undefined&&(!Number.isFinite(row.position.width)||row.position.width<180||row.position.width>900)||
+        row.position.height!==undefined&&(!Number.isFinite(row.position.height)||row.position.height<110||row.position.height>1200)||!object(row.config)) throw Error('存在无效或重复的节点。');
     nodeIds.add(row.id);
     const type = NODE_REGISTRY.get(row.type);
     if (!type || !keys(row.config, Object.keys(type.configSchema))) throw Error(`节点「${row.name}」的类型或配置字段无效。`);

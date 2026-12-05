@@ -22,15 +22,60 @@ test('first-time entry offers creation goals without asking users to choose a wo
   assert.match(emptyState, /继续之前的创作/);
 });
 
-test('quick mode distinguishes preparing steps from starting generation and uses creator-facing labels', () => {
-  assert.match(canvas, /准备创作步骤/);
-  assert.match(canvas, /点击后只会添加步骤，不会调用模型或产生费用/);
-  assert.doesNotMatch(canvas, /button\('添加到画布'/);
+test('first-time creation cards wrap their text and stay within narrow host panels', () => {
+  assert.match(canvas, /\.mov-flow \.mov-flow-start-card\.mov-wb-button\{display:grid!important/);
+  assert.match(canvas, /white-space:normal!important/);
+  assert.match(canvas, /grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,230px\),1fr\)\)/);
+  assert.match(canvas, /\.mov-flow>\*\{min-width:0;max-width:100%\}/);
+});
+
+test('quick and advanced modes share the same canvas, with ports hidden in quick mode', () => {
+  assert.match(canvas, /className:'mov-flow-board','data-quick':simpleMode/);
+  assert.match(canvas, /mov-flow-node\[data-quick=true\] \.mov-flow-ports\{display:none\}/);
+  assert.match(canvas, /const businessTools=\[/);
+  assert.match(canvas, /pendingConnection\?registryCandidates:simpleMode\?businessTools:registryCandidates/);
   assert.match(canvas, /切换到自由编排/);
   assert.match(canvas, /当前为快速创作，切换到自由编排/);
   assert.match(canvas, /默认创作设置/);
   assert.match(canvas, /内容已修改，需要更新/);
   assert.match(canvas, /视频描述（也可以使用上一步的创作内容）/);
+});
+
+test('Spotlight opens from Space, slash, and the existing platform shortcut', () => {
+  assert.match(canvas, /event\.key===' '\&\&spacePressed\.current/);
+  assert.match(canvas, /event\.key==='\/'\&\&!modifier/);
+  assert.match(canvas, /if\(modifier\&\&key==='k'\)/);
+});
+
+test('quick mode runs required upstream steps once and keeps regeneration local', () => {
+  assert.match(canvas, /simpleMode\&\&!hasResult\?startMode\('RUN_TO_NODE',nodeId,true\):startMode\('RUN_NODE',nodeId,false\)/);
+  assert.match(canvas, /button\('运行流程'/);
+  assert.match(canvas, /生成视频/);
+});
+
+test('canvas wires and ports visually identify supported data types', () => {
+  assert.match(canvas, /path\[data-type="TEXT"\]/);
+  assert.match(canvas, /path\[data-type="IMAGE_ASSET"\]/);
+  assert.match(canvas, /path\[data-type="VIDEO_ASSET"\]/);
+  assert.match(canvas, /'data-type':output\.dataType/);
+});
+
+test('canvas exposes select, pan, text, and media import tools without opening persistent panels', () => {
+  for (const label of ['选择和框选工具', '平移画布工具', '导入图片或视频素材', '添加文本节点']) assert.ok(canvas.includes(label));
+  assert.match(canvas, /multiple:true,accept:'image\/\*,video\/mp4,video\/quicktime,video\/webm'/);
+  assert.match(canvas, /nodes:\[\.\.\.base\.nodes,\.\.\.nodes\]/);
+  assert.match(canvas, /edges:\[\.\.\.base\.edges,\.\.\.edges\]/);
+});
+
+test('canvas selection and pan tools use distinct pointer gestures', () => {
+  assert.match(canvas, /const panMode=spacePressed\.current\|\|canvasTool==='pan'/);
+  assert.match(canvas, /event\.shiftKey\|\|canvasTool==='select'/);
+  assert.match(canvas, /button\('创作工具',\(\)=>\{const rect=board\.current\.getBoundingClientRect\(\);openPicker/);
+});
+
+test('node actions are available from an explicit more button and use the safe quick-run path', () => {
+  assert.match(canvas, /className:'mov-flow-node-more','aria-label':`更多操作：\$\{node\.name\}`/);
+  assert.match(canvas, /nodeHandlers\.current\.runNode\(contextMenu\.nodeId\)/);
 });
 
 test('flow canvas render exceptions produce a recoverable panel instead of a blank workbench', () => {

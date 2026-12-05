@@ -3,13 +3,13 @@ import { newNode, newWorkflow, WORKFLOW_TEMPLATES } from './templates.js';
 import { nodeInputs, type WorkflowRun } from './executor.js';
 
 const style = `
-.mov-flow{min-width:0;display:grid;gap:12px;padding:16px;color:var(--home-text);font-size:13px}
+.mov-flow{box-sizing:border-box;width:100%;min-width:0;display:grid;gap:12px;padding:16px;color:var(--home-text);font-size:13px}.mov-flow>*{min-width:0;max-width:100%}
 .mov-flow :is(h2,h3,p){margin:0}.mov-flow input:not([type=checkbox]),.mov-flow textarea,.mov-flow select{max-width:100%;min-width:0}
 .mov-flow textarea{width:100%;padding:8px;resize:vertical}.mov-flow-bar,.mov-flow-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .mov-flow-bar{padding-bottom:8px;border-bottom:1px solid var(--home-border)}.mov-flow-bar .mov-ws-input{width:min(190px,100%)}
 .mov-flow button[aria-pressed=true]{border-color:var(--home-brand);background:var(--home-brand-soft);color:var(--home-brand-text)}
-.mov-flow-list{display:grid;gap:8px}.mov-flow-list article{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-surface)}
-.mov-flow-list article strong{overflow-wrap:anywhere}.mov-flow-editor{display:grid;grid-template-columns:auto minmax(0,1fr) auto;min-height:440px;border:1px solid var(--home-border);border-radius:10px;overflow:hidden}
+.mov-flow-list{display:grid;gap:8px;min-width:0;width:100%}.mov-flow-list article{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0;padding:12px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-surface)}
+.mov-flow-list article strong{min-width:0;flex:1 1 160px;overflow-wrap:anywhere}.mov-flow-list article .mov-flow-actions{min-width:0;max-width:100%}.mov-flow-editor{display:grid;grid-template-columns:auto minmax(0,1fr) auto;min-height:440px;border:1px solid var(--home-border);border-radius:10px;overflow:hidden}
 .mov-flow-editor[data-library=false]{grid-template-columns:minmax(0,1fr) auto}.mov-flow-editor[data-properties=false]{grid-template-columns:auto minmax(0,1fr)}.mov-flow-editor[data-library=false][data-properties=false]{grid-template-columns:minmax(0,1fr)}
 .mov-flow-side{box-sizing:border-box;width:clamp(130px,17cqi,206px);min-width:0;padding:10px;display:grid;align-content:start;gap:8px;border-inline-end:1px solid var(--home-border);background:var(--home-surface)}
 .mov-flow-properties{border-inline:1px solid var(--home-border);border-inline-end:0}
@@ -18,25 +18,29 @@ const style = `
 .mov-flow-board{position:relative;min-height:440px;overflow:hidden;touch-action:none;background-color:var(--home-canvas);background-image:radial-gradient(var(--home-border-strong) 1px,transparent 1px);background-size:18px 18px}
 .mov-flow-plane{position:absolute;inset:0;transform-origin:0 0}.mov-flow-wires{position:absolute;overflow:visible;pointer-events:none}
 .mov-flow-wires path{fill:none;stroke:var(--home-muted);stroke-width:1.5;pointer-events:stroke;cursor:pointer}
+.mov-flow-wires path[data-type="TEXT"]{stroke:#4b8df8}.mov-flow-wires path[data-type="IMAGE_ASSET"]{stroke:#9b72e8}.mov-flow-wires path[data-type="VIDEO_ASSET"]{stroke:#39a879}
 .mov-flow-wires path:focus-visible{stroke:var(--home-brand);stroke-width:3}
-.mov-flow-node{position:absolute;width:232px;min-height:92px;display:grid;gap:7px;padding:10px;background:var(--home-surface);border:1px solid var(--home-border-strong);border-radius:10px;box-shadow:var(--home-shadow);user-select:none}
+.mov-flow-node{position:absolute;width:232px;min-width:180px;min-height:110px;display:grid;gap:7px;padding:10px;background:var(--home-surface);border:1px solid var(--home-border-strong);border-radius:10px;box-shadow:var(--home-shadow);user-select:none}
+.mov-flow-node-resize{position:absolute;right:2px;bottom:2px;width:16px;height:16px;padding:0;border:0;background:linear-gradient(135deg,transparent 45%,var(--home-border-strong) 46% 55%,transparent 56%),linear-gradient(135deg,transparent 65%,var(--home-border-strong) 66% 75%,transparent 76%);cursor:nwse-resize;touch-action:none}
 .mov-flow-composite{position:absolute;width:292px;min-height:148px;display:grid;align-content:start;gap:8px;padding:12px;background:var(--home-surface);border:1px solid var(--home-brand);border-radius:12px;box-shadow:var(--home-shadow)}
 .mov-flow-composite-frame{position:absolute;border:1px dashed var(--home-border-strong);border-radius:14px;pointer-events:none}
 .mov-flow-node-content{user-select:text;color:var(--home-secondary);line-height:1.45}.mov-flow-node-content textarea{min-height:62px;background:var(--home-surface);color:var(--home-text);border:1px solid var(--home-border);border-radius:6px}
 .mov-flow-node-content img,.mov-flow-node-content video{display:block;max-width:100%;max-height:180px;border-radius:6px}.mov-flow-node[data-quick=true] .mov-flow-ports{display:none}
 .mov-flow-assistant{border:1px solid var(--home-border);border-radius:10px;background:var(--home-surface);padding:10px}
 .mov-flow-composer{display:grid;gap:8px;border:1px solid var(--home-brand);border-radius:12px;background:var(--home-surface);padding:12px}
-.mov-flow-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;max-width:960px}
-.mov-flow-start-card{display:grid;gap:5px;min-height:76px;padding:14px!important;text-align:start!important;align-content:center;border:1px solid var(--home-border)!important;border-radius:10px!important;background:var(--home-surface)!important}
+.mov-flow-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;width:min(100%,960px);min-width:0}
+.mov-flow .mov-flow-start-card.mov-wb-button{display:grid!important;grid-template-columns:minmax(0,1fr);align-items:start;justify-content:start;justify-items:stretch;gap:5px;min-width:0;width:100%;min-height:76px;padding:14px!important;text-align:start!important;white-space:normal!important;line-height:1.4;border:1px solid var(--home-border)!important;border-radius:10px!important;background:var(--home-surface)!important}
 .mov-flow-start-card:hover{border-color:var(--home-brand)!important;background:var(--home-brand-soft)!important}
-.mov-flow-start-card small{color:var(--home-muted);font-weight:400}
+.mov-flow-start-card strong,.mov-flow-start-card small{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere}.mov-flow-start-card small{color:var(--home-muted);font-weight:400;line-height:1.5}
 .mov-flow-node[aria-selected=true]{border-color:var(--home-brand);outline:1px solid var(--home-brand)}
-.mov-flow-node-title{display:flex;width:100%;gap:6px;align-items:center;cursor:grab;border:0;padding:0;color:inherit;background:none;text-align:left;touch-action:none}
+.mov-flow-node-title{display:flex;width:100%;gap:6px;align-items:center;cursor:grab;border:0;padding:0 28px 0 0;color:inherit;background:none;text-align:left;touch-action:none}
+.mov-flow-node-more{position:absolute;top:7px;right:7px;z-index:2;border:0;border-radius:5px;padding:2px 6px;background:var(--home-surface);color:var(--home-secondary);cursor:pointer}
 .mov-flow-node-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mov-flow-node small{color:var(--home-muted);font-size:11px}
 .mov-flow-ports{display:flex;justify-content:space-between;gap:3px}.mov-flow-ports>div{display:grid;gap:4px}
 .mov-flow-port{border:0;padding:1px 0;background:none;color:var(--home-secondary);font-size:10px;text-align:start;cursor:crosshair}
 .mov-flow-port:before{content:'';display:inline-block;width:7px;height:7px;margin-inline-end:3px;border:1px solid var(--home-brand);border-radius:50%}
+.mov-flow-port[data-type="TEXT"]:before{border-color:#4b8df8}.mov-flow-port[data-type="IMAGE_ASSET"]:before{border-color:#9b72e8}.mov-flow-port[data-type="VIDEO_ASSET"]:before{border-color:#39a879}
 .mov-flow-port[aria-pressed=true]:before{background:var(--home-brand)}
 .mov-flow-status{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--home-secondary)}
 .mov-flow-log{padding:10px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-surface);max-height:340px;overflow:auto}
@@ -61,6 +65,7 @@ const style = `
 `;
 
 const statusNames = {IDLE:'还没开始',PENDING:'准备中',RUNNING:'正在创作',WAITING_CONFIRMATION:'等你确认',WAITING_HOST:'等待继续生成',SUCCEEDED:'已完成',REUSED:'沿用已有结果',FAILED:'遇到问题',SKIPPED:'本次未执行',CANCELLED:'已停止',STALE:'内容已修改，需要更新'};
+const portTypeNames:Record<string,string>={TEXT:'文字',IMAGE_ASSET:'图片',VIDEO_ASSET:'视频',CREATIVE_PLAN:'创作方案',SCRIPT:'剧本',STORYBOARD:'分镜',VIDEO_PROMPT:'视频描述',GENERATION_CONFIG:'生成设置',CONFIRMATION:'确认信息',VIDEO_TASK:'生成任务',VIDEO_ARTIFACT:'视频作品'};
 const NODE_WIDTH=232;
 const editableTarget=(target:any)=>Boolean(target?.closest?.('input,textarea,select,[contenteditable="true"]'));
 const uid = () => crypto.randomUUID();
@@ -159,8 +164,8 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const [open,setOpen]=React.useState(false);
     return open?h('video',{src,controls:true,preload:'none',title:label,onPointerDown:(event:any)=>event.stopPropagation(),onKeyDown:(event:any)=>event.stopPropagation()}):h('button',{type:'button',className:'mov-wb-button',onClick:()=>setOpen(true)},`预览${label}`);
   });
-  const NodeCard=React.memo(({node,definition,selected,status,elapsed,position,activePort,activeDataType,handlers,runState,simpleMode,workspace,approvalState,approvalNodeId}:any)=>h('article',{
-    className:'mov-flow-node', 'data-type':node.type,'data-quick':simpleMode,'data-compatible':Boolean(activeDataType&&definition.inputPorts.some((input:any)=>input.dataType===activeDataType)),role:'group','aria-label':node.name,'aria-selected':selected,style:{left:position.x,top:position.y},
+  const NodeCard=React.memo(({node,definition,selected,status,elapsed,position,activePort,activeDataType,connectedInputs,connectedOutputs,handlers,runState,simpleMode,workspace,approvalState,approvalNodeId}:any)=>h('article',{
+    className:'mov-flow-node', 'data-type':node.type,'data-quick':simpleMode,'data-compatible':Boolean(activeDataType&&definition.inputPorts.some((input:any)=>input.dataType===activeDataType)),role:'group','aria-label':node.name,'aria-selected':selected,style:{left:position.x,top:position.y,width:position.width||NODE_WIDTH,height:position.height||undefined},
     onPointerDown:event=>event.stopPropagation(),
     onContextMenu:event=>{event.preventDefault();event.stopPropagation();handlers.current.contextNode(event,node.id);},
     onDragOver:event=>{if(Array.from(event.dataTransfer.types).some((type:string)=>type==='Files'||type==='application/x-metaontic-port'))event.preventDefault();},
@@ -168,6 +173,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
   },[
     h('button',{type:'button',className:'mov-flow-node-title',onPointerDown:event=>handlers.current.startPointer(event,node),onClick:event=>{if(!event.detail)handlers.current.select(node.id);}},
       [icon(definition.icon),h('strong',null,simpleMode?(({text:'创作想法',image:'参考素材',video:'参考素材','generate-image':'图片制作',confirm:'视频制作',generate:'视频制作',output:'作品交付'} as Record<string,string>)[node.type]||node.name):node.name)]),
+    h('button',{type:'button',className:'mov-flow-node-more','aria-label':`更多操作：${node.name}`,title:'更多操作',onPointerDown:(event:any)=>event.stopPropagation(),onClick:(event:any)=>handlers.current.contextNode(event,node.id)},'⋯'),
     h('small',null,`${status}${elapsed!==undefined?` · ${elapsed} ms`:''}`),
     h('div',{className:'mov-flow-node-content'},[
       node.type==='text'?h(InlineText,{value:node.config.value,label:'创作想法',onCommit:(value:string)=>handlers.current.commitInline(node.id,'value',value)}):null,
@@ -202,11 +208,12 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       node.type==='text'&&simpleMode?h('div',{className:'mov-flow-actions'},[h('button',{type:'button',className:'mov-wb-button',onClick:()=>handlers.current.addDirectorAfter(node.id)},'添加 AI 导演')]):null,
     ]),
     h('div',{className:'mov-flow-ports'},[
-      h('div',null,definition.inputPorts.map((input:any)=>h('button',{key:input.id,type:'button',className:'mov-flow-port',title:input.dataType,'data-compatible':activeDataType===input.dataType,
+      h('div',null,definition.inputPorts.map((input:any)=>h('button',{key:input.id,type:'button',className:'mov-flow-port','data-type':input.dataType,'data-connected':connectedInputs.includes(input.id),title:`${connectedInputs.includes(input.id)?'已连接。':''}可接收：${portTypeNames[input.dataType]||input.name}`,'data-compatible':activeDataType===input.dataType,
         onClick:()=>handlers.current.connect(node.id,input.id),onDragOver:event=>{if(activeDataType===input.dataType)event.preventDefault();},onDrop:event=>handlers.current.dropOnPort(event,node.id,input.id)},input.name))),
-      h('div',null,definition.outputPorts.map((output:any)=>h('button',{key:output.id,type:'button',className:'mov-flow-port',title:`拖到兼容输入端口：${output.dataType}`,
+      h('div',null,definition.outputPorts.map((output:any)=>h('button',{key:output.id,type:'button',className:'mov-flow-port','data-type':output.dataType,'data-connected':connectedOutputs.includes(output.id),title:`${connectedOutputs.includes(output.id)?'已连接。':''}拖出后可传递：${portTypeNames[output.dataType]||output.name}`,
         draggable:true,'aria-pressed':activePort===output.id,onDragStart:event=>handlers.current.dragOutput(event,node.id,output.id),onClick:()=>handlers.current.setPort({node:node.id,id:output.id})},output.name))),
     ]),
+    h('button',{type:'button',className:'mov-flow-node-resize','aria-label':`调整节点大小：${node.name}`,title:'拖动调整大小',onPointerDown:(event:any)=>handlers.current.startResize(event,node)},null),
   ]));
   const CompositeCard=React.memo(({composite,inputs,outputs,status,summary,handlers}:any)=>h('article',{className:'mov-flow-composite',style:{left:composite.position.x,top:composite.position.y},'aria-label':'AI 导演组合节点'},[
     h('div',{className:'mov-flow-node-title'},[icon('spark'),h('strong',null,'AI 导演')]),h('small',null,status),
@@ -214,8 +221,8 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     h('div',{className:'mov-flow-actions'},[h('button',{type:'button',className:'mov-wb-button',onClick:()=>handlers.current.toggleComposite(composite.id)},composite.collapsed?'展开内部流程':'折叠内部流程'),
       h('button',{type:'button',className:'mov-wb-button',onClick:()=>handlers.current.runComposite(composite.memberNodeIds.at(-1))},'执行到提示词')]),
     h('div',{className:'mov-flow-ports'},[
-      h('div',null,inputs.map((port:any)=>h('button',{key:port.key,type:'button',className:'mov-flow-port',title:port.dataType,onClick:()=>handlers.current.connect(port.node,port.id)},port.name))),
-      h('div',null,outputs.map((port:any)=>h('button',{key:port.key,type:'button',className:'mov-flow-port',title:port.dataType,'aria-pressed':handlers.current.getActivePort(port.node,port.id),onClick:()=>handlers.current.setPort({node:port.node,id:port.id})},port.name))),
+      h('div',null,inputs.map((port:any)=>h('button',{key:port.key,type:'button',className:'mov-flow-port',title:`可接收：${portTypeNames[port.dataType]||port.name}`,onClick:()=>handlers.current.connect(port.node,port.id)},port.name))),
+      h('div',null,outputs.map((port:any)=>h('button',{key:port.key,type:'button',className:'mov-flow-port',title:`可传递：${portTypeNames[port.dataType]||port.name}`,'aria-pressed':handlers.current.getActivePort(port.node,port.id),onClick:()=>handlers.current.setPort({node:port.node,id:port.id})},port.name))),
     ]),
   ]));
   return function WorkflowView({ startSession, workspace }: {startSession?: (prompt:string)=>void;workspace?:string}) {
@@ -226,13 +233,12 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const [past,setPast]=React.useState([] as WorkflowDefinition[]);
     const [future,setFuture]=React.useState([] as WorkflowDefinition[]);
     const [selected,setSelected]=React.useState([] as string[]);
-    const [search,setSearch]=React.useState('');
     const [port,setPort]=React.useState(null as {node:string;id:string}|null);
     const [issue,setIssue]=React.useState('');
     const [notice,setNotice]=React.useState('');
     const [busy,setBusy]=React.useState(false);
-    const [library,setLibrary]=React.useState(false);
     const [properties,setProperties]=React.useState(false);
+    const [canvasTool,setCanvasTool]=React.useState('select' as 'select'|'pan');
     const [logs,setLogs]=React.useState(false);
     const [run,setRun]=React.useState(null as WorkflowRun|null);
     const [runs,setRuns]=React.useState([] as any[]);
@@ -259,6 +265,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const [dragPositions,setDragPositions]=React.useState(null as Record<string,WorkflowNode['position']>|null);
     const [box,setBox]=React.useState(null as {x:number;y:number;right:number;bottom:number}|null);
     const picker=React.useRef(null);
+    const mediaPicker=React.useRef(null);
     const nodeSearch=React.useRef(null);
     const board=React.useRef(null);
     const gesture=React.useRef(null);
@@ -300,7 +307,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const open=async (value:WorkflowDefinition)=>{
       latestDoc.current=value;savedRef.current=value;
       setDoc(value);setSaved(value);setSelected([]);setPort(null);setPast([]);setFuture([]);setRun(null);setRuns([]);setTaskId('');setSnapshotOnly(false);lastStart.current=null;
-      setSimpleMode(quickCompatible(value));setLibrary(false);setProperties(false);
+      setSimpleMode(quickCompatible(value));setProperties(false);
       const rows=await request('runs',{id:value.id});setRuns(rows);
       if(rows.length)setRun(await request('readRun',{runId:rows[0].id}));
     };
@@ -386,37 +393,52 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       if(sourceId){const source=doc.nodes.find(node=>node.id===sourceId);const out=source&&NODE_REGISTRY.get(source.type).outputPorts.find(item=>item.dataType==='TEXT');
         const input=NODE_REGISTRY.get('creative').inputPorts.find(item=>item.dataType==='TEXT');if(source&&out&&input)edges.push({id:uid(),source:source.id,sourceHandle:out.id,target:members[0].id,targetHandle:input.id});}
       const next={...doc,nodes:[...doc.nodes,...members],edges:[...doc.edges,...edges],composites:[...(doc.composites||[]),group]};
-      try{parseDefinition(next);change(next);setSelected([members.at(-1).id]);setProperties(true);setLibrary(false);}catch(error){setIssue(error.message);}
+      try{parseDefinition(next);change(next);setSelected([members.at(-1).id]);setProperties(true);}catch(error){setIssue(error.message);}
     };
-    const addBusinessVideo=()=>{
+    const addBusinessVideo=(position?:{x:number;y:number})=>{
       if(doc.nodes.length+1>100){setIssue('节点数量达到上限。');return;}
-      const origin={x:120+(doc.nodes.length%3)*260,y:100+Math.floor(doc.nodes.length/3)*180};
+      const origin=position||{x:120+(doc.nodes.length%3)*260,y:100+Math.floor(doc.nodes.length/3)*180};
       const generateNode=newNode('generate',origin);for(const field of ['duration','ratio','resolution','audio'])generateNode.config[field]=doc.globalSettings?.[field]??generateNode.config[field];
       const edges:WorkflowEdge[]=[];
       if(port){const source=doc.nodes.find(node=>node.id===port.node);const out=source&&NODE_REGISTRY.get(source.type).outputPorts.find(item=>item.id===port.id);
         const input=NODE_REGISTRY.get('generate').inputPorts.find(item=>item.dataType===out?.dataType&&['text','prompt','image','reference'].includes(item.id));if(source&&out&&input)edges.push({id:uid(),source:source.id,sourceHandle:out.id,target:generateNode.id,targetHandle:input.id});}
-      change({...doc,nodes:[...doc.nodes,generateNode],edges:[...doc.edges,...edges]});setSelected([generateNode.id]);setProperties(true);setLibrary(false);
+      change({...doc,nodes:[...doc.nodes,generateNode],edges:[...doc.edges,...edges]});setSelected([generateNode.id]);setProperties(true);
     };
-    const addDroppedFile=(file:File,position:{x:number;y:number},targetId?:string)=>command(async()=>{
-      const imageFile=file.type.startsWith('image/')||/\.(png|jpe?g|gif|webp)$/i.test(file.name);
-      const videoFile=file.type.startsWith('video/')||/\.(mp4|mov|webm)$/i.test(file.name);
-      if(!imageFile&&!videoFile)throw Error('仅支持拖入 PNG、JPG、GIF、WebP 图片及 MP4、MOV、WebM 视频。');
+    const addDroppedFiles=(files:File[],position:{x:number;y:number},targetId?:string)=>command(async()=>{
+      const base=latestDoc.current;if(!base)throw Error('当前没有打开的创作流程。');
+      if(!files.length)return;
+      if(targetId&&files.length>1)throw Error('一次只能将一个素材放入节点；多张素材请拖到画布空白处。');
+      if(base.nodes.length+files.length>100)throw Error('素材数量超过画布节点上限。');
       if(!workspace)throw Error('当前工作区未提供素材存储，无法导入本地文件。');
-      if(file.size>250*1024*1024)throw Error('素材超过 250 MB，请先压缩后再导入。');
-      const response=await fetch(`/metaontic-video/assets?project=${encodeURIComponent(workspace)}&name=${encodeURIComponent(file.name)}`,{method:'POST',headers:{'content-type':'application/octet-stream'},body:file});
-      const uploaded=await response.json().catch(()=>null);if(!response.ok||!uploaded?.asset?.id)throw Error(uploaded?.error||'素材上传失败。');
-      const reference=await request('asset',{workspace,assetId:uploaded.asset.id});
-      const base=latestDoc.current;if(!base||base.nodes.length>=100)throw Error('节点数量达到上限。');
-      const kind=reference.kind==='image'?'image':'video',node=newNode(kind,position);node.config.asset=reference.id;
-      const edges:WorkflowEdge[]=[];
+      const unsupported=files.find(file=>!(file.type.startsWith('image/')||file.type.startsWith('video/')||/\.(png|jpe?g|gif|webp|mp4|mov|webm)$/i.test(file.name)));
+      if(unsupported)throw Error(`「${unsupported.name}」格式不支持。可导入 PNG、JPG、GIF、WebP、MP4、MOV 或 WebM。`);
+      const oversized=files.find(file=>file.size>250*1024*1024);if(oversized)throw Error(`「${oversized.name}」超过 250 MB，请先压缩后再导入。`);
       if(targetId){
+        const file=files[0],kind=file.type.startsWith('image/')||/\.(png|jpe?g|gif|webp)$/i.test(file.name)?'image':'video';
         const target=base.nodes.find(item=>item.id===targetId),output=NODE_REGISTRY.get(kind).outputPorts[0];
-        const input=target&&NODE_REGISTRY.get(target.type).inputPorts.find(item=>item.dataType===output.dataType);
-        if(!target||!input)throw Error(`「${target?.name||'目标节点'}」没有兼容的${kind==='image'?'图片':'视频'}输入端口。`);
-        edges.push({id:uid(),source:node.id,sourceHandle:output.id,target:target.id,targetHandle:input.id});
+        if(!target||!NODE_REGISTRY.get(target.type).inputPorts.some(item=>item.dataType===output.dataType))
+          throw Error(`「${target?.name||'目标节点'}」没有兼容的${kind==='image'?'图片':'视频'}输入端口。`);
       }
-      const next=parseDefinition({...base,nodes:[...base.nodes,node],edges:[...base.edges,...edges]});
-      recordChange(base,next);setSelected([targetId||node.id]);setProperties(Boolean(targetId));setNotice('素材已加入创作流程。还没有开始生成；确认内容后再点击“开始创作”。');
+      const nodes:WorkflowNode[]=[],edges:WorkflowEdge[]=[],failures:string[]=[];
+      for(let index=0;index<files.length;index++){
+        const file=files[index];
+        try{
+          const response=await fetch(`/metaontic-video/assets?project=${encodeURIComponent(workspace)}&name=${encodeURIComponent(file.name)}`,{method:'POST',headers:{'content-type':'application/octet-stream'},body:file});
+          const uploaded=await response.json().catch(()=>null);if(!response.ok||!uploaded?.asset?.id)throw Error(uploaded?.error||'素材上传失败。');
+          const reference=await request('asset',{workspace,assetId:uploaded.asset.id});
+          const kind=reference.kind==='image'?'image':'video',nodePosition={x:position.x+(index%3)*250,y:position.y+Math.floor(index/3)*180};
+          const node=newNode(kind,nodePosition);node.config.asset=reference.id;nodes.push(node);
+          if(targetId){
+            const target=base.nodes.find(item=>item.id===targetId),output=NODE_REGISTRY.get(kind).outputPorts[0];
+            const input=target&&NODE_REGISTRY.get(target.type).inputPorts.find(item=>item.dataType===output.dataType);
+            edges.push({id:uid(),source:node.id,sourceHandle:output.id,target:target.id,targetHandle:input.id});
+          }
+        }catch(error){failures.push(`${file.name}：${error.message||'导入失败'}`);}
+      }
+      if(!nodes.length)throw Error(failures[0]||'素材导入失败。');
+      const next=parseDefinition({...base,nodes:[...base.nodes,...nodes],edges:[...base.edges,...edges]});
+      recordChange(base,next);setSelected([targetId||nodes[0].id]);setProperties(Boolean(targetId));setNotice(`已导入 ${nodes.length} 个素材节点。还没有开始生成。`);
+      if(failures.length)setIssue(`部分素材没有导入：${failures.join('；')}`);
     });
     const createVideoFrom=(sourceId:string)=>{
       const source=doc.nodes.find(node=>node.id===sourceId);if(!source)return;
@@ -436,23 +458,13 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       const nodes=from===source?[target]:[from,target];
       const edge=handle&&input?{id:uid(),source:from.id,sourceHandle:handle.id,target:target.id,targetHandle:input.id}:null;
       const next={...doc,nodes:[...doc.nodes,...nodes],edges:edge?[...doc.edges,edge]:doc.edges};
-      try{parseDefinition(next);change(next);setSelected([target.id]);setProperties(true);setLibrary(false);setNotice('已准备好后续视频步骤。检查描述和素材后，点击“开始创作”继续。');}catch(error){setIssue(error.message);}
+      try{parseDefinition(next);change(next);setSelected([target.id]);setProperties(true);setNotice('已准备好后续视频步骤。检查描述和素材后，点击“开始创作”继续。');}catch(error){setIssue(error.message);}
     };
-    const addBusiness=(kind:string)=>{
-      if(kind==='ai-director'){addDirector();return;}
-      if(kind==='video-maker'){addBusinessVideo();return;}
+    const addBusiness=(kind:string,position?:{x:number;y:number})=>{
+      if(kind==='ai-director'){addDirector(position);return;}
+      if(kind==='video-maker'){addBusinessVideo(position);return;}
       const type=kind==='idea'?'text':kind==='reference-image'?'image':kind==='reference-video'?'video':kind==='image-maker'?'generate-image':'output';
-      add(type);
-    };
-    const addQuickReference=(kind:'image'|'video')=>{
-      if(doc.nodes.length>=100){setIssue('创作步骤已达到数量上限。');return;}
-      const node=newNode(kind,{x:doc.nodes.length*40,y:260});
-      const target=doc.nodes.find(item=>item.type==='generate');
-      const output=NODE_REGISTRY.get(kind).outputPorts[0];
-      const input=target&&NODE_REGISTRY.get(target.type).inputPorts.find(port=>port.dataType===output.dataType);
-      const edge=target&&input?{id:uid(),source:node.id,sourceHandle:output.id,target:target.id,targetHandle:input.id}:null;
-      const next={...doc,nodes:[...doc.nodes,node],edges:edge?[...doc.edges,edge]:doc.edges};
-      try{parseDefinition(next);change(next);setSelected([node.id]);setNotice(`${kind==='image'?'图片':'视频'}素材位置已准备好，选择或上传素材即可。`);}catch(error){setIssue(error.message);}
+      add(type,position);
     };
     const submitComposer=()=>command(async()=>{
       const text=composerText.trim();
@@ -518,12 +530,12 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     };
     const dropOnPort=(event:DragEvent,targetId:string,targetHandle:string)=>{
       event.preventDefault();event.stopPropagation();
-      const files=Array.from(event.dataTransfer?.files||[]);if(files.length){void addDroppedFile(files[0],{x:doc.nodes.find(node=>node.id===targetId)?.position.x-NODE_WIDTH-36||0,y:doc.nodes.find(node=>node.id===targetId)?.position.y||0},targetId);return;}
+      const files=Array.from(event.dataTransfer?.files||[]);if(files.length){void addDroppedFiles(files,{x:doc.nodes.find(node=>node.id===targetId)?.position.x-NODE_WIDTH-36||0,y:doc.nodes.find(node=>node.id===targetId)?.position.y||0},targetId);return;}
       try{const value=JSON.parse(event.dataTransfer?.getData('application/x-metaontic-port')||'');if(value.node&&value.handle)connectFrom(value.node,value.handle,targetId,targetHandle);}
       catch{setIssue('无法识别拖入的节点产物。');}
     };
     const dropOnNode=(event:DragEvent,targetId:string,position:{x:number;y:number})=>{
-      const files=Array.from(event.dataTransfer?.files||[]);if(files.length){void addDroppedFile(files[0],{x:position.x-NODE_WIDTH-36,y:position.y},targetId);return;}
+      const files=Array.from(event.dataTransfer?.files||[]);if(files.length){void addDroppedFiles(files,{x:position.x-NODE_WIDTH-36,y:position.y},targetId);return;}
       try{
         const value=JSON.parse(event.dataTransfer?.getData('application/x-metaontic-port')||'');
         const source=doc.nodes.find(node=>node.id===value.node),out=source&&NODE_REGISTRY.get(source.type).outputPorts.find(item=>item.id===value.handle);
@@ -591,6 +603,10 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       });
     };
     const importControl=h('input',{hidden:true,type:'file',accept:'.json,application/json',ref:picker,onChange:importFile});
+    const mediaControl=h('input',{hidden:true,type:'file',multiple:true,accept:'image/*,video/mp4,video/quicktime,video/webm',ref:mediaPicker,onChange:(event:any)=>{
+      const files=Array.from(event.target.files||[]) as File[];event.target.value='';if(!files.length)return;
+      const rect=board.current.getBoundingClientRect();void addDroppedFiles(files,point(rect.left+rect.width/2,rect.top+rect.height/2));
+    }});
     const errors=issue?h('p',{className:'mov-flow-error',role:'alert'},issue):null;
     if(!doc){keyboardHandlers.current=null;return h('section',{className:'mov-flow'},[
       h('style',null,style),importControl,h('h2',null,'开始创作'),
@@ -640,6 +656,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
 
     const view=doc.viewport;
     const point=(x:number,y:number)=>{const rect=board.current.getBoundingClientRect();return {x:(x-rect.left-view.x)/view.zoom,y:(y-rect.top-view.y)/view.zoom};};
+    const canvasCenter=()=>{const rect=board.current.getBoundingClientRect();return point(rect.left+rect.width/2,rect.top+rect.height/2);};
     const openPicker=(clientX:number,clientY:number,connection?:{node:string;id:string})=>{
       const rect=board.current.getBoundingClientRect();setPickerAt({world:point(clientX,clientY),screen:{x:Math.max(8,Math.min(rect.width-288,clientX-rect.left)),y:Math.max(8,Math.min(rect.height-80,clientY-rect.top))}});
       setPendingConnection(connection||null);setPickerQuery('');setPickerIndex(0);setPickerOpen(true);setContextMenu(null);
@@ -655,13 +672,14 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const startPointer=(event,node?:WorkflowNode)=>{
       if(busy||event.button!==0)return;
       event.stopPropagation();
-      if(node&&!spacePressed.current){
+      const panMode=spacePressed.current||canvasTool==='pan';
+      if(node&&!panMode){
         const ids=event.shiftKey?selected.includes(node.id)?selected.filter(id=>id!==node.id):[...selected,node.id]:selected.includes(node.id)?selected:[node.id];
         setSelected(ids);setTaskId('');
         gesture.current={kind:'move',x:event.clientX,y:event.clientY,positions:Object.fromEntries(doc.nodes.filter(item=>ids.includes(item.id)).map(item=>[item.id,item.position]))};
-      }else if(node){
+      }else if(panMode){
         gesture.current={kind:'pan',x:event.clientX,y:event.clientY};
-      }else if(event.shiftKey){
+      }else if(event.shiftKey||canvasTool==='select'){
         const start=point(event.clientX,event.clientY);
         gesture.current={kind:'box',start};
         setBox({...start,right:start.x,bottom:start.y});
@@ -708,6 +726,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         if(!document.activeElement?.closest?.('.mov-flow')||editableTarget(event.target)||event.isComposing)return;
         const modifier=event.metaKey||event.ctrlKey,key=event.key.toLowerCase();
         if(event.key===' '&&!modifier&&!(event.target as HTMLElement)?.closest?.('button,a,[role="button"]')){spacePressed.current=true;event.preventDefault();return;}
+        if(event.key==='/'&&!modifier){event.preventDefault();const rect=board.current?.getBoundingClientRect();if(rect)openPicker(rect.left+rect.width/2,rect.top+rect.height/2);return;}
         if(event.key==='Escape'){if(pickerOpen){setPickerOpen(false);setPendingConnection(null);}else if(contextMenu)setContextMenu(null);else{setSelected([]);setPort(null);}return;}
         if(modifier&&key==='k'){event.preventDefault();const rect=board.current?.getBoundingClientRect();if(rect)openPicker(rect.left+rect.width/2,rect.top+rect.height/2);return;}
         if(modifier&&key==='z'){event.preventDefault();undo(event.shiftKey);return;}
@@ -717,12 +736,14 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         if(modifier&&key==='a'){event.preventDefault();setSelected(doc.nodes.map(node=>node.id));return;}
         if(event.key==='Delete'||event.key==='Backspace'){if(selected.length){event.preventDefault();remove();}}
     };
-    const keyup=(event:KeyboardEvent)=>{if(event.key===' ')spacePressed.current=false;};
+    const keyup=(event:KeyboardEvent)=>{
+      if(event.key===' '&&spacePressed.current){spacePressed.current=false;const rect=board.current?.getBoundingClientRect();if(rect&&!gesture.current)openPicker(rect.left+rect.width/2,rect.top+rect.height/2);}
+    };
     const blur=()=>{spacePressed.current=false;};
     const paste=(event:ClipboardEvent)=>{
         if(!document.activeElement?.closest?.('.mov-flow')||editableTarget(event.target))return;
         const file=(Array.from(event.clipboardData?.items||[]) as DataTransferItem[]).map(item=>item.getAsFile()).find((item):item is File=>Boolean(item));
-        if(file){event.preventDefault();void addDroppedFile(file,{x:40+(doc.nodes.length%4)*250,y:55+Math.floor(doc.nodes.length/4)*170});return;}
+        if(file){event.preventDefault();void addDroppedFiles([file],{x:40+(doc.nodes.length%4)*250,y:55+Math.floor(doc.nodes.length/4)*170});return;}
         const text=event.clipboardData?.getData('text/plain')?.trim();if(!text)return;
         event.preventDefault();const node=newNode('text',{x:40+(doc.nodes.length%4)*250,y:55+Math.floor(doc.nodes.length/4)*170});node.config.value=text;
         change({...doc,nodes:[...doc.nodes,node]});setSelected([node.id]);
@@ -802,7 +823,9 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       confirmMedia:(nodeId:string)=>updateRun('confirm',{nodeId,approved:true}),handoff,runNode:(nodeId:string)=>{
         const workflow=latestDoc.current,node=workflow?.nodes.find(item=>item.id===nodeId);
         if(node?.draftText!==undefined){const nodes=workflow.nodes.map(item=>{if(item.id!==nodeId)return item;const {draftText,...rest}=item;return rest;});change({...workflow,nodes});}
-        return startMode('RUN_NODE',nodeId,false);
+        const state=run?.states[nodeId];
+        const hasResult=Boolean(state&&['SUCCEEDED','REUSED'].includes(state.status));
+        return simpleMode&&!hasResult?startMode('RUN_TO_NODE',nodeId,true):startMode('RUN_NODE',nodeId,false);
       }};
     const artifact=result?.outputs?.artifact;
     const output=result?.outputs?.approval;
@@ -813,93 +836,6 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const collapsedOwners=new Map<string,any>();for(const group of groups)if(group.collapsed||simpleMode)for(const id of group.memberNodeIds)collapsedOwners.set(id,group);
     const visibleNodes=doc.nodes.filter(node=>!collapsedOwners.has(node.id));
     const visibleEdges=doc.edges.filter(edge=>!collapsedOwners.has(edge.source)||collapsedOwners.get(edge.source)!==collapsedOwners.get(edge.target));
-    const quickIdea=doc.nodes.find(node=>node.type==='text');
-    const quickVideo=doc.nodes.find(node=>node.type==='generate');
-    const quickReferences=doc.nodes.filter(node=>['image','video'].includes(node.type));
-    const quickVideoState=quickVideo&&run?.states[quickVideo.id];
-    const quickVideoResult=quickVideo&&run?.results?.find((item:any)=>item.nodeId===quickVideo.id&&item.resultId===run.currentResults?.[quickVideo.id]);
-    const quickVideoOutputs=quickVideoState?.status==='STALE'?undefined:quickVideoResult?.outputs||quickVideoState?.outputs;
-    const quickArtifact=quickVideoOutputs?.artifact;
-    const quickApproval=quickVideoOutputs?.approval;
-    const quickApprovalNode=quickVideo&&doc.edges.find(edge=>edge.target===quickVideo.id&&edge.targetHandle==='approval')?.source||quickVideo?.id;
-    const quickDirector=groups.find(group=>group.type==='ai-director');
-    const quickDirectorText=quickDirector?.memberNodeIds.map(id=>{
-      const node=doc.nodes.find(item=>item.id===id),state=run?.states[id],key=node?.type;
-      return key&&state?.status==='SUCCEEDED'?state.outputs?.[key]:null;
-    }).filter(Boolean).join('\n\n');
-    const quickPanel=h('div',{className:'mov-flow-quick','aria-label':'快速创作步骤'},[
-      h('div',null,[h('h2',null,'创作视频'),h('p',null,'按顺序完成下面几步。你不需要连接节点。')]),
-      quickIdea||quickVideo?h('section',{className:'mov-flow-quick-card'},[
-        h('h3',null,[h('span',{className:'mov-flow-quick-number'},'1'),'描述你想要的视频']),
-        h('p',null,quickIdea?'用一句话写下主题、人物或想发生的事情。':'描述图片或视频里希望发生的动作。'),
-        h(InlineText,{value:quickIdea?.config.value||quickVideo?.config.prompt||'',label:'创作描述',onCommit:(value:string)=>quickIdea?
-          commitInline(quickIdea.id,'value',value):changeConfig(quickVideo!.id,'prompt',value)}),
-      ]):h('section',{className:'mov-flow-quick-card'},[
-        h('h3',null,'先准备创作内容'),h('p',null,'选择下方的一种方式，系统会替你准备好所需步骤。'),
-        h('div',{className:'mov-flow-actions'},[
-          button('一句话生成视频',()=>create('一句话生成视频','quick'),{disabled:busy}),
-          button('让图片动起来',()=>create('让图片动起来','image'),{disabled:busy}),
-          button('AI 导演帮我创作',()=>create('AI 导演帮我创作','professional'),{disabled:busy}),
-        ]),
-      ]),
-      h('section',{className:'mov-flow-quick-card'},[
-        h('h3',null,[h('span',{className:'mov-flow-quick-number'},'2'),'添加参考素材（可选）']),
-        h('p',null,'上传图片或视频，帮助模型理解人物、场景或动作。已有素材不会重复上传。'),
-        ...quickReferences.map(node=>h('div',{key:node.id,className:'mov-flow-quick-card'},[
-          h('strong',null,node.type==='image'?'参考图片':'参考视频'),
-          h(AssetChooser,{key:node.id,workspace,kind:node.type,hasAsset:Boolean(node.config.asset),onChange:(asset:string)=>changeConfig(node.id,'asset',asset)}),
-          h('small',null,statusNames[statusFor(node.id)]),
-        ])),
-        h('div',{className:'mov-flow-actions'},[
-          button('添加图片',()=>addQuickReference('image'),{disabled:busy}),
-          button('添加视频',()=>addQuickReference('video'),{disabled:busy}),
-        ]),
-      ]),
-      quickDirector?h('section',{className:'mov-flow-quick-card'},[
-        h('h3',null,[h('span',{className:'mov-flow-quick-number'},'3'),'AI 导演创作方案']),
-        h('p',null,quickDirectorText||'开始创作后，AI 会完善创意、剧本、分镜和视频描述。'),
-        quickDirectorText?h('details',null,[h('summary',null,'查看完整方案'),h('pre',null,quickDirectorText)]):null,
-        h('small',null,quickDirector.memberNodeIds.map(id=>statusNames[statusFor(id)]).join(' · ')),
-      ]):quickIdea?h('section',{className:'mov-flow-quick-card'},[
-        h('h3',null,[h('span',{className:'mov-flow-quick-number'},'3'),'继续制作视频']),
-        h('p',null,'创作内容已准备好，下一步添加视频制作。'),
-        button('下一步：准备视频制作',()=>createVideoFrom(quickIdea.id),{disabled:busy}),
-      ]):null,
-      quickVideo?h('section',{className:'mov-flow-quick-card'},[
-        h('h3',null,[h('span',{className:'mov-flow-quick-number'},quickDirector?'4':'3'),'视频设置']),
-        h('p',null,`当前视频模型：${capabilities?.model||'使用已配置的模型'}。可以按需调整时长、画幅和清晰度。`),
-        h('details',null,[h('summary',null,'调整视频设置'),
-          quickIdea?h(InlineText,{value:quickVideo.config.prompt||'',label:'补充画面描述（可选）',onCommit:(value:string)=>changeConfig(quickVideo.id,'prompt',value)}):null,
-          h('div',{className:'mov-flow-quick-settings'},[
-            h('label',null,['时长（秒）',h('input',{className:'mov-ws-input',type:'number',min:4,max:capabilities?.maxSeconds||30,value:quickVideo.config.duration,onChange:(event:any)=>changeConfig(quickVideo.id,'duration',Number(event.target.value))})]),
-            h('label',null,['画幅',h('select',{className:'mov-ws-select',value:quickVideo.config.ratio,onChange:(event:any)=>changeConfig(quickVideo.id,'ratio',event.target.value)},['9:16','16:9'].map(value=>h('option',{key:value,value},value==='9:16'?'竖屏 9:16':'横屏 16:9')))]),
-            h('label',null,['清晰度',h('select',{className:'mov-ws-select',value:quickVideo.config.resolution,onChange:(event:any)=>changeConfig(quickVideo.id,'resolution',event.target.value)},['480p','720p'].map(value=>h('option',{key:value,value},value)))]),
-          ]),
-        ]),
-        quickVideoState?h('p',{role:quickVideoState.status==='FAILED'?'alert':'status',className:quickVideoState.status==='FAILED'?'mov-flow-error':''},[
-          statusNames[statusFor(quickVideo.id)],quickVideoState.error?`：${quickVideoState.error}`:'',
-        ]):null,
-        quickApproval&&quickVideoState?.status==='WAITING_CONFIRMATION'?h('div',{className:'mov-flow-quick-card'},[
-          h('strong',null,'请确认本次生成费用'),
-          h('p',null,`${quickApproval.model||'视频模型未知'} · ${quickApproval.settings?.duration||quickVideo.config.duration} 秒 · ${quickApproval.settings?.ratio||quickVideo.config.ratio} · ${quickApproval.settings?.resolution||quickVideo.config.resolution} · ${quickApproval.quantity||1} 条 · ${quickApproval.cost==null?'费用未知':`预计 ¥${Number(quickApproval.cost).toFixed(2)}`}`),
-          h('pre',null,quickApproval.prompt||quickVideo.config.prompt||quickIdea?.config.value||''),
-          button('确认并提交视频生成',()=>updateRun('confirm',{nodeId:quickApprovalNode,approved:true}),{disabled:busy}),
-          button('取消本次生成',()=>updateRun('confirm',{nodeId:quickApprovalNode,approved:false}),{disabled:busy}),
-        ]):null,
-        quickVideoState?.status==='WAITING_HOST'?button('继续到 DSH 确认与生成',()=>handoff(quickVideo.id),{disabled:busy||!startSession||Boolean(quickVideoState.outputs?.taskId)}):null,
-        quickArtifact?.url||quickArtifact?.path?h('div',{className:'mov-flow-quick-card'},[
-          h('h3',null,'生成结果'),h('video',{className:'mov-flow-quick-video',src:quickArtifact.path?`/api/file?path=${encodeURIComponent(quickArtifact.path)}`:quickArtifact.url,controls:true,preload:'none'}),
-          h('a',{href:quickArtifact.path?`/api/file?path=${encodeURIComponent(quickArtifact.path)}`:quickArtifact.url,target:'_blank',rel:'noreferrer',download:true},'下载视频'),
-        ]):null,
-        quickVideoState?.status==='SUCCEEDED'||quickVideoState?.status==='REUSED'?button('生成新版本',start,{disabled:busy||inProgress}):
-          button(busy?'正在准备…':inProgress?'正在创作…':'开始创作',start,{className:'mov-wb-button mov-flow-quick-primary',disabled:busy||inProgress}),
-        h('small',null,'开始后会先检查内容；提交视频前会展示费用并等你确认。'),
-      ]):!quickIdea?h('section',{className:'mov-flow-quick-card'},[
-        h('h3',null,[h('span',{className:'mov-flow-quick-number'},'3'),'继续制作视频']),
-        h('p',null,'先补充创作想法或参考素材，再添加视频制作步骤。'),
-        doc.nodes.some(node=>['text','image','video','generate-image'].includes(node.type))?button('下一步：准备视频制作',()=>createVideoFrom(doc.nodes.find(node=>['text','image','video','generate-image'].includes(node.type))!.id),{disabled:busy}):null,
-      ]):null,
-    ]);
     const groupPorts=(group:any,direction:'input'|'output')=>{
       const internal=new Set(group.memberNodeIds);const candidates=direction==='input'?doc.edges.filter(edge=>internal.has(edge.target)&&!internal.has(edge.source)):
         doc.edges.filter(edge=>internal.has(edge.source)&&!internal.has(edge.target));
@@ -917,19 +853,34 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       return [...NODE_REGISTRY.values()].filter(def=>def.inputPorts.some(port=>port.dataType===output?.dataType)&&def.outputPorts.some(port=>port.dataType===input?.dataType));
     };
     const nodeAliases:Record<string,string>={text:'创意 想法 文本 idea prompt text',image:'图片 素材 参考图 image asset',video:'视频 素材 参考视频 video asset',creative:'导演 创意策划 creative director',script:'剧本 故事 script screenplay',storyboard:'分镜 镜头 storyboard shot',prompt:'提示词 prompt 优化', 'generate-image':'角色定妆图 图片制作 image generation','generate':'视频制作 生成视频 video generation','confirm':'确认 审核 approval','output':'交付 作品 保存 output'};
+    const businessTools=[
+      {type:'business:idea',kind:'idea',name:'创作想法',category:'基础创作',description:'添加可直接编辑的创作文字。',aliases:'文本 描述 想法 idea text'},
+      {type:'business:reference-image',kind:'reference-image',name:'图片素材',category:'基础创作',description:'导入或选择一张参考图片。',aliases:'图片 上传 图片素材 image'},
+      {type:'business:reference-video',kind:'reference-video',name:'视频素材',category:'基础创作',description:'导入或选择一个参考视频。',aliases:'视频 上传 视频素材 video'},
+      {type:'business:ai-director',kind:'ai-director',name:'AI 导演',category:'AI 创作',description:'设计创意、剧本、分镜和视频描述。',aliases:'导演 剧情 故事 分镜 assistant'},
+      {type:'business:image-maker',kind:'image-maker',name:'图片制作',category:'生成工具',description:'使用现有图片生成能力创作图片。',aliases:'生成图片 image generation'},
+      {type:'business:video-maker',kind:'video-maker',name:'视频制作',category:'生成工具',description:'配置并生成视频。',aliases:'生成视频 video generation'},
+      {type:'business:delivery',kind:'delivery',name:'作品交付',category:'辅助工具',description:'查看或整理创作结果。',aliases:'结果 作品 output'},
+    ];
     const pickerSource=pendingConnection&&doc.nodes.find(node=>node.id===pendingConnection.node);
     const pickerOutput=pickerSource&&NODE_REGISTRY.get(pickerSource.type).outputPorts.find(item=>item.id===pendingConnection.id);
-    const pickerCandidates=[...NODE_REGISTRY.values()].filter(def=>!pendingConnection||def.inputPorts.some(input=>input.dataType===pickerOutput?.dataType))
-      .filter(def=>!pickerQuery.trim()||`${def.name} ${def.category} ${def.description} ${nodeAliases[def.type]||''}`.toLowerCase().includes(pickerQuery.trim().toLowerCase()))
+    const registryCandidates=[...NODE_REGISTRY.values()].filter(def=>!pendingConnection||def.inputPorts.some(input=>input.dataType===pickerOutput?.dataType));
+    const pickerCandidates=(pendingConnection?registryCandidates:simpleMode?businessTools:registryCandidates)
+      .filter(def=>!pickerQuery.trim()||`${def.name} ${def.category} ${def.description} ${nodeAliases[def.type]||(def as any).aliases||''}`.toLowerCase().includes(pickerQuery.trim().toLowerCase()))
       .sort((a,b)=>{
         if(pickerQuery.trim())return 0;
         const ai=recentTypes.indexOf(a.type),bi=recentTypes.indexOf(b.type);
-        const ap=ai>=0?ai+1:({generate:10,text:11,image:12,prompt:13,creative:14,script:15,storyboard:16,'generate-image':17,video:18,output:19}[a.type]||30);
-        const bp=bi>=0?bi+1:({generate:10,text:11,image:12,prompt:13,creative:14,script:15,storyboard:16,'generate-image':17,video:18,output:19}[b.type]||30);
+        const defaults:Record<string,number>={'business:video-maker':1,'business:idea':2,'business:reference-image':3,'business:ai-director':4,'business:image-maker':5,'business:reference-video':6,'business:delivery':7,generate:10,text:11,image:12,prompt:13,creative:14,script:15,storyboard:16,'generate-image':17,video:18,output:19};
+        const ap=ai>=0?ai+1:defaults[a.type]||30;
+        const bp=bi>=0?bi+1:defaults[b.type]||30;
         return ap-bp;
       });
+    const choosePickerCandidate=(candidate:any)=>{
+      if(candidate.kind){addBusiness(candidate.kind,pickerAt!.world);setRecentTypes(types=>[candidate.type,...types.filter(item=>item!==candidate.type)].slice(0,6));}
+      else add(candidate.type,pickerAt!.world);
+    };
     return h('section',{className:'mov-flow'},[
-      h('style',null,style),importControl,
+      h('style',null,style),importControl,mediaControl,
       h('div',{className:'mov-flow-bar'},[
         button('返回',()=>{if(doc===saved||window.confirm('放弃未保存的修改？')){setDoc(null);setIssue('');}},{disabled:busy}),
         h('input',{className:'mov-ws-input',value:doc.name,maxLength:120,'aria-label':'工作流名称',onChange:event=>change({...doc,name:event.target.value})}),
@@ -944,15 +895,15 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         },{'aria-pressed':simpleMode,'aria-label':simpleMode?'当前为快速创作，切换到自由编排':'当前为自由编排，切换到快速创作'}),
         button(simpleMode?'默认创作设置':'全局参数',()=>setGlobalOpen(!globalOpen),{'aria-pressed':globalOpen}),
         simpleMode?null:button('运行流程',start,{disabled:busy||Boolean(run&&!run.stopped&&inProgress&&run.workflowRevision===saved?.revision&&doc===saved)}),
-        h('details',{className:'mov-flow-more'},[h('summary',null,'更多'),
-          button(simpleMode?'添加创作步骤':'节点库',()=>setLibrary(!library),{'aria-pressed':library}),button(simpleMode?'详细设置':'节点属性',()=>setProperties(!properties),{'aria-pressed':properties}),
+        !simpleMode?h('details',{className:'mov-flow-more'},[h('summary',null,'更多'),
+          button('节点库',()=>{setProperties(false);const rect=board.current.getBoundingClientRect();openPicker(rect.left+rect.width/2,rect.top+rect.height/2);}),button('节点属性',()=>setProperties(!properties),{'aria-pressed':properties}),
           button('运行日志',()=>setLogs(!logs),{'aria-pressed':logs}),button('AI 流程助手',()=>setAssistantOpen(!assistantOpen),{'aria-pressed':assistantOpen}),
           button('自动布局',layout,{disabled:busy}),button('导入',()=>picker.current?.click(),{disabled:busy}),
           button('导出',()=>{try{exportDefinition(parseDefinition(doc));}catch(error){setIssue(error.message);}}),
           run&&!run.stopped&&Object.values(run.states).some((state:any)=>state.status==='PENDING')&&Object.values(run.states).every((state:any)=>['SUCCEEDED','PENDING'].includes(state.status))?
             button('继续运行',()=>updateRun('continue',{}),{disabled:busy||doc!==saved}):null,
           button('停止后续执行',()=>command(async()=>{await request('stop',{runId});setRun(await request('readRun',{runId}));}),{disabled:busy||!inProgress||run?.stopped}),
-        ]),
+        ]):null,
       ]),
       globalOpen?h('section',{className:'mov-flow-assistant','aria-label':simpleMode?'默认创作设置':'全局创作参数'},[
         h('strong',null,simpleMode?'默认创作设置（新步骤自动使用）':'全局创作参数（新节点默认继承）'),h('div',{className:'mov-flow-actions'},[
@@ -964,28 +915,23 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         ])
       ]):null,
       errors,
-      h('div',{className:'mov-flow-editor','data-library':library,'data-properties':properties},[
-        !simpleMode&&library?h('aside',{className:'mov-flow-side'},[
-          h('h3',null,'节点库'),
-          h('input',{className:'mov-ws-input',type:'search',placeholder:'搜索节点','aria-label':'搜索节点',value:search,onChange:event=>setSearch(event.target.value)}),
-          h('div',{className:'mov-flow-library'},simpleMode?[
-            ['idea','创作想法'],['reference-image','参考图片'],['reference-video','参考视频'],['ai-director','AI 导演'],['image-maker','图片制作'],['video-maker','视频制作'],['delivery','作品交付']
-          ].filter(([,name])=>name.includes(search.trim())).map(([kind,name])=>button(name,()=>addBusiness(kind),{key:kind,disabled:busy})):
-            [...NODE_REGISTRY.values()].filter(def=>`${def.name} ${def.category}`.includes(search.trim())).map(def=>
-              button(def.name,()=>add(def.type),{key:def.type,draggable:true,title:def.description,onDragStart:event=>event.dataTransfer.setData('application/x-metaontic-node',def.type),disabled:busy}))),
-        ]):null,
-        simpleMode?quickPanel:h('div',{className:'mov-flow-board','data-quick':false,ref:board,tabIndex:0,role:'region','aria-label':'节点画布',onPointerDown:event=>{if(event.target===event.currentTarget)event.currentTarget.focus();startPointer(event);},onPointerMove:movePointer,onPointerUp:endPointer,onPointerCancel:endPointer,onWheel:wheelBoard,
+      h('div',{className:'mov-flow-editor','data-library':false,'data-properties':properties},[
+        h('div',{className:'mov-flow-board','data-quick':simpleMode,ref:board,tabIndex:0,role:'region','aria-label':'创作画布',onPointerDown:event=>{if(event.target===event.currentTarget)event.currentTarget.focus();startPointer(event);},onPointerMove:movePointer,onPointerUp:endPointer,onPointerCancel:endPointer,onWheel:wheelBoard,
           onDoubleClick:event=>{if(!event.target.closest?.('.mov-flow-node,.mov-flow-composite,.mov-flow-picker,.mov-flow-tools'))openPicker(event.clientX,event.clientY);},
           onContextMenu:event=>{if(!event.target.closest?.('.mov-flow-node,.mov-flow-composite,.mov-flow-picker,.mov-flow-tools')){event.preventDefault();openPicker(event.clientX,event.clientY);}},
           onDragOver:event=>{if(Array.from(event.dataTransfer.types).some((type:string)=>['Files','application/x-metaontic-node','application/x-metaontic-port'].includes(type)))event.preventDefault();},
           onDrop:event=>{event.preventDefault();const world=point(event.clientX,event.clientY),files=Array.from(event.dataTransfer.files||[]) as File[];
-            if(files.length){void addDroppedFile(files[0],world);return;}
+            if(files.length){void addDroppedFiles(files,world);return;}
             const raw=event.dataTransfer.getData('application/x-metaontic-port');if(raw){try{const source=JSON.parse(raw);setPort({node:source.node,id:source.handle});openPicker(event.clientX,event.clientY,{node:source.node,id:source.handle});}catch{setIssue('无法识别连接端口。');}return;}
             const type=event.dataTransfer.getData('application/x-metaontic-node');if(NODE_REGISTRY.has(type))add(type,world);}},[
           h('div',{className:'mov-flow-tools','aria-label':'画布工具'},[
-            button('＋',()=>{const rect=board.current.getBoundingClientRect();openPicker(rect.left+80,rect.top+80);},{'aria-label':'添加节点',title:'添加节点（双击空白处或 Ctrl/Cmd+K）'}),
-            button(simpleMode?'添加步骤':'节点库',()=>setLibrary(!library),{'aria-pressed':library,title:simpleMode?'添加一个创作步骤':'打开节点库'}),
-            button(simpleMode?'详细设置':'属性',()=>setProperties(!properties),{'aria-pressed':properties,title:simpleMode?'查看当前步骤的详细设置':'打开选中节点属性'}),
+            button('＋',()=>{const rect=board.current.getBoundingClientRect();openPicker(rect.left+rect.width/2,rect.top+rect.height/2);},{'aria-label':'添加创作工具',title:'添加创作工具（双击空白处、Space 或 /）'}),
+            button('选择',()=>setCanvasTool('select'),{'aria-pressed':canvasTool==='select','aria-label':'选择和框选工具'}),
+            button('平移',()=>setCanvasTool('pan'),{'aria-pressed':canvasTool==='pan','aria-label':'平移画布工具'}),
+            button('导入素材',()=>mediaPicker.current?.click(),{'aria-label':'导入图片或视频素材',disabled:busy}),
+            button('文本',()=>add('text',canvasCenter()),{'aria-label':'添加文本节点',disabled:busy}),
+            button('创作工具',()=>{const rect=board.current.getBoundingClientRect();openPicker(rect.left+rect.width/2,rect.top+rect.height/2);},{title:'使用 Spotlight 搜索并添加创作工具'}),
+            !simpleMode?button('属性',()=>setProperties(!properties),{'aria-pressed':properties,title:'打开选中节点属性'}):null,
           ]),
           h('div',{className:'mov-flow-plane',style:{transform:`translate(${view.x}px,${view.y}px) scale(${view.zoom})`}},[
             h('svg',{className:'mov-flow-wires',width:1,height:1},visibleEdges.map(edge=>{
@@ -996,7 +942,8 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
               const y1=sourceGroup?a.y+86:a.y+57+18*NODE_REGISTRY.get(from.type).outputPorts.findIndex(port=>port.id===edge.sourceHandle);
               const y2=targetGroup?b.y+86:b.y+57+18*NODE_REGISTRY.get(to.type).inputPorts.findIndex(port=>port.id===edge.targetHandle);
               const dx=Math.max(35,Math.abs(b.x-a.x-sourceEndpoint)*.45);
-              return h(React.Fragment,{key:edge.id},[h('path',{d:`M${a.x+sourceEndpoint} ${y1} C${a.x+sourceEndpoint+dx} ${y1},${b.x-dx+targetEndpoint} ${y2},${b.x+targetEndpoint} ${y2}`,tabIndex:0,
+              const dataType=NODE_REGISTRY.get(from.type).outputPorts.find(port=>port.id===edge.sourceHandle)?.dataType;
+              return h(React.Fragment,{key:edge.id},[h('path',{'data-type':dataType,d:`M${a.x+sourceEndpoint} ${y1} C${a.x+sourceEndpoint+dx} ${y1},${b.x-dx+targetEndpoint} ${y2},${b.x+targetEndpoint} ${y2}`,tabIndex:0,
                 role:'button','aria-label':`删除 ${from.name} → ${to.name}`,onPointerDown:event=>event.stopPropagation(),onDoubleClick:()=>deletedEdge(edge.id),
                 onKeyDown:event=>{if(['Enter','Delete','Backspace'].includes(event.key)){event.preventDefault();deletedEdge(edge.id);}}}),
                 h('foreignObject',{x:(a.x+sourceEndpoint+b.x+targetEndpoint)/2-12,y:(y1+y2)/2-12,width:24,height:24,style:{overflow:'visible',pointerEvents:'all'}},
@@ -1031,15 +978,15 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
               left:Math.min(box.x,box.right),top:Math.min(box.y,box.bottom),width:Math.abs(box.right-box.x),height:Math.abs(box.bottom-box.y),opacity:.5}}):null,
           ]),
           pickerOpen&&pickerAt?h('div',{className:'mov-flow-picker',style:{left:pickerAt.screen.x,top:pickerAt.screen.y},onPointerDown:event=>event.stopPropagation(),onDoubleClick:event=>event.stopPropagation(),onContextMenu:event=>event.stopPropagation()},[
-            h('input',{className:'mov-ws-input',type:'search',ref:nodeSearch,value:pickerQuery,placeholder:pendingConnection?`搜索连接到 ${pickerOutput?.dataType||'端口'} 的节点`:'搜索节点（中文、英文或功能）',onChange:event=>{setPickerQuery(event.target.value);setPickerIndex(0);},
-              onKeyDown:event=>{if(event.key==='ArrowDown'){event.preventDefault();setPickerIndex(index=>Math.min(index+1,pickerCandidates.length-1));}else if(event.key==='ArrowUp'){event.preventDefault();setPickerIndex(index=>Math.max(0,index-1));}else if(event.key==='Enter'){event.preventDefault();const def=pickerCandidates[pickerIndex];if(def)add(def.type,pickerAt.world);}else if(event.key==='Escape'){event.preventDefault();setPickerOpen(false);setPendingConnection(null);}}}),
+            h('input',{className:'mov-ws-input',type:'search',ref:nodeSearch,value:pickerQuery,placeholder:pendingConnection?`搜索可接收「${portTypeNames[pickerOutput?.dataType]||'此内容'}」的工具`:'搜索创作工具（中文、英文或功能）',onChange:event=>{setPickerQuery(event.target.value);setPickerIndex(0);},
+              onKeyDown:event=>{if(event.key==='ArrowDown'){event.preventDefault();setPickerIndex(index=>Math.min(index+1,pickerCandidates.length-1));}else if(event.key==='ArrowUp'){event.preventDefault();setPickerIndex(index=>Math.max(0,index-1));}else if(event.key==='Enter'){event.preventDefault();const def=pickerCandidates[pickerIndex];if(def)choosePickerCandidate(def);}else if(event.key==='Escape'){event.preventDefault();setPickerOpen(false);setPendingConnection(null);}}}),
             h('div',{className:'mov-flow-picker-list','aria-label':'节点搜索结果'},pickerCandidates.length?pickerCandidates.map((def:any,index:number)=>button(
-              `${index===pickerIndex?'› ':''}${def.name}${recentTypes.includes(def.type)?' · 最近使用':''}`,()=>add(def.type,pickerAt.world),{key:def.type,title:def.description,'aria-current':index===pickerIndex,disabled:busy})):
+              `${index===pickerIndex?'› ':''}${def.name}${recentTypes.includes(def.type)?' · 最近使用':''}`,()=>choosePickerCandidate(def),{key:def.type,title:def.description,'aria-current':index===pickerIndex,disabled:busy})):
               h('small',null,'没有匹配的可用节点。')),
           ]):null,
           contextMenu?h('div',{className:'mov-flow-context',style:{left:contextMenu.x,top:contextMenu.y},onPointerDown:event=>event.stopPropagation(),onContextMenu:event=>event.preventDefault()},[
             button('编辑节点',()=>{setSelected([contextMenu.nodeId]);setProperties(true);setContextMenu(null);}),
-            button('运行节点',()=>{setContextMenu(null);void startMode('RUN_NODE',contextMenu.nodeId);},{disabled:busy||inProgress||doc!==saved}),
+            button('运行节点',()=>{setContextMenu(null);void nodeHandlers.current.runNode(contextMenu.nodeId);},{disabled:busy||inProgress||doc!==saved}),
             button('复制节点',()=>{nodeClipboard.current={nodes:structuredClone(doc.nodes.filter(node=>node.id===contextMenu.nodeId)),edges:[]};setContextMenu(null);pasteNodes();},{disabled:busy}),
             button('删除节点',()=>{setContextMenu(null);removeIds(new Set([contextMenu.nodeId]));},{disabled:busy}),
           ]):null,
@@ -1048,7 +995,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
             const minX=Math.min(...visibleNodes.map(node=>node.position.x))-20,minY=Math.min(...visibleNodes.map(node=>node.position.y))-20;
             return `${minX} ${minY} ${Math.max(...visibleNodes.map(node=>node.position.x))+NODE_WIDTH-minX} ${Math.max(...visibleNodes.map(node=>node.position.y))+126-minY}`;
           })(),'aria-label':'画布小地图',onPointerDown:event=>event.stopPropagation()},visibleNodes.map(node=>h('rect',{key:node.id,x:node.position.x,y:node.position.y,width:NODE_WIDTH,height:100,rx:8,fill:selected.includes(node.id)?'var(--home-brand)':'var(--home-border-strong)'}))):null,
-        ])),
+        ]),
         !simpleMode&&properties?h('aside',{className:'mov-flow-side mov-flow-properties'},[
           h('h3',null,'节点属性'),
           current?h('label',null,['节点名称',h('input',{className:'mov-ws-input',maxLength:120,value:current.name,onChange:event=>replace(current.id,{name:event.target.value})})]):h('p',null,'选择节点以查看属性。'),
