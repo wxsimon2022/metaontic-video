@@ -15,7 +15,7 @@ import { estimateSegmentCosts } from '../video-generation/tools/video-estimate.j
 import { taskTool } from '../video-generation/tools/video-status.js';
 import { WORKFLOW_PATH, NODE_REGISTRY, inspectGraph, isId, parseDefinition, workflowDependencySnapshot, type WorkflowDefinition } from './definition.js';
 import { lockWorkflowFile, imageModel, imageModelFingerprint, mediaModelFingerprint, safeEndpoint, writeWorkflowTicket, workflowRoot } from './handoff.js';
-import { makeRun, nodeInputs, runWorkflow, WorkflowError, type ExecutionMode, type WorkflowRun } from './executor.js';
+import { appendCurrentResult, makeRun, nodeInputs, runWorkflow, selectWorkflowResult, WorkflowError, type ExecutionMode, type WorkflowRun } from './executor.js';
 
 const roles = {
   creative: { rules:creative, task:'creative', output:'creative' },
@@ -193,6 +193,15 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
               artifacts:states.flatMap(state=>state.outputs?.artifact?[state.outputs.artifact]:[]),states:states.map(state=>state.status)};
           }));
         case 'readRun': return reply(await readJson<WorkflowRun>(file('runs',input.runId),null) || missing());
+        case 'selectResult': {
+          if(active.has(input.runId))throw new WorkflowError('运行期间不能切换产物版本。');
+          const target=file('runs',input.runId);
+          return reply(await locked(target,async()=>{
+            const run=await readJson<WorkflowRun>(target,null)||missing();
+            selectWorkflowResult(run,input.nodeId,input.resultId);
+            await atomicJson(target,run);return run;
+          }));
+        }
         case 'start': {
           const def=await readJson<WorkflowDefinition>(file('definitions',input.id),null);
           if(!def||def.revision!==input.revision) conflict();
@@ -313,7 +322,7 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
               } else if(input.action==='reviewImage'&&node.type==='generate-image'&&state.status==='WAITING_CONFIRMATION'&&state.outputs?.needsImageReview){
                 if(input.approved!==true){state.status='CANCELLED';run.stopped=true;}
                 else{
-                  delete state.outputs.needsImageReview;state.status='SUCCEEDED';state.finishedAt=new Date().toISOString();
+                  delete state.outputs.needsImageReview;state.status='SUCCEEDED';state.finishedAt=new Date().toISOString();appendCurrentResult(run,node.id);
                 }
               } else if(input.action==='retry'&&['FAILED','RUNNING'].includes(state.status)&&roles[node.type]&&input.acceptUnknown===true) {
                 run.states[node.id]={status:'PENDING'};
@@ -331,7 +340,7 @@ export function registerVideoWorkflow(ctx: any, liveConfig: any, root = workflow
                 try {url=new URL(result.videoUrl);} catch {}
                 if(result.status==='succeeded'&&url?.protocol==='https:'&&!url.username&&!url.password&&result.model===approved.model) {
                   state.outputs.artifact={taskId,url:url.href,model:result.model,association:'user_linked'};
-                  state.status='SUCCEEDED';state.finishedAt=new Date().toISOString();
+                  state.status='SUCCEEDED';state.finishedAt=new Date().toISOString();appendCurrentResult(run,node.id);
                 } else {
                   state.error=result.status==='succeeded'?'任务模型或视频链接与本次制作不符。':`任务查询状态：${result.status||'unknown'}。`;
                 }

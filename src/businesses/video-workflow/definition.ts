@@ -2,7 +2,7 @@ export const WORKFLOW_PATH = '/metaontic-video/workflows-v1';
 export const TYPES = ['TEXT', 'IMAGE_ASSET', 'VIDEO_ASSET', 'CREATIVE_PLAN', 'SCRIPT', 'STORYBOARD', 'VIDEO_PROMPT', 'GENERATION_CONFIG', 'CONFIRMATION', 'VIDEO_TASK', 'VIDEO_ARTIFACT'] as const;
 type DataType = typeof TYPES[number];
 type ConfigValue = string | number | boolean;
-export type WorkflowNode = { id: string; type: string; name: string; position: { x: number; y: number }; config: Record<string, ConfigValue>; draftText?:string; overrides?:string[];inputSources?:Record<string,'auto'|'manual'> };
+export type WorkflowNode = { id: string; type: string; name: string; position: { x: number; y: number }; config: Record<string, ConfigValue>; draftText?:string; overrides?:string[];inputSources?:Record<string,'auto'|'manual'>;fixedInputs?:Record<string,string> };
 export type WorkflowEdge = { id: string; source: string; sourceHandle: string; target: string; targetHandle: string };
 export type WorkflowComposite = {id:string;type:'ai-director';name:string;memberNodeIds:string[];position:{x:number;y:number};collapsed:boolean};
 export type WorkflowGlobalSettings = {duration:number;ratio:'16:9'|'9:16';resolution:'480p'|'720p';audio:boolean;style:string};
@@ -76,7 +76,7 @@ export function parseDefinition(value: unknown): WorkflowDefinition {
       !bound(value.viewport.zoom) || value.viewport.zoom < .2 || value.viewport.zoom > 3) throw Error('工作流结构或版本无效。');
   const nodeIds = new Set();
   for (const row of value.nodes) {
-    if (!object(row) || !keys(row, ['id','type','name','position','config','draftText','overrides','inputSources']) || !isId(row.id) || nodeIds.has(row.id) || !str(row.name,120) ||
+    if (!object(row) || !keys(row, ['id','type','name','position','config','draftText','overrides','inputSources','fixedInputs']) || !isId(row.id) || nodeIds.has(row.id) || !str(row.name,120) ||
         !object(row.position) || !keys(row.position,['x','y']) || !bound(row.position.x) || !bound(row.position.y) || !object(row.config)) throw Error('存在无效或重复的节点。');
     nodeIds.add(row.id);
     const type = NODE_REGISTRY.get(row.type);
@@ -84,6 +84,7 @@ export function parseDefinition(value: unknown): WorkflowDefinition {
     if(row.draftText!==undefined&&(!['creative','script','storyboard','prompt'].includes(row.type)||!str(row.draftText,16000)))throw Error(`节点「${row.name}」的手动稿无效。`);
     if(row.overrides!==undefined&&(!Array.isArray(row.overrides)||row.overrides.some((field:any)=>typeof field!=='string'||!Object.hasOwn(type.configSchema,field))))throw Error(`节点「${row.name}」的全局参数覆盖无效。`);
     if(row.inputSources!==undefined&&(!object(row.inputSources)||Object.entries(row.inputSources).some(([id,mode])=>!type.inputPorts.some(input=>input.id===id)||!['auto','manual'].includes(String(mode))||mode==='manual'&&type.inputPorts.find(input=>input.id===id)?.dataType!=='TEXT')))throw Error(`节点「${row.name}」的输入来源无效。`);
+    if(row.fixedInputs!==undefined&&(!object(row.fixedInputs)||Object.entries(row.fixedInputs).some(([id,resultId])=>!type.inputPorts.some(input=>input.id===id)||!isId(resultId))))throw Error(`节点「${row.name}」的固定产物版本无效。`);
     for (const [id, entry] of Object.entries(row.config)) {
       const spec = type.configSchema[id];
       const valid = spec.kind === 'boolean' ? typeof entry === 'boolean' :
@@ -173,7 +174,7 @@ export function portableDefinition(workflow: WorkflowDefinition): WorkflowDefini
 /** Stable dependency snapshot used to decide whether display-only edits should invalidate approval. */
 export function workflowDependencySnapshot(workflow:WorkflowDefinition,targetIds:string[]){
   const ids=new Set(targetIds),todo=[...targetIds];
-  while(todo.length){const target=todo.pop()!,node=workflow.nodes.find(item=>item.id===target);for(const edge of workflow.edges)if(edge.target===target&&node?.inputSources?.[edge.targetHandle]!=='manual'&&!ids.has(edge.source)){ids.add(edge.source);todo.push(edge.source);}}
-  return {nodes:workflow.nodes.filter(node=>ids.has(node.id)).map(({id,type,config,draftText,inputSources})=>({id,type,config,draftText,inputSources})).sort((a,b)=>a.id.localeCompare(b.id)),
-    edges:workflow.edges.filter(edge=>ids.has(edge.source)&&ids.has(edge.target)&&workflow.nodes.find(node=>node.id===edge.target)?.inputSources?.[edge.targetHandle]!=='manual').map(edge=>[edge.source,edge.sourceHandle,edge.target,edge.targetHandle]).sort()};
+  while(todo.length){const target=todo.pop()!,node=workflow.nodes.find(item=>item.id===target);for(const edge of workflow.edges)if(edge.target===target&&node?.inputSources?.[edge.targetHandle]!=='manual'&&!node?.fixedInputs?.[edge.targetHandle]&&!ids.has(edge.source)){ids.add(edge.source);todo.push(edge.source);}}
+  return {nodes:workflow.nodes.filter(node=>ids.has(node.id)).map(({id,type,config,draftText,inputSources,fixedInputs})=>({id,type,config,draftText,inputSources,fixedInputs})).sort((a,b)=>a.id.localeCompare(b.id)),
+    edges:workflow.edges.filter(edge=>ids.has(edge.source)&&ids.has(edge.target)&&workflow.nodes.find(node=>node.id===edge.target)?.inputSources?.[edge.targetHandle]!=='manual'&&!workflow.nodes.find(node=>node.id===edge.target)?.fixedInputs?.[edge.targetHandle]).map(edge=>[edge.source,edge.sourceHandle,edge.target,edge.targetHandle]).sort()};
 }

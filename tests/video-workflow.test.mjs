@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { api } from './module-test-api.mjs';
 const { newWorkflow, newNode, WORKFLOW_TEMPLATES, parseDefinition, inspectGraph, portableDefinition, NODE_REGISTRY,
-  makeRun, runWorkflow, createExecutionPlan, registerVideoWorkflow, workflowDependencySnapshot } = api;
+  makeRun, runWorkflow, createExecutionPlan, registerVideoWorkflow, workflowDependencySnapshot, nodeInputs, selectWorkflowResult, appendCurrentResult } = api;
 const input = (template='direct') => {
   const def=newWorkflow('测试',template);
   const text=def.nodes.find(node=>node.type==='text');if(text)text.config.value='清晨的咖啡店';
@@ -75,6 +75,48 @@ test('组合节点、全局参数与手动产物结构可持久化，展示布�
   assert.equal(modelCalls,3);
   assert.equal(run.states[nodes[1].id].outputs.script,'人工修改对白');
   assert.equal(run.states[nodes[1].id].manualOverride,true);
+});
+
+test('当前产物切换即时影响跟随型输入，固定版本保持不变且布局改动不影响固定依赖',()=>{
+  const def=newWorkflow('产物版本');
+  const source=newNode('text',{x:0,y:0}),target=newNode('prompt',{x:300,y:0}),follow=newNode('prompt',{x:300,y:160});
+  source.config.value='当前编辑文本';
+  def.nodes=[source,target,follow];def.edges=[{id:randomUUID(),source:source.id,sourceHandle:'text',target:target.id,targetHandle:'text'},
+    {id:randomUUID(),source:source.id,sourceHandle:'text',target:follow.id,targetHandle:'text'}];
+  const run=makeRun(def,randomUUID());
+  const result=(resultId,text)=>({resultId,nodeId:source.id,nodeType:'text',workflowId:def.id,runId:run.id,workflowRevision:0,createdAt:new Date().toISOString(),status:'SUCCEEDED',outputs:{text}});
+  run.results=[result('result-old','旧版本'),result('result-new','新版本')];run.currentResults={[source.id]:'result-new'};
+  target.fixedInputs={text:'result-new'};
+  run.states[source.id]={status:'SUCCEEDED',outputs:{text:'新版本'}};run.states[target.id]={status:'SUCCEEDED',outputs:{prompt:'固定结果'}};run.states[follow.id]={status:'SUCCEEDED',outputs:{prompt:'跟随结果'}};
+  run.currentResults[target.id]='target-result';run.currentResults[follow.id]='follow-result';
+  assert.equal(nodeInputs(run,target.id).text,'新版本');
+  selectWorkflowResult(run,source.id,'result-old');
+  assert.equal(nodeInputs(run,target.id).text,'新版本');
+  assert.equal(run.states[target.id].status,'SUCCEEDED');
+  assert.equal(run.currentResults[target.id],'target-result');
+  assert.equal(run.states[follow.id].status,'STALE');
+  assert.equal(run.currentResults[follow.id],undefined);
+  assert.equal(nodeInputs(run,follow.id).text,'旧版本');
+  const before=workflowDependencySnapshot(def,[target.id]);
+  const moved=structuredClone(def);moved.nodes[0].config.value='changed current config';moved.nodes[0].position={x:900,y:700};
+  assert.deepEqual(workflowDependencySnapshot(moved,[target.id]),before);
+  assert.doesNotThrow(()=>createExecutionPlan(def,randomUUID(),'RUN_NODE',target.id,run));
+  assert.throws(()=>createExecutionPlan(def,randomUUID(),'RUN_NODE',target.id),/固定引用的历史产物不存在/);
+  assert.throws(()=>selectWorkflowResult(run,target.id,'result-old'),/只能选择该节点已完成/);
+  assert.throws(()=>selectWorkflowResult(run,source.id,'missing'),/只能选择该节点已完成/);
+});
+
+test('新完成的媒体结果追加为新版本并选为当前产物',()=>{
+  const def=newWorkflow('媒体版本');const node=newNode('generate',{x:0,y:0});node.config.prompt='提示词';def.nodes=[node];
+  const run=makeRun(def,randomUUID());run.states[node.id]={status:'SUCCEEDED',outputs:{artifact:{url:'https://example.com/one.mp4'}}};
+  appendCurrentResult(run,node.id);
+  const first=run.currentResults[node.id];
+  run.states[node.id]={status:'SUCCEEDED',outputs:{artifact:{url:'https://example.com/two.mp4'}}};
+  appendCurrentResult(run,node.id);
+  assert.notEqual(run.currentResults[node.id],first);
+  assert.equal(run.results.length,2);
+  selectWorkflowResult(run,node.id,first);
+  assert.equal(run.results.find(item=>item.resultId===run.currentResults[node.id]).outputs.artifact.url,'https://example.com/one.mp4');
 });
 
 test('拒绝无效端口、重复连接、循环、路径、未知配置和非法标识',()=>{
@@ -235,6 +277,10 @@ test('宿主本地路由保存修订、恢复运行、关联原任务并限制�
   assert.equal((await action('recordTask',{runId:id,nodeId:generate,taskId:'task-verified'})).status,200);
   const finished=await readUntil(id,run=>run.states[output].status==='SUCCEEDED');
   assert.equal(finished.states[output].outputs.artifact.taskId,'task-verified');
+  const mediaVersion=finished.results.find(item=>item.nodeId===generate&&item.status==='SUCCEEDED');
+  assert.equal(finished.currentResults[generate],mediaVersion.resultId);
+  const selected=await action('selectResult',{runId:id,nodeId:generate,resultId:mediaVersion.resultId});
+  assert.equal(selected.status,200);assert.equal(selected.value.currentResults[generate],mediaVersion.resultId);
   assert.doesNotMatch(await readFile(path.join(root,'runs',id+'.json'),'utf8'),/test-local-key/);
   assert.equal((await action('recordTask',{runId:id,nodeId:generate,taskId:'task-verified'})).status,400);
   assert.equal(providerQueries,1);

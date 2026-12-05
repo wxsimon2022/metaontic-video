@@ -10,7 +10,7 @@ export type NodeResult = { status: NodeStatus; outputs?: Record<string, any>; st
 export type WorkflowRun = {
   id: string; workflowId: string; workflowRevision: number; workflow: WorkflowDefinition; createdAt: string;
   states: Record<string, NodeResult>; stopped: boolean; confirmations: Record<string, string>; handoffs?: Record<string,Handoff>;
-  plan?:ExecutionPlan;results?:Array<NodeResult & {nodeId:string;nodeType:string;workflowId:string;runId:string;workflowRevision:number;createdAt:string}>;
+  plan?:ExecutionPlan;results?:Array<NodeResult & {nodeId:string;nodeType:string;workflowId:string;runId:string;workflowRevision:number;createdAt:string}>;currentResults?:Record<string,string>;
 };
 type Execution = { outputs: Record<string, any>; model?: string; usage?: unknown };
 type Inputs = Record<string, any>;
@@ -28,12 +28,12 @@ export type WorkflowAdapters = {
 const isComplete=(status:NodeStatus)=>status==='SUCCEEDED'||status==='REUSED';
 const ancestors=(workflow:WorkflowDefinition,target:string)=>{
   const found=new Set<string>(),todo=[target];
-  while(todo.length){const id=todo.pop()!,node=workflow.nodes.find(item=>item.id===id);for(const edge of workflow.edges)if(edge.target===id&&node?.inputSources?.[edge.targetHandle]!=='manual'&&!found.has(edge.source)){found.add(edge.source);todo.push(edge.source);}}
+  while(todo.length){const id=todo.pop()!,node=workflow.nodes.find(item=>item.id===id);for(const edge of workflow.edges)if(edge.target===id&&node?.inputSources?.[edge.targetHandle]!=='manual'&&!node?.fixedInputs?.[edge.targetHandle]&&!found.has(edge.source)){found.add(edge.source);todo.push(edge.source);}}
   return found;
 };
 const descendants=(workflow:WorkflowDefinition,target:string)=>{
   const found=new Set<string>(),todo=[target];
-  while(todo.length){const id=todo.pop()!;for(const edge of workflow.edges){const node=edge.target===id?null:workflow.nodes.find(item=>item.id===edge.target);if(edge.source===id&&node?.inputSources?.[edge.targetHandle]!=='manual'&&!found.has(edge.target)){found.add(edge.target);todo.push(edge.target);}}}
+  while(todo.length){const id=todo.pop()!;for(const edge of workflow.edges){const node=edge.target===id?null:workflow.nodes.find(item=>item.id===edge.target);if(edge.source===id&&node?.inputSources?.[edge.targetHandle]!=='manual'&&!node?.fixedInputs?.[edge.targetHandle]&&!found.has(edge.target)){found.add(edge.target);todo.push(edge.target);}}}
   return found;
 };
 export function createExecutionPlan(workflow:WorkflowDefinition,runId:string,mode:ExecutionMode='RUN_ALL',targetNodeId?:string,prior?:WorkflowRun,reuseExisting=true):ExecutionPlan {
@@ -61,7 +61,12 @@ export function createExecutionPlan(workflow:WorkflowDefinition,runId:string,mod
     if((['image','video'].includes(item.type)&&!item.config.url&&!item.config.asset)||needsText||empty||missing)
       throw new WorkflowError(`节点「${item.name}」缺少${empty?.[1].label||missing?.name||'上游提示词或素材'}。`);
     for(const edge of inputs){
-      if(item.inputSources?.[edge.targetHandle]==='manual')continue;
+      if(item.inputSources?.[edge.targetHandle]==='manual'||item.fixedInputs?.[edge.targetHandle]){
+        const fixed=item.fixedInputs?.[edge.targetHandle];
+        if(fixed&&(!prior||!prior.results?.some(result=>result.resultId===fixed&&result.nodeId===edge.source&&isComplete(result.status)&&Object.hasOwn(result.outputs||{},edge.sourceHandle))))
+          throw new WorkflowError(`「${item.name}」固定引用的历史产物不存在，请重新选择版本。`);
+        continue;
+      }
       if(plannedSet.has(edge.source))continue;
       const state=prior?.states[edge.source];
       if(!state||!isComplete(state.status)||state.outputs?.[edge.sourceHandle]===undefined)
@@ -98,7 +103,27 @@ function appendResult(run:WorkflowRun,nodeId:string,nodeType:string,state:NodeRe
   const result={...state,nodeId,nodeType,workflowId:run.workflowId,runId:run.id,workflowRevision:run.workflowRevision,createdAt:new Date().toISOString()};
   run.results||=[];run.results.push(result);
   run.results=run.results.filter((item,index,all)=>item.nodeId!==nodeId||all.slice(index+1).filter(next=>next.nodeId===nodeId).length<20).slice(-1000);
+  run.currentResults||={};run.currentResults[nodeId]=result.resultId;
   state.resultId=result.resultId;
+}
+export function appendCurrentResult(run:WorkflowRun,nodeId:string){
+  const node=run.workflow.nodes.find(item=>item.id===nodeId),state=run.states[nodeId];
+  if(!node||!state||!state.outputs)return;
+  state.resultId=randomId();appendResult(run,nodeId,node.type,state);
+}
+export function selectWorkflowResult(run:WorkflowRun,nodeId:string,resultId:string){
+  if(Object.values(run.states).some(state=>['PENDING','RUNNING','WAITING_CONFIRMATION','WAITING_HOST'].includes(state.status)))throw new WorkflowError('运行期间不能切换产物版本。');
+  if(!run.results?.some(result=>result.nodeId===nodeId&&result.resultId===resultId&&isComplete(result.status)))throw new WorkflowError('只能选择该节点已完成的历史产物版本。');
+  if(run.currentResults?.[nodeId]===resultId)return;
+  run.currentResults||={};run.currentResults[nodeId]=resultId;
+  const invalidated=new Set([nodeId]);
+  for(const id of inspectGraph(run.workflow,false).order){
+    const depends=run.workflow.edges.some(edge=>edge.target===id&&invalidated.has(edge.source)&&
+      run.workflow.nodes.find(item=>item.id===id)?.inputSources?.[edge.targetHandle]!=='manual'&&
+      !run.workflow.nodes.find(item=>item.id===id)?.fixedInputs?.[edge.targetHandle]);
+    if(!depends)continue;
+    invalidated.add(id);if(run.states[id]&&isComplete(run.states[id].status)){run.states[id].status='STALE';delete run.currentResults[id];}
+  }
 }
 
 export function nodeInputs(run: WorkflowRun, id: string) {
@@ -108,9 +133,14 @@ export function nodeInputs(run: WorkflowRun, id: string) {
     const edge=run.workflow.edges.find(item=>item.target===id&&item.targetHandle===port.id);
     const manual=port.dataType==='TEXT'?node.config.manualInput??node.config.prompt:port.dataType==='VIDEO_PROMPT'?node.config.prompt:
       ['creative','script','storyboard'].includes(node.type)?node.config.manualInput:undefined;
-    const connected=edge?run.states[edge.source]?.outputs?.[edge.sourceHandle]:undefined;
+    const fixed=node.fixedInputs?.[port.id];
+    const fixedResult=fixed&&run.results?.find(result=>result.resultId===fixed&&result.nodeId===edge?.source);
+    const currentResultId=edge&&run.currentResults?.[edge.source];
+    const selectedResult=currentResultId&&run.results?.find(result=>result.resultId===currentResultId&&result.nodeId===edge?.source);
+    const connected=edge?(fixed?fixedResult?.outputs?.[edge.sourceHandle]:selectedResult?.outputs?.[edge.sourceHandle]??
+      (run.states[edge.source]?.status==='STALE'?undefined:run.states[edge.source]?.outputs?.[edge.sourceHandle])):undefined;
     const selected=node.inputSources?.[port.id];
-    return [port.id,selected==='manual'?manual:connected??manual];
+    return [port.id,selected==='manual'?manual:fixed?connected:connected??manual];
   }));
 }
 export function makeRun(workflow: WorkflowDefinition, id: string, mode:ExecutionMode='RUN_ALL',targetNodeId?:string,prior?:WorkflowRun,reuseExisting=true): WorkflowRun {
@@ -125,7 +155,7 @@ export function makeRun(workflow: WorkflowDefinition, id: string, mode:Execution
     }
   }
   return { id, workflowId:workflow.id,workflowRevision:workflow.revision,workflow,createdAt:new Date().toISOString(),plan,
-    states,stopped:false,confirmations:{},results:[] };
+    states,stopped:false,confirmations:{},results:structuredClone(prior?.workflowId===workflow.id?prior.results||[]:[]),currentResults:structuredClone(prior?.workflowId===workflow.id?prior.currentResults||{}:{}) };
 }
 
 const localOutputs: Record<string,(config: Record<string, any>, input: Inputs) => Execution> = {

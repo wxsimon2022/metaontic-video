@@ -7,7 +7,7 @@ import { atomicJson, operationDigest, readJson } from '../film-production/projec
 import { resolveBaseUrl, resolveModel, snapshotConfig, imageConfig, isVolcengine } from '../video-generation/providers/connection.js';
 import { IMAGE_MODEL, resolveImageModel } from '../video-generation/connection-defaults.js';
 import { sessionOwner } from '../video-generation/workflow/project.repository.js';
-import { completeWorkflowDelivery, nodeInputs, WorkflowError, type WorkflowRun } from './executor.js';
+import { appendCurrentResult, completeWorkflowDelivery, nodeInputs, WorkflowError, type WorkflowRun } from './executor.js';
 import { isId, workflowDependencySnapshot } from './definition.js';
 
 export const workflowRoot = () => path.join(dshHome(),DATA_DIR,'workflows-v1');
@@ -231,6 +231,7 @@ export function withWorkflowMedia<T extends MediaTool>(tool:T,config:any,root=wo
           state.outputs.artifact={taskId,url,path:localPath,model:resolveModel(config),association:'native_session',projectId:handoff.projectId};
           state.status='SUCCEEDED';
           state.finishedAt=new Date().toISOString();
+          appendCurrentResult(run,link.nodeId);
           completeWorkflowDelivery(run,link.nodeId);
         }else{
           state.status='WAITING_HOST';
