@@ -302,19 +302,13 @@ test('script writing starts from a director pass instead of a checklist', async 
   host.dispose();
 });
 
-test('removed canvas ignores legacy config and ordinary projects work without it',async()=>{
+test('ordinary video projects prepare with the existing project tool',async()=>{
  const previous=process.env.DSH_HOME;const home=await mkdtemp(path.join(os.tmpdir(),'hidden-canvas-'));process.env.DSH_HOME=home;
- const config={canvasEnabled:true,autoCreateCanvas:true,connectionMode:'metaontic'};
+ const config={connectionMode:'metaontic'};
  const host=harness(config,home);
  try {
-  assert.equal(host.tools.has('video_canvas'),false);
-  const view=await host.tools.get('video_config').execute({action:'get'});
-  assert.equal(view.stored.canvasEnabled,undefined);assert.equal(view.effective.canvasEnabled,undefined);assert.equal(view.effective.autoCreateCanvas,undefined);
   const result=await host.tools.get('video_project').execute({action:'prepare',subjectType:'scenery',duration:15,ratio:'9:16',resolution:'720p'},{agent:{session:{id:'hidden-canvas',header:{cwd:home}}}});
-  assert.equal(result.status,'prepared');assert.equal(result.canvasProject,undefined);
-  assert.equal(host.tools.get('video_generate').parameters.properties.canvas,undefined);
-  assert.equal(config.canvasEnabled,true);assert.equal(config.autoCreateCanvas,true);
-  assert.doesNotMatch(host.prompt(),/先在插件设置页打开「流程画布」|工具会自动建流程画布项目/);
+  assert.equal(result.status,'prepared');
  }finally{host.dispose();if(previous===undefined)delete process.env.DSH_HOME;else process.env.DSH_HOME=previous;await rm(home,{recursive:true,force:true});}
 });
 

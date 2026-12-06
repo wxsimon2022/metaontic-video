@@ -70,6 +70,5 @@
 <text x="60" y="1314" class="head">实现边界</text>
 <text x="60" y="1345" class="body">八角色是同一宿主助手的职责切换，不是八个独立模型或后台并行执行器。</text>
 <text x="60" y="1372" class="body">创作批准 ≠ 制作审核 ≠ 费用同意 ≠ 结果验收；提示词完成 ≠ 视频已生成。</text>
-<text x="60" y="1399" class="body">流程画布暂隐藏；普通对话、审批、估价、执行与恢复不依赖画布。</text>
 <text x="60" y="1426" class="body">Windows / macOS 共用 .tgz；自动安装检查与实际桌面、付费生成验证分别记录。</text>
 </svg>
