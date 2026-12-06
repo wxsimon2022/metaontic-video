@@ -20,12 +20,12 @@ const style = `
 .mov-flow-wires path{fill:none;stroke:var(--home-muted);stroke-width:1.5;pointer-events:stroke;cursor:pointer}
 .mov-flow-wires path[data-type="TEXT"]{stroke:#4b8df8}.mov-flow-wires path[data-type="IMAGE_ASSET"]{stroke:#9b72e8}.mov-flow-wires path[data-type="VIDEO_ASSET"]{stroke:#39a879}
 .mov-flow-wires path:focus-visible{stroke:var(--home-brand);stroke-width:3}
-.mov-flow-node{position:absolute;width:232px;min-width:180px;min-height:110px;display:grid;gap:7px;padding:10px;background:var(--home-surface);border:1px solid var(--home-border-strong);border-radius:10px;box-shadow:var(--home-shadow);user-select:none}
+.mov-flow-node{box-sizing:border-box;position:absolute;width:232px;min-width:180px;min-height:110px;display:grid;gap:7px;padding:10px;background:var(--home-surface);border:1px solid var(--home-border-strong);border-radius:10px;box-shadow:var(--home-shadow);user-select:none}
 .mov-flow-node-resize{position:absolute;right:2px;bottom:2px;width:16px;height:16px;padding:0;border:0;background:linear-gradient(135deg,transparent 45%,var(--home-border-strong) 46% 55%,transparent 56%),linear-gradient(135deg,transparent 65%,var(--home-border-strong) 66% 75%,transparent 76%);cursor:nwse-resize;touch-action:none}
 .mov-flow-composite{position:absolute;width:292px;min-height:148px;display:grid;align-content:start;gap:8px;padding:12px;background:var(--home-surface);border:1px solid var(--home-brand);border-radius:12px;box-shadow:var(--home-shadow)}
 .mov-flow-composite-frame{position:absolute;border:1px dashed var(--home-border-strong);border-radius:14px;pointer-events:none}
-.mov-flow-node-content{user-select:text;color:var(--home-secondary);line-height:1.45}.mov-flow-node-content textarea{min-height:62px;background:var(--home-surface);color:var(--home-text);border:1px solid var(--home-border);border-radius:6px}
-.mov-flow-generation-config{display:grid;gap:8px;min-width:0}.mov-flow-generation-config .mov-flow-actions label{display:grid;gap:3px;min-width:76px}.mov-flow-generation-config input,.mov-flow-generation-config select{max-width:110px}.mov-flow-reference{display:grid;gap:5px;padding-top:7px;border-top:1px solid var(--home-border)}
+.mov-flow-node-content{box-sizing:border-box;width:100%;min-width:0;max-width:100%;user-select:text;color:var(--home-secondary);line-height:1.45}.mov-flow-node-content label{display:grid;width:100%;min-width:0;max-width:100%;gap:4px}.mov-flow-node-content textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:62px;background:var(--home-surface);color:var(--home-text);border:1px solid var(--home-border);border-radius:6px}
+.mov-flow-generation-config{box-sizing:border-box;display:grid;width:100%;gap:8px;min-width:0;max-width:100%}.mov-flow-generation-config .mov-flow-actions{min-width:0;max-width:100%}.mov-flow-generation-config .mov-flow-actions label{display:grid;gap:3px;min-width:76px;max-width:100%}.mov-flow-generation-config input,.mov-flow-generation-config select{max-width:110px}.mov-flow-reference{display:grid;gap:5px;padding-top:7px;border-top:1px solid var(--home-border)}
 .mov-flow-node-content img,.mov-flow-node-content video{display:block;max-width:100%;max-height:180px;border-radius:6px}.mov-flow-node[data-quick=true] .mov-flow-ports{display:none}
 .mov-flow-assistant{border:1px solid var(--home-border);border-radius:10px;background:var(--home-surface);padding:10px}
 .mov-flow-composer{display:grid;gap:8px;border:1px solid var(--home-brand);border-radius:12px;background:var(--home-surface);padding:12px}
@@ -1093,7 +1093,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
           visibleNodes.length?h('svg',{className:'mov-flow-minimap',width:90,height:60,viewBox:(()=>{
             const minX=Math.min(...visibleNodes.map(node=>node.position.x))-20,minY=Math.min(...visibleNodes.map(node=>node.position.y))-20;
             return `${minX} ${minY} ${Math.max(...visibleNodes.map(node=>node.position.x+nodeWidth(node)))-minX} ${Math.max(...visibleNodes.map(node=>node.position.y+nodeHeight(node)))-minY}`;
-          })(),'aria-label':'画布小地图',onPointerDown:event=>event.stopPropagation()},visibleNodes.map(node=>h('rect',{key:node.id,x:node.position.x,y:node.position.y,width:nodeWidth(node),height:nodeHeight(node),rx:8,fill:selected.includes(node.id)?'var(--home-brand)':'var(--home-border-strong)'}))):null,
+          })(),'aria-label':'画布小地图',onPointerDown:event=>event.stopPropagation()},visibleNodes.map(node=>h('rect',{key:node.id,x:node.position.x,y:node.position.y,width:nodeWidth(node),height:nodeHeight(node),rx:8,fill:selected.includes(node.id)?'var(--home-brand-soft)':'var(--home-border-strong)',stroke:selected.includes(node.id)?'var(--home-brand)':'none',strokeWidth:1}))):null,
         ]),
         !simpleMode&&properties?h('aside',{className:'mov-flow-side mov-flow-properties'},[
           h('h3',null,'节点属性'),

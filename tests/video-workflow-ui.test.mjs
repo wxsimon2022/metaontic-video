@@ -35,6 +35,14 @@ test('canvas toolbar stays compact and node actions only appear in context', () 
   assert.match(canvas, /mov-flow-node:is\(:hover,\[aria-selected=true\],:focus-within\) \.mov-flow-node-more/);
 });
 
+test('canvas node content stays within the geometry used by ports and wires', () => {
+  assert.match(canvas, /\.mov-flow-node\{box-sizing:border-box;/);
+  assert.match(canvas, /\.mov-flow-node-content\{box-sizing:border-box;width:100%;min-width:0;max-width:100%/);
+  assert.match(canvas, /\.mov-flow-node-content label\{display:grid;width:100%;min-width:0;max-width:100%/);
+  assert.match(canvas, /\.mov-flow-node-content textarea\{box-sizing:border-box;width:100%;min-width:0;max-width:100%/);
+  assert.match(canvas, /fill:selected\.includes\(node\.id\)\?'var\(--home-brand-soft\)'/);
+});
+
 test('first-time creation cards wrap their text and stay within narrow host panels', () => {
   assert.match(canvas, /\.mov-flow \.mov-flow-start-card\.mov-wb-button\{display:grid!important/);
   assert.match(canvas, /white-space:normal!important/);
