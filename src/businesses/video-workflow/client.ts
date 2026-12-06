@@ -7,7 +7,7 @@ const style = `
 .mov-flow{box-sizing:border-box;width:100%;max-width:100%;min-width:0;display:grid;gap:12px;padding:16px;color:var(--home-text);font-size:13px;overflow-x:clip}.mov-flow>*{box-sizing:border-box;min-width:0;max-width:100%}
 .mov-flow :is(h2,h3,p){margin:0}.mov-flow input:not([type=checkbox]),.mov-flow textarea,.mov-flow select{max-width:100%;min-width:0}
 .mov-flow textarea{width:100%;padding:8px;resize:vertical}.mov-flow-bar,.mov-flow-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.mov-flow-bar{padding-bottom:8px;border-bottom:1px solid var(--home-border)}.mov-flow-bar .mov-ws-input{width:min(190px,100%)}
+.mov-flow-bar{padding-bottom:8px;border-bottom:1px solid var(--home-border)}.mov-flow-bar .mov-ws-input{width:min(190px,100%)}.mov-flow-bar>.mov-wb-button{border-color:transparent;background:transparent;color:var(--home-secondary)}.mov-flow-bar>.mov-wb-button:hover:not(:disabled){background:var(--home-hover)}.mov-flow-bar>.mov-wb-button.mov-ws-primary{border-color:transparent;background:var(--home-brand);color:var(--home-on-brand)}
 .mov-flow button[aria-pressed=true]{border-color:var(--home-brand);background:var(--home-brand-soft);color:var(--home-brand-text)}
 .mov-flow-list{display:grid;gap:8px;min-width:0;width:100%}.mov-flow-list article{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0;padding:12px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-surface)}
 .mov-flow-list article strong{min-width:0;flex:1 1 160px;overflow-wrap:anywhere}.mov-flow-list article .mov-flow-actions{min-width:0;max-width:100%}.mov-flow-active{height:100%;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:hidden}.mov-flow-editor{position:relative;display:grid;grid-template-columns:minmax(0,1fr);flex:1 1 auto;height:auto;min-height:0;border:0;border-radius:0;overflow:hidden}
@@ -34,9 +34,9 @@ const style = `
 .mov-flow-editor[data-assistant=true][data-properties=false]{grid-template-columns:minmax(300px,340px) minmax(0,1fr)}
 .mov-flow-editor[data-assistant=true][data-properties=true]{grid-template-columns:minmax(300px,340px) minmax(0,1fr) minmax(240px,300px)}
 .mov-flow-editor[data-assistant=true] .mov-flow-board{grid-column:2;grid-row:1}.mov-flow-editor[data-assistant=true] .mov-flow-properties{grid-column:3;grid-row:1}
-.mov-flow-assistant-panel{box-sizing:border-box;grid-column:1;grid-row:1;min-width:0;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:12px;padding:16px;border-inline-start:0;border-inline-end:1px solid var(--home-border);background:var(--home-surface);overflow:hidden}
+.mov-flow-assistant-panel{box-sizing:border-box;grid-column:1;grid-row:1;min-width:0;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:12px;padding:16px;border-inline-start:0;border-inline-end:1px solid var(--home-border);background:var(--home-surface);overflow:hidden}
 .mov-flow-assistant-panel h3{font-size:14px}.mov-flow-assistant-panel textarea{min-height:112px;resize:vertical}.mov-flow-assistant-note{padding:9px;border-radius:8px;background:var(--home-canvas);color:var(--home-secondary);line-height:1.5}
-.mov-flow-assistant-panel .mov-flow-assistant-actions{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto;overscroll-behavior:contain}.mov-flow-assistant-panel .mov-flow-assistant-actions .mov-wb-button{justify-content:center}.mov-flow-assistant-panel .mov-flow-assistant-actions>textarea{flex:none}.mov-flow-assistant-panel .mov-flow-assistant-actions>button:last-of-type{margin-top:auto}.mov-flow-asset-picker{display:grid;gap:6px;min-width:0}.mov-flow-asset-picker>img{width:100%;max-height:112px;object-fit:cover;border-radius:8px}.mov-flow-asset-actions{display:flex;align-items:center;gap:8px;min-width:0}.mov-flow-asset-actions .mov-ws-select{flex:1;min-width:0}.mov-flow-asset-actions input[type=file][hidden]{display:none}
+.mov-flow-assistant-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}.mov-flow-assistant-composer{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--home-border)}.mov-flow-assistant-composer textarea{min-height:86px!important;max-height:180px}.mov-flow-assistant-composer .mov-flow-actions{justify-content:flex-end}.mov-flow-assistant-panel .mov-flow-assistant-composer .mov-wb-button{justify-content:center}.mov-flow-asset-picker{display:grid;gap:6px;min-width:0}.mov-flow-asset-picker>img{width:100%;max-height:112px;object-fit:cover;border-radius:8px}.mov-flow-asset-actions{display:flex;align-items:center;gap:8px;min-width:0}.mov-flow-asset-actions .mov-ws-select{flex:1;min-width:0}.mov-flow-asset-actions input[type=file][hidden]{display:none}
 .mov-flow-composer{display:grid;gap:8px;border:1px solid var(--home-brand);border-radius:12px;background:var(--home-surface);padding:12px}
 .mov-flow-start-grid{box-sizing:border-box;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px;width:min(100%,960px);min-width:0;max-width:100%}
 .mov-flow .mov-flow-start-grid>.mov-flow-start-card.mov-wb-button{box-sizing:border-box;display:grid!important;grid-auto-flow:row!important;grid-template-columns:minmax(0,1fr)!important;align-content:start;align-items:start;justify-content:start;justify-items:stretch;gap:5px;min-width:0;width:100%;max-width:100%;min-height:76px;padding:14px!important;text-align:start!important;white-space:normal!important;line-height:1.4;border:1px solid var(--home-border)!important;border-radius:10px!important;background:var(--home-surface)!important}
@@ -304,6 +304,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const [composerType,setComposerType]=React.useState('video');
     const [composerText,setComposerText]=React.useState('');
     const [composerFile,setComposerFile]=React.useState(null as File|null);
+    const composerFilePicker=React.useRef(null);
     const [creativePlan,setCreativePlan]=React.useState(null as CreativePlan|null);
     const [pickerOpen,setPickerOpen]=React.useState(false);
     const [pickerQuery,setPickerQuery]=React.useState('');
@@ -1008,7 +1009,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         },{'aria-pressed':simpleMode,'aria-label':simpleMode?'当前为快速创作，切换到自由编排':'当前为自由编排，切换到快速创作'}),
         button(simpleMode?'创作设置':'全局参数',()=>setGlobalOpen(!globalOpen),{'aria-pressed':globalOpen}),
         simpleMode?button(assistantOpen?'收起创作助手':'打开创作助手',()=>setAssistantOpen(!assistantOpen),{'aria-pressed':assistantOpen,'aria-label':assistantOpen?'收起创作助手':'打开创作助手'}):null,
-        simpleMode?null:button('运行流程',start,{disabled:busy||Boolean(run&&!run.stopped&&inProgress&&run.workflowRevision===saved?.revision&&doc===saved)}),
+        simpleMode?null:button('运行流程',start,{className:'mov-wb-button mov-ws-primary',disabled:busy||Boolean(run&&!run.stopped&&inProgress&&run.workflowRevision===saved?.revision&&doc===saved)}),
         !simpleMode?h('details',{className:'mov-flow-more'},[h('summary',null,'更多'),
           button('节点库',()=>{setProperties(false);const rect=board.current.getBoundingClientRect();openPicker(rect.left+rect.width/2,rect.top+rect.height/2);}),button('节点属性',()=>setProperties(!properties),{'aria-pressed':properties}),
           button('运行日志',()=>setLogs(!logs),{'aria-pressed':logs}),button('AI 流程助手',()=>setAssistantOpen(!assistantOpen),{'aria-pressed':assistantOpen}),
@@ -1216,12 +1217,9 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         simpleMode&&assistantOpen?h('aside',{className:'mov-flow-assistant-panel','aria-label':'AI 创作与画布'},[
           h('div',{className:'mov-flow-actions'},[icon('spark'),h('h3',null,'AI 创作助手')]),
           h('p',{className:'mov-flow-assistant-note'},'告诉我你想制作什么视频，我会帮你准备创作内容。'),
-          h('div',{className:'mov-flow-assistant-actions'},[
+          h('div',{className:'mov-flow-assistant-scroll'},[
             h('div',{className:'mov-flow-actions'},['video','image','director','script','prompt'].map((type:string)=>button(
               ({video:'视频',image:'图片',director:'AI 导演',script:'剧本',prompt:'优化描述'} as Record<string,string>)[type],()=>setComposerType(type),{'aria-pressed':composerType===type,key:type}))),
-            h('textarea',{className:'mov-ws-textarea',value:composerText,onChange:event=>{setComposerText(event.target.value);setCreativePlan(null);},placeholder:'例如：一只橘猫在窗边追逐阳光，电影感，竖屏短视频。','aria-label':'创作想法',rows:5}),
-            h('label',null,['添加参考素材',h('input',{type:'file',accept:'image/*,video/mp4,video/quicktime,video/webm',onChange:event=>{setComposerFile(event.target.files?.[0]||null);setCreativePlan(null);}})]),
-            composerFile?h('small',null,composerFile.name):null,
             current?h('small',null,`当前选中：${current.name}`):null,
             creativePlan?h('div',{className:'mov-flow-assistant-note','data-plan-status':creativePlan.status},[
               h('strong',null,creativePlan.summary),
@@ -1229,9 +1227,19 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
               creativePlan.nodeSpecs.length?h('small',null,`将添加：${creativePlan.nodeSpecs.map(item=>NODE_REGISTRY.get(item.type)?.name||item.type).join('、')}；不会自动运行。`):null,
               ...creativePlan.riskNotes.map((note:string)=>h('small',{key:note},note)),
             ]):null,
-            button('规划并添加到画布',submitComposer,{disabled:busy}),
-            button('交给 DSH 视频助手',sendToCreativeConversation,{disabled:busy||!startSession}),
-            h('small',null,'交给 DSH 后会打开独立视频创作对话；此阶段不会自动把对话结果写回画布。'),
+          ]),
+          h('div',{className:'mov-flow-assistant-composer'},[
+            h('textarea',{className:'mov-ws-textarea',value:composerText,onChange:event=>{setComposerText(event.target.value);setCreativePlan(null);},placeholder:'例如：一只橘猫在窗边追逐阳光，电影感，竖屏短视频。','aria-label':'创作想法',rows:4}),
+            h('input',{ref:composerFilePicker,type:'file',accept:'image/*,video/mp4,video/quicktime,video/webm',hidden:true,onChange:event=>{setComposerFile(event.target.files?.[0]||null);setCreativePlan(null);}}),
+            h('div',{className:'mov-flow-actions'},[
+              button(composerFile?`已添加：${composerFile.name}`:'添加参考素材',()=>composerFilePicker.current?.click(),{'aria-label':'添加参考素材'}),
+              composerFile?button('移除',()=>{setComposerFile(null);if(composerFilePicker.current)composerFilePicker.current.value='';}):null,
+            ]),
+            h('div',{className:'mov-flow-actions'},[
+              button('准备创作步骤',submitComposer,{className:'mov-wb-button mov-ws-primary',disabled:busy}),
+              button('在视频创作对话中继续',sendToCreativeConversation,{disabled:busy||!startSession}),
+            ]),
+            h('small',null,'打开视频创作对话时，当前画布内容会保留。'),
           ]),
         ]):null,
       assistantOpen&&!simpleMode?h('section',{className:'mov-flow-assistant','aria-label':'AI 流程助手'},[
