@@ -58,7 +58,7 @@ test('published host preserves schema, tool registration, live configuration and
   assert.ok(plugin.Config);
   const config = { connectionMode: 'metaontic', metaonticApiKey: 'test', model: 'seedance-2-0' };
   const host = harness(config, '/tmp');
-  assert.deepEqual([...host.tools.keys()].sort(), ['film_project', 'media_submission', 'video_config', 'video_estimate', 'video_extend', 'video_generate', 'video_prepare_image', 'video_project', 'video_script', 'video_setup', 'video_stage', 'video_status', 'video_workflow_claim']);
+  assert.deepEqual([...host.tools.keys()].sort(), ['film_project', 'media_submission', 'video_config', 'video_estimate', 'video_extend', 'video_generate', 'video_prepare_image', 'video_project', 'video_script', 'video_setup', 'video_stage', 'video_status']);
   for (const [name, tool] of host.tools) {
     const view = tool.presentCall({});
     assert.equal(view?.card, 'generic', name);
@@ -80,7 +80,7 @@ test('published host preserves schema, tool registration, live configuration and
   assert.equal(decision.kind, 'deny');
   assert.match(decision.reason, /projectId/);
   host.dispose();
-  assert.equal(host.disposed(), 13);
+  assert.equal(host.disposed(), 12);
 });
 
 test('conversation stays inside video creation and configuration is read-only in chat', async () => {

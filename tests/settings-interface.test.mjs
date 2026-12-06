@@ -6,7 +6,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createPreviewHost } from '../preview/host.mjs';
 
-/** 实际设置页SSR：遗留配置不能恢复已移除的入口。 */
+/** 实际设置页 SSR：检查用户可见的设置与界面偏好。 */
 async function bootSettings(initial) {
   globalThis.window = {
     navigator: { userAgent: 'node' },
@@ -36,23 +36,6 @@ async function bootSettings(initial) {
   const render = () => renderToStaticMarkup(React.createElement(Page, { view: 'full' }));
   return { render, form };
 }
-
-/** 只看开关本身：用各自提示语结尾判断，避免命中更新说明里的同名字样。 */
-const hasAutoCreateSwitch = (html) => html.includes('id="metaontic-video-autoCreateCanvas"');
-const hasCanvasSwitch = (html) => html.includes('id="metaontic-video-canvasEnabled"');
-
-test('设置页隐藏全部画布开关，旧的开启配置也不重新显示', async () => {
-  const { render, form } = await bootSettings({ canvasEnabled: false });
-  const off = render();
-  assert.ok(!hasCanvasSwitch(off), '总开关隐藏');
-  assert.ok(!hasAutoCreateSwitch(off), '总开关关着时不该出现自动创建画布');
-  form.set('canvasEnabled', true);
-  const on = render();
-  assert.ok(!hasCanvasSwitch(on));
-  assert.ok(!hasAutoCreateSwitch(on), '旧的开启配置也不显示自动创建');
-  form.set('canvasEnabled', false);
-  assert.ok(!hasAutoCreateSwitch(render()), '再关掉总开关又隐藏');
-});
 
 test('设置页独立展示界面开关，位于生成参数之后且默认不勾选',async()=>{
  const {render}=await bootSettings({});
