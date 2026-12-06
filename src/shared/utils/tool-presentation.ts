@@ -5,7 +5,6 @@ const TOOL_TITLES: Record<string, string> = {
   video_estimate: '视频费用预估',
   video_config: '检查插件设置',
   video_prepare_image: '准备角色参考图',
-  video_workflow_claim: '关联流程画布制作',
   video_status: '查询视频任务',
   video_setup: '检查视频生成环境',
   video_stage: '记录制作进度',

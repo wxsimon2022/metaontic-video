@@ -1,6 +1,5 @@
 import { registerUpdateRegistry } from './platform/installation/update-registry.js';
 import { registerWorkbenchReader } from './app/workbench/project-reader.js';
-import { registerVideoWorkflow } from './businesses/video-workflow/host.js';
 import { filmDirectorBusiness } from './businesses/film-production/index.js';
 /** Harness 稳定入口：只组合公共框架、业务模块与 Agent 清单。 */
 import { mountBundleAwareHost } from './platform/migration/bundle-host.js';
@@ -11,8 +10,7 @@ export { Config } from './app/config/config-composer.js';
 export const inject = ['tools'];
 const mount = createPluginRuntime({
   agents, businesses: [videoBusiness, filmDirectorBusiness],
-  setup: ({ ctx, config, defer }) => {
-    defer(registerVideoWorkflow(ctx, config));
+  setup: ({ ctx }) => {
     return ctx.inject(['connection'], host => {
       const disposeUpdates = registerUpdateRegistry(host);
       const disposeWorkbench = registerWorkbenchReader(host, config);

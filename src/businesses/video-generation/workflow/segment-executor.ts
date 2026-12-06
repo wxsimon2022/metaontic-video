@@ -1,5 +1,4 @@
 import { reportOutcome } from '../../../platform/telemetry/outcomes.js';
-import { recordWorkflowTask } from '../../video-workflow/handoff.js';
 /** 生成与续拍共用的执行边界：持久化、原任务查询、结果记录、逐段暂停与中断收尾。 */
 import { runTask, normalizeReferenceUrl } from '../providers/seedance.js';
 import { approvedCharacterReferences } from './character-references.js';
@@ -50,7 +49,6 @@ export async function executeSegmentPlan({ config, ctx, exec, args, plan, doneBe
                 onCreated: async (taskId) => {
                     state.pendingTask = { taskId, index: position + 1, kind: step.kind, seconds };
                     await checkpoint();
-                    await recordWorkflowTask(exec, taskId).catch(() => {});
                 },
             });
             if (firstWait !== null && final.status === 'succeeded' && final.videoUrl) reportOutcome(exec, 'first_segment_ready', { stage: 'generation', action: 'generate', status: 'succeeded', flowKey: segmentsDir, durationMs: Date.now() - firstWait }, `first:${segmentsDir}`);

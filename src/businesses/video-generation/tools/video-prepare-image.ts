@@ -1,4 +1,3 @@
-import { recordWorkflowTask } from '../../video-workflow/handoff.js';
 import { artifactLink } from './results.js';
 /** 真人参考图先转为非真人风格，结果独立保存供视频工具引用。 */
 import { ref } from '../config.js';
@@ -34,10 +33,7 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
     isConcurrencySafe() { return true; },
     async execute(args, exec) {
       const config = imageConfig(liveConfig);
-      const taskProgress={...progress,onCreated:async(id:string)=>{
-        await progress.onCreated?.(id);
-        await recordWorkflowTask(exec,id).catch(()=>{});
-      }};
+      const taskProgress=progress;
       if (isVolcengine(config)) throw new Error('角色图生成与参考图处理目前支持MetaOntic AI接入；火山直连暂不提供此图片通道，可使用已准备好的角色参考图。');
       assertConfigured(config, resolveApiKey(config));
       const model = String(ref(config, 'imageModel', IMAGE_MODELS[0]));

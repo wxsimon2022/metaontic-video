@@ -1,5 +1,4 @@
 import { requestWorkbench } from './client/workbench-reader.js';
-import { workbenchIcon } from './client/workbench-theme.js';
 import { createWorkbenchSessions, isVideoWorkbenchSession } from './client/workbench-sessions.js';
 import { createProjectWorkbench } from './client/project-workbench.js';
 import { createAssetLibrary, registerSessionAssetLibrary } from './client/asset-library.js';
@@ -140,36 +139,7 @@ export function createVideoClient(require) {
         // 打开「已安装插件」里的 metaontic-video 详情页时显示在描述与组件行之间。
         settings.register({ id: 'video', namespace: PLUGIN_PACKAGE, locale: NS, Page });
         // 面板组件要用当前配置快照与界面字典（form/t 在 apply 里才有），所以在这里构造。
-        let loadWorkflow: Promise<any> | undefined;
-        const ReactComponent=React.Component||class {};
-        class WorkflowRenderBoundary extends ReactComponent<any,any> {
-          state={error:false,attempt:0};
-          static getDerivedStateFromError(){return {error:true};}
-          render(){
-            if(this.state.error)return h('section',{role:'alert','aria-label':t('workflowNav'),style:{padding:24}},[
-              h('strong',null,'流程画布暂时无法显示。'),
-              h('p',null,'工作流保存在本机。可以重试打开画布，已有工作流和生成结果不会因此删除。'),
-              h('button',{type:'button',className:'mov-wb-button',onClick:()=>this.setState(state=>({error:false,attempt:state.attempt+1}))},'重试'),
-            ]);
-            return h(this.props.component,{...this.props.componentProps,key:this.state.attempt});
-          }
-        }
-        function WorkflowView(props: any) {
-          const [component, setComponent] = React.useState(null);
-          const [failed, setFailed] = React.useState(false);
-          React.useEffect(() => {
-            let active = true;
-            loadWorkflow ??= import('../video-workflow/client.js').then(({ createWorkflowView }) =>
-              createWorkflowView(React, h, name => workbenchIcon(h, name)));
-            void loadWorkflow.then(view => { if (active) setComponent(() => view); }, () => {
-              loadWorkflow = undefined;
-              if (active) setFailed(true);
-            });
-            return () => { active = false; };
-          }, []);
-          return component ? h(WorkflowRenderBoundary,{component,componentProps:props}) : h('p', { role: 'status' }, t(failed ? 'panelPreviewUnavailable' : 'panelPreviewLoading'));
-        }
-        const { PanelIcon, VideoPanel } = createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG: iconMark, ProjectWorkbench, videoExecutionSource, WorkflowView,
+        const { PanelIcon, VideoPanel } = createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG: iconMark, ProjectWorkbench, videoExecutionSource,
           templateCovers: { drama:dramaCover, product:productCover, documentary:documentaryCover, presenter:presenterCover, scenery:sceneryCover, free:freeCover }, });
         // 有更新时只在入口那一行点一个红点：展开时贴在这行右端（原来写「有更新」的位置），收起时落在图标角上，
         // 入口名字本身不带文字。状态放在 update-hint 的轻量 store 里：宿主渲染那一行，拿不到设置页的 state。
