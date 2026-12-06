@@ -44,10 +44,12 @@ test('canvas node content stays within the geometry used by ports and wires', ()
 });
 
 test('first-time creation cards wrap their text and stay within narrow host panels', () => {
-  assert.match(canvas, /\.mov-flow \.mov-flow-start-card\.mov-wb-button\{display:grid!important/);
+  assert.match(canvas, /\.mov-flow-start-grid\{box-sizing:border-box;display:grid!important;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(canvas, /\.mov-flow \.mov-flow-start-grid>\.mov-flow-start-card\.mov-wb-button\{box-sizing:border-box;display:grid!important;grid-auto-flow:row!important/);
   assert.match(canvas, /white-space:normal!important/);
-  assert.match(canvas, /grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,230px\),1fr\)\)/);
-  assert.match(canvas, /\.mov-flow>\*\{min-width:0;max-width:100%\}/);
+  assert.match(canvas, /\.mov-flow-start-card strong,\.mov-flow-start-card small\{display:block!important;width:100%;max-width:100%;min-width:0;text-align:start;white-space:normal!important/);
+  assert.match(canvas, /@container mov-panel-width \(max-width:560px\)\{\.mov-flow-start-grid\{grid-template-columns:minmax\(0,1fr\)\}/);
+  assert.match(canvas, /\.mov-flow\{box-sizing:border-box;width:100%;max-width:100%;min-width:0;[^}]*overflow-x:clip\}/);
 });
 
 test('quick and advanced modes share the same canvas, with ports hidden in quick mode', () => {

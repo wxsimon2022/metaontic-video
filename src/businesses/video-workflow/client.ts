@@ -3,7 +3,7 @@ import { newNode, newWorkflow, WORKFLOW_TEMPLATES } from './templates.js';
 import { nodeInputs, type WorkflowRun } from './executor.js';
 
 const style = `
-.mov-flow{box-sizing:border-box;width:100%;min-width:0;display:grid;gap:12px;padding:16px;color:var(--home-text);font-size:13px}.mov-flow>*{min-width:0;max-width:100%}
+.mov-flow{box-sizing:border-box;width:100%;max-width:100%;min-width:0;display:grid;gap:12px;padding:16px;color:var(--home-text);font-size:13px;overflow-x:clip}.mov-flow>*{box-sizing:border-box;min-width:0;max-width:100%}
 .mov-flow :is(h2,h3,p){margin:0}.mov-flow input:not([type=checkbox]),.mov-flow textarea,.mov-flow select{max-width:100%;min-width:0}
 .mov-flow textarea{width:100%;padding:8px;resize:vertical}.mov-flow-bar,.mov-flow-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .mov-flow-bar{padding-bottom:8px;border-bottom:1px solid var(--home-border)}.mov-flow-bar .mov-ws-input{width:min(190px,100%)}
@@ -29,10 +29,10 @@ const style = `
 .mov-flow-node-content img,.mov-flow-node-content video{display:block;max-width:100%;max-height:180px;border-radius:6px}.mov-flow-node[data-quick=true] .mov-flow-ports{display:none}
 .mov-flow-assistant{border:1px solid var(--home-border);border-radius:10px;background:var(--home-surface);padding:10px}
 .mov-flow-composer{display:grid;gap:8px;border:1px solid var(--home-brand);border-radius:12px;background:var(--home-surface);padding:12px}
-.mov-flow-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;width:min(100%,960px);min-width:0}
-.mov-flow .mov-flow-start-card.mov-wb-button{display:grid!important;grid-template-columns:minmax(0,1fr);align-items:start;justify-content:start;justify-items:stretch;gap:5px;min-width:0;width:100%;min-height:76px;padding:14px!important;text-align:start!important;white-space:normal!important;line-height:1.4;border:1px solid var(--home-border)!important;border-radius:10px!important;background:var(--home-surface)!important}
+.mov-flow-start-grid{box-sizing:border-box;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px;width:min(100%,960px);min-width:0;max-width:100%}
+.mov-flow .mov-flow-start-grid>.mov-flow-start-card.mov-wb-button{box-sizing:border-box;display:grid!important;grid-auto-flow:row!important;grid-template-columns:minmax(0,1fr)!important;align-content:start;align-items:start;justify-content:start;justify-items:stretch;gap:5px;min-width:0;width:100%;max-width:100%;min-height:76px;padding:14px!important;text-align:start!important;white-space:normal!important;line-height:1.4;border:1px solid var(--home-border)!important;border-radius:10px!important;background:var(--home-surface)!important}
 .mov-flow-start-card:hover{border-color:var(--home-brand)!important;background:var(--home-brand-soft)!important}
-.mov-flow-start-card strong,.mov-flow-start-card small{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere}.mov-flow-start-card small{color:var(--home-muted);font-weight:400;line-height:1.5}
+.mov-flow-start-card strong,.mov-flow-start-card small{display:block!important;width:100%;max-width:100%;min-width:0;text-align:start;white-space:normal!important;overflow-wrap:anywhere}.mov-flow-start-card small{color:var(--home-muted);font-weight:400;line-height:1.5}
 .mov-flow-node[aria-selected=true]{border-color:var(--home-brand);outline:1px solid var(--home-brand)}
 .mov-flow-node-title{display:flex;width:100%;gap:6px;align-items:center;cursor:grab;border:0;padding:0 28px 0 0;color:inherit;background:none;text-align:left;touch-action:none}
 .mov-flow-node-more{position:absolute;top:-38px;right:0;z-index:2;opacity:0;pointer-events:none;border:1px solid var(--home-border);border-radius:var(--ws-radius-control,8px);padding:2px 8px;background:var(--home-surface);color:var(--home-secondary);cursor:pointer;transition:opacity var(--ws-motion,140ms) ease,transform var(--ws-motion,140ms) ease;transform:translateY(2px)}
@@ -65,6 +65,7 @@ const style = `
 .mov-flow-quick-settings{display:flex;gap:12px;flex-wrap:wrap}.mov-flow-quick-settings label{display:grid;gap:5px;min-width:120px}
 .mov-flow-quick-video{width:min(100%,560px);max-height:420px;border-radius:10px;background:#000}
 .mov-flow-quick-primary{min-height:44px;padding-inline:20px!important;font-size:15px!important}
+@container mov-panel-width (max-width:560px){.mov-flow-start-grid{grid-template-columns:minmax(0,1fr)}.mov-flow{padding:12px;gap:10px}}
 @container mov-panel-width (max-width:720px){.mov-flow-side{width:128px}.mov-flow-editor{grid-template-columns:auto minmax(0,1fr)}.mov-flow-editor[data-library=false]{grid-template-columns:minmax(0,1fr)}.mov-flow-properties{grid-column:1/-1;width:auto;border-top:1px solid var(--home-border);border-inline:0}}
 `;
 
