@@ -47,11 +47,10 @@ function find(tree, match) {
 test('面板给出新会话入口，并显示插件 logo', () => {
   const { tree, calls, panel } = harness({});
   const labels = texts(tree);
-  for (const expected of ['MetaOnticVideo工作台', '创作首页', '开始创作', '打开插件设置', '使用说明']) {
+  for (const expected of ['MetaOnticVideo工作台', '创作首页', '新建创作', '打开插件设置', '使用说明']) {
     assert.ok(labels.includes(expected), expected);
   }
-  assert.ok(!labels.includes('新建创作'));
-  const button = find(tree, (node) => node.type === 'button' && node.children.includes('开始创作'));
+  const button = find(tree, (node) => node.type === 'button' && node.children.includes('新建创作'));
   assert.match(button.props.className, /\bmov-panel-start\b/);
   find(tree, node => node.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.deepEqual(calls, [{ action: 'startSession', prompt: '' }]);
@@ -60,6 +59,19 @@ test('面板给出新会话入口，并显示插件 logo', () => {
   assert.ok(logo, '品牌位应渲染插件 logo');
   assert.match(logo.props.src, /^data:image\/svg\+xml,/);
   assert.equal(logo.props.alt, '');
+});
+
+test('创作首页只保留统一入口，创作示例为轻量填充建议而非模式卡片', () => {
+  const { tree, t } = harness({});
+  const labels = texts(tree);
+  assert.ok(labels.includes('新建创作'));
+  assert.ok(labels.includes('试试这样描述'));
+  assert.ok(!labels.some(label => ['自由创作','全部创作类型','收起创作类型','一句话生成视频','让图片动起来'].includes(label)));
+  const suggestions = [];
+  walk(tree, node => { if (node.type === 'button' && String(node.props?.className || '').includes('mov-panel-idea-suggestion')) suggestions.push(node); });
+  assert.equal(suggestions.length, 3);
+  assert.equal(find(tree, node => node.props?.className === 'mov-panel-template-grid'), null);
+  assert.ok(t('panelNewCreation') === '新建创作');
 });
 
 test('商品带货入口独立于普通创作首页，商品档案使用版本化本地存储', () => {
@@ -241,7 +253,7 @@ test('英文界面下面板文案全部走字典', () => {
   const { tree, dictionaries } = harness({ locale: 'en' });
   const labels = texts(tree);
   assert.ok(labels.includes(dictionaries.en.panelSidebarLabel));
-  assert.ok(labels.includes(dictionaries.en.panelBeginCreation));
+  assert.ok(labels.includes(dictionaries.en.panelNewCreation));
   assert.equal(dictionaries.zh.panelNew, '新建视频创作会话');
   // 左侧栏那一行的名字比面板标题更完整，两个字典都要有。
   assert.equal(dictionaries.zh.panelSidebarLabel, 'MetaOnticVideo工作台');
@@ -291,7 +303,7 @@ test('面板顶部给更新提示留了位置：注入就显示，不注入不�
   assert.ok(find(withBanner.tree, (node) => node.props?.['data-field'] === 'panel-update'), '有更新时顶部显示提示');
   const without = harness({});
   assert.equal(find(without.tree, (node) => node.props?.['data-field'] === 'panel-update'), null, '没有更新时不留空壳');
-  assert.ok(texts(without.tree).includes('开始创作'), '不注入更新入口时面板其余内容照旧');
+  assert.ok(texts(without.tree).includes('新建创作'), '不注入更新入口时面板其余内容照旧');
 });
 
 test('视频创作面板不再内嵌流程画布，也没有第三方画布安装入口', () => {

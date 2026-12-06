@@ -15,13 +15,18 @@ test('flow canvas keeps React hooks in a fixed order when opening a workflow', (
   assert.match(canvas.slice(firstConditionalReturn), /keyboardHandlers\.current=\{keydown,keyup,blur,paste\}/);
 });
 
-test('first-time entry offers creation goals without asking users to choose a workflow template', () => {
+test('first-time entry uses one natural-language creation path and keeps templates secondary', () => {
   const emptyState = canvas.slice(canvas.indexOf("if(!doc){"), canvas.indexOf('if(snapshotOnly&&run)'));
-  for (const label of ['一句话生成视频', '让图片动起来', 'AI 导演帮我创作', '自由创作']) assert.ok(emptyState.includes(label));
-  assert.match(emptyState, /更多创作方式/);
+  assert.match(emptyState, /创作想法/);
+  assert.match(emptyState, /新建创作/);
+  assert.match(emptyState, /createFromIdea/);
+  assert.match(canvas, /planCreativeRequest\(\{workflow:base,request:requestText/);
+  assert.match(canvas, /尚未生成媒体/);
+  assert.match(emptyState, /使用模板/);
+  assert.doesNotMatch(emptyState, /一句话生成视频|让图片动起来|AI 导演帮我创作|自由创作/);
   assert.match(emptyState, /继续之前的创作/);
-  assert.match(emptyState, /先生成角色图，再制作视频/);
-  assert.match(emptyState, /item\.visible\&\&!\['quick','image','professional','image-video'\]/);
+  assert.match(emptyState, /WORKFLOW_TEMPLATES\.filter\(item=>item\.visible\)/);
+  assert.match(emptyState, /h\('input',\{ref:startFilePicker/);
   assert.match(canvas, /focusNode\.type==='image'\?root\?\.querySelector/);
 });
 
@@ -72,9 +77,9 @@ test('V3.0.2 创作入口先本地规划，再原子地更新同一张画布', (
   assert.match(canvas, /planCreativeRequest\(/);
   assert.match(canvas, /buildCreativePlan\(doc,plan/);
   assert.match(canvas, /creativePlanOrigin\(/);
-  assert.match(canvas, /规划并添加到画布/);
+  assert.match(canvas, /准备创作步骤/);
   assert.match(canvas, /data-plan-status':creativePlan\.status/);
-  assert.match(canvas, /交给 DSH 视频助手/);
+  assert.match(canvas, /在视频创作对话中继续/);
   assert.match(canvas, /当前工作流：\$\{doc\.name\}/);
   assert.match(canvas, /所有付费操作须由用户在工作流中确认/);
   assert.match(canvas, /mov-flow-editor\[data-assistant=true\]/);
@@ -88,6 +93,13 @@ test('V3.0.3.1 desktop assistant sits left of canvas; narrow host uses overlay i
   assert.match(canvas, /\.mov-flow-assistant-panel\{position:absolute;inset:0 auto 0 0;z-index:7/);
   assert.doesNotMatch(canvas, /grid-template-rows:minmax\(320px,1fr\) auto;height:auto;min-height:680px/);
   assert.match(canvas, /告诉我你想制作什么视频，我会帮你准备创作内容。/);
+  assert.match(canvas, /mov-flow-assistant-scroll/);
+  assert.match(canvas, /mov-flow-assistant-composer/);
+  assert.match(canvas, /container-type:inline-size;container-name:mov-panel-width/);
+  assert.match(canvas, /@container mov-panel-width \(max-width:900px\)/);
+  assert.match(canvas, /准备创作步骤/);
+  assert.match(canvas, /添加参考素材/);
+  assert.match(canvas, /打开视频创作对话时，当前画布内容会保留。/);
 });
 
 test('V3.0.3.1 video creation node is a content card with readable model and compact shared controls', () => {
@@ -100,6 +112,9 @@ test('V3.0.3.1 video creation node is a content card with readable model and com
   assert.match(canvas, /mov-ws-select','aria-label':'视频清晰度'/);
   assert.match(canvas, /videoModelLabel\(capabilities\?\.model\)/);
   assert.match(canvas, /mov-ws-primary mov-flow-generation-primary/);
+  assert.match(canvas, /const \[minimapOpen,setMinimapOpen\]=React\.useState\(false\)/);
+  assert.match(canvas, /visibleNodes\.length&&minimapOpen\?h\('svg',\{className:'mov-flow-minimap'/);
+  assert.match(canvas, /隐藏小地图/);
   assert.match(canvas, /videoCapabilities|native_audio_supported===true/);
   assert.match(canvas, /等待费用确认/);
   assert.ok(canvas.includes('handlers.current.attachReferenceImage(node.id,asset)'));

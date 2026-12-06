@@ -10,7 +10,7 @@ const style = `
 .mov-flow-bar{padding-bottom:8px;border-bottom:1px solid var(--home-border)}.mov-flow-bar .mov-ws-input{width:min(190px,100%)}.mov-flow-bar>.mov-wb-button{border-color:transparent;background:transparent;color:var(--home-secondary)}.mov-flow-bar>.mov-wb-button:hover:not(:disabled){background:var(--home-hover)}.mov-flow-bar>.mov-wb-button.mov-ws-primary{border-color:transparent;background:var(--home-brand);color:var(--home-on-brand)}
 .mov-flow button[aria-pressed=true]{border-color:var(--home-brand);background:var(--home-brand-soft);color:var(--home-brand-text)}
 .mov-flow-list{display:grid;gap:8px;min-width:0;width:100%}.mov-flow-list article{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0;padding:12px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-surface)}
-.mov-flow-list article strong{min-width:0;flex:1 1 160px;overflow-wrap:anywhere}.mov-flow-list article .mov-flow-actions{min-width:0;max-width:100%}.mov-flow-active{height:100%;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:hidden}.mov-flow-editor{position:relative;display:grid;grid-template-columns:minmax(0,1fr);flex:1 1 auto;height:auto;min-height:0;border:0;border-radius:0;overflow:hidden}
+.mov-flow-list article strong{min-width:0;flex:1 1 160px;overflow-wrap:anywhere}.mov-flow-list article .mov-flow-actions{min-width:0;max-width:100%}.mov-flow-active{height:100%;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:hidden;container-type:inline-size;container-name:mov-panel-width}.mov-flow-editor{position:relative;display:grid;grid-template-columns:minmax(0,1fr);flex:1 1 auto;height:auto;min-height:0;border:0;border-radius:0;overflow:hidden}
 .mov-flow-editor[data-library=false]{grid-template-columns:minmax(0,1fr) auto}.mov-flow-editor[data-properties=false]{grid-template-columns:auto minmax(0,1fr)}.mov-flow-editor[data-library=false][data-properties=false]{grid-template-columns:minmax(0,1fr)}
 .mov-flow-side{box-sizing:border-box;width:clamp(130px,17cqi,206px);min-width:0;padding:10px;display:grid;align-content:start;gap:8px;border-inline-end:1px solid var(--home-border);background:var(--home-surface)}
 .mov-flow-properties{border-inline:1px solid var(--home-border);border-inline-end:0}
@@ -37,7 +37,8 @@ const style = `
 .mov-flow-assistant-panel{box-sizing:border-box;grid-column:1;grid-row:1;min-width:0;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:12px;padding:16px;border-inline-start:0;border-inline-end:1px solid var(--home-border);background:var(--home-surface);overflow:hidden}
 .mov-flow-assistant-panel h3{font-size:14px}.mov-flow-assistant-panel textarea{min-height:112px;resize:vertical}.mov-flow-assistant-note{padding:9px;border-radius:8px;background:var(--home-canvas);color:var(--home-secondary);line-height:1.5}
 .mov-flow-assistant-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}.mov-flow-assistant-composer{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--home-border)}.mov-flow-assistant-composer textarea{min-height:86px!important;max-height:180px}.mov-flow-assistant-composer .mov-flow-actions{justify-content:flex-end}.mov-flow-assistant-panel .mov-flow-assistant-composer .mov-wb-button{justify-content:center}.mov-flow-asset-picker{display:grid;gap:6px;min-width:0}.mov-flow-asset-picker>img{width:100%;max-height:112px;object-fit:cover;border-radius:8px}.mov-flow-asset-actions{display:flex;align-items:center;gap:8px;min-width:0}.mov-flow-asset-actions .mov-ws-select{flex:1;min-width:0}.mov-flow-asset-actions input[type=file][hidden]{display:none}
-.mov-flow-composer{display:grid;gap:8px;border:1px solid var(--home-brand);border-radius:12px;background:var(--home-surface);padding:12px}
+.mov-flow-home{box-sizing:border-box;width:min(100%,1000px);min-height:100%;margin:0 auto;align-content:start;padding:clamp(20px,5vw,64px) clamp(16px,4vw,40px);overflow-y:auto}.mov-flow-home-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.mov-flow-home-head h2{font-size:24px}.mov-flow-home-head p{margin-top:6px;color:var(--home-secondary)}.mov-flow-home .mov-flow-composer{margin-top:20px}.mov-flow-idea-suggestions{display:flex;flex-wrap:wrap;gap:8px}.mov-flow-home-templates{margin-top:8px;color:var(--home-secondary)}.mov-flow-home-templates summary{cursor:pointer}.mov-flow-home-templates .mov-flow-actions{padding-top:10px}
+.mov-flow-composer{display:grid;gap:8px;border:1px solid var(--home-border);border-radius:12px;background:var(--home-surface);padding:16px}
 .mov-flow-start-grid{box-sizing:border-box;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:10px;width:min(100%,960px);min-width:0;max-width:100%}
 .mov-flow .mov-flow-start-grid>.mov-flow-start-card.mov-wb-button{box-sizing:border-box;display:grid!important;grid-auto-flow:row!important;grid-template-columns:minmax(0,1fr)!important;align-content:start;align-items:start;justify-content:start;justify-items:stretch;gap:5px;min-width:0;width:100%;max-width:100%;min-height:76px;padding:14px!important;text-align:start!important;white-space:normal!important;line-height:1.4;border:1px solid var(--home-border)!important;border-radius:10px!important;background:var(--home-surface)!important}
 .mov-flow-start-card:hover{border-color:var(--home-brand)!important;background:var(--home-brand-soft)!important}
@@ -56,7 +57,7 @@ const style = `
 .mov-flow-status{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--home-secondary)}
 .mov-flow-log{padding:10px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-surface);max-height:340px;overflow:auto}
 .mov-flow-log ul{margin:4px 0;padding-inline-start:18px}.mov-flow pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:200px;overflow:auto}
-.mov-flow-zoom{position:absolute;bottom:8px;right:8px;display:flex;gap:4px}.mov-flow-minimap{position:absolute;right:142px;bottom:8px;border:1px solid var(--home-border);border-radius:6px;background:var(--home-surface)}
+.mov-flow-zoom{position:absolute;bottom:8px;right:8px;display:flex;gap:4px;z-index:3}.mov-flow-minimap{position:absolute;right:8px;bottom:52px;border:1px solid var(--home-border);border-radius:6px;background:var(--home-surface);z-index:3}
 .mov-flow-tools{position:absolute;top:8px;left:8px;z-index:4;display:grid;gap:2px;padding:4px;border:1px solid var(--home-border);border-radius:var(--ws-radius-media,12px);background:var(--home-surface);box-shadow:var(--home-shadow)}
 .mov-flow-tools .mov-wb-button{width:36px;min-width:36px;height:36px;min-height:36px;padding:0;border-color:transparent;border-radius:var(--ws-radius-control,8px);font-size:15px}
 .mov-flow-tools .mov-wb-button[aria-pressed=true]{background:var(--home-selected);color:var(--home-brand-text)}
@@ -301,10 +302,13 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const [simpleMode,setSimpleMode]=React.useState(true);
     const [globalOpen,setGlobalOpen]=React.useState(false);
     const [assistantOpen,setAssistantOpen]=React.useState(true);
+    const [minimapOpen,setMinimapOpen]=React.useState(false);
     const [composerType,setComposerType]=React.useState('video');
     const [composerText,setComposerText]=React.useState('');
     const [composerFile,setComposerFile]=React.useState(null as File|null);
     const composerFilePicker=React.useRef(null);
+    const [startFile,setStartFile]=React.useState(null as File|null);
+    const startFilePicker=React.useRef(null);
     const [creativePlan,setCreativePlan]=React.useState(null as CreativePlan|null);
     const [pickerOpen,setPickerOpen]=React.useState(false);
     const [pickerQuery,setPickerQuery]=React.useState('');
@@ -687,6 +691,35 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         field?.focus?.();
       },0);}
     });
+    const createFromIdea=()=>command(async()=>{
+      const requestText=composerText.trim();
+      const kind=startFile?(startFile.type.startsWith('image/')?'image':startFile.type.startsWith('video/')?'video':undefined):undefined;
+      if(startFile&&!kind)throw Error('请选择图片或视频素材。');
+      if(startFile&&startFile.size>250*1024*1024)throw Error('素材超过 250 MB，请先压缩后再导入。');
+      if((startFile||kind)&&!workspace)throw Error('当前工作区没有可用的本地素材存储，无法新建创作。');
+      const base=newWorkflow(requestText.slice(0,48)||'新建创作');
+      const plan=planCreativeRequest({workflow:base,request:requestText,preferredType:'video',attachmentKind:kind,
+        videoCapability:capabilities?.video||null,modelAvailable:capabilities?Boolean(capabilities.model):undefined});
+      let assetId:string|undefined;
+      if(startFile&&kind){
+        const response=await fetch(`/metaontic-video/assets?project=${encodeURIComponent(workspace)}&name=${encodeURIComponent(startFile.name)}`,{method:'POST',headers:{'content-type':'application/octet-stream'},body:startFile});
+        const uploaded=await response.json().catch(()=>null);if(!response.ok||!uploaded?.asset?.id)throw Error(uploaded?.error||'素材上传失败，创作内容尚未保存。');
+        const reference=await request('asset',{workspace,assetId:uploaded.asset.id});if(reference.kind!==kind)throw Error('素材类型校验失败，创作内容尚未保存。');assetId=reference.id;
+      }
+      let workflow:WorkflowDefinition=base;
+      if(plan.status==='READY')workflow=buildCreativePlan(base,plan,{origin:{x:64,y:100},assetId}).workflow;
+      else{
+        const nodes:WorkflowNode[]=[];
+        if(requestText){const idea=newNode('text',{x:64,y:100});idea.config.value=requestText;nodes.push(idea);}
+        if(assetId&&kind){const media=newNode(kind,{x:64,y:requestText?330:100});media.config.asset=assetId;nodes.push(media);}
+        workflow={...base,description:requestText,nodes};
+      }
+      const value=await request('save',{definition:parseDefinition(workflow)});await refresh();await open(value);
+      const focus=value.nodes.find(node=>node.type==='generate')||value.nodes[0];if(focus)setSelected([focus.id]);
+      setSelected(focus?[focus.id]:[]);setProperties(false);setCreativePlan(plan.status==='READY'?null:plan);
+      setComposerText('');setStartFile(null);if(startFilePicker.current)startFilePicker.current.value='';
+      setNotice(plan.status==='READY'?'已按你的想法准备创作步骤；尚未生成媒体。':plan.summary);
+    });
     const importFile=event=>{
       const file=event.target.files?.[0];event.target.value='';
       if(file)void command(async()=>{
@@ -701,24 +734,30 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       const rect=board.current.getBoundingClientRect();void addDroppedFiles(files,point(rect.left+rect.width/2,rect.top+rect.height/2));
     }});
     const errors=issue?h('p',{className:'mov-flow-error',role:'alert'},issue):null;
-    if(!doc){keyboardHandlers.current=null;return h('section',{className:'mov-flow'},[
-      h('style',null,style),importControl,h('h2',null,'开始创作'),
-      h('p',null,'选一种最接近你想做的内容，后续步骤会自动准备好。'),
-      h('div',{className:'mov-flow-start-grid'},[
-        ['一句话生成视频','写下想法，直接进入视频制作。','quick'],
-        ['让图片动起来','添加一张图片，再描述想要的动作。','image'],
-        ['AI 导演帮我创作','从想法开始，生成创意、剧本和分镜。','professional'],
-        ['先生成角色图，再制作视频','先写角色图片描述，确认角色图后继续制作视频。','image-video'],
-        ['自由创作','从空白开始，自由安排创作步骤。',undefined],
-      ].map(([title,description,templateId]:any)=>h('button',{type:'button',className:'mov-wb-button mov-flow-start-card',key:title,disabled:busy,onClick:()=>create(title,templateId)},[
-        h('strong',null,title),h('small',null,description),
-      ]))),
-      h('details',null,[h('summary',null,'更多创作方式'),
+    if(!doc){keyboardHandlers.current=null;return h('section',{className:'mov-flow mov-flow-home'},[
+      h('style',null,style),importControl,
+      h('header',{className:'mov-flow-home-head'},[h('div',null,[h('h2',null,'创作首页'),h('p',null,'写下想法，或添加素材；系统会为你准备合适的创作步骤。')])]),
+      h('div',{className:'mov-flow-composer'},[
+        h('label',{htmlFor:'mov-flow-home-idea'},'创作想法'),
+        h('textarea',{id:'mov-flow-home-idea',className:'mov-ws-textarea',value:composerText,onChange:event=>setComposerText(event.target.value),placeholder:'告诉我你想制作什么视频，例如：黄昏时分，女孩在海边放风筝，镜头缓慢推进。','aria-label':'创作想法',rows:4}),
+        h('input',{ref:startFilePicker,type:'file',accept:'image/*,video/mp4,video/quicktime,video/webm',hidden:true,onChange:event=>setStartFile(event.target.files?.[0]||null)}),
         h('div',{className:'mov-flow-actions'},[
-          ...WORKFLOW_TEMPLATES.filter(item=>item.visible&&!['quick','image','professional','image-video'].includes(item.id)).map(item=>button(item.name,()=>create(item.name,item.id),{key:item.id,disabled:busy,title:item.description})),
-          button('导入已有创作',()=>picker.current?.click(),{disabled:busy}),
+          button(startFile?`已添加：${startFile.name}`:'添加参考素材',()=>startFilePicker.current?.click(),{'aria-label':'添加参考素材'}),
+          startFile?button('移除',()=>{setStartFile(null);if(startFilePicker.current)startFilePicker.current.value='';}):null,
+          button('新建创作',createFromIdea,{className:'mov-wb-button mov-ws-primary',disabled:busy}),
+        ]),
+        h('div',{className:'mov-flow-idea-suggestions','aria-label':'创作灵感'},[
+          ...[
+            ['剧情短片','想创作一部剧情短片，帮我设计故事和人物。'],
+            ['让照片动起来','让这张照片中的主体自然地动起来。'],
+            ['商品宣传','根据我提供的真实商品信息制作宣传视频。'],
+          ].map(([label,value]:string[])=>button(label,()=>setComposerText(value),{key:label})),
         ]),
       ]),
+      h('details',{className:'mov-flow-home-templates'},[h('summary',null,'使用模板'),h('div',{className:'mov-flow-actions'},[
+        ...WORKFLOW_TEMPLATES.filter(item=>item.visible).map(item=>button(item.name,()=>create(item.name,item.id),{key:item.id,disabled:busy,title:item.description})),
+        button('导入已有创作',()=>picker.current?.click(),{disabled:busy}),
+      ])]),
       errors,
       h('h3',null,'继续之前的创作'),
       h('div',{className:'mov-flow-list'},loaded&&list.length===0?h('p',null,'还没有保存的创作。'):list.map((item:WorkflowDefinition)=>
@@ -1114,8 +1153,8 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
             button('复制节点',()=>{nodeClipboard.current={nodes:structuredClone(doc.nodes.filter(node=>node.id===contextMenu.nodeId)),edges:[]};setContextMenu(null);pasteNodes();},{disabled:busy}),
             button('删除节点',()=>{setContextMenu(null);removeIds(new Set([contextMenu.nodeId]));},{disabled:busy}),
           ]):null,
-          h('div',{className:'mov-flow-zoom',onPointerDown:event=>event.stopPropagation()},[button('−',()=>zoom(-.1),{'aria-label':'缩小'}),h('span',{'aria-live':'polite','aria-label':'当前缩放比例'},`${Math.round(view.zoom*100)}%`),button('适应',fit),button('+',()=>zoom(.1),{'aria-label':'放大'})]),
-          visibleNodes.length?h('svg',{className:'mov-flow-minimap',width:90,height:60,viewBox:(()=>{
+          h('div',{className:'mov-flow-zoom',onPointerDown:event=>event.stopPropagation()},[button('−',()=>zoom(-.1),{'aria-label':'缩小'}),h('span',{'aria-live':'polite','aria-label':'当前缩放比例'},`${Math.round(view.zoom*100)}%`),button('适应',fit),visibleNodes.length?button('小地图',()=>setMinimapOpen(!minimapOpen),{'aria-pressed':minimapOpen,'aria-label':minimapOpen?'隐藏小地图':'显示小地图'}):null,button('+',()=>zoom(.1),{'aria-label':'放大'})]),
+          visibleNodes.length&&minimapOpen?h('svg',{className:'mov-flow-minimap',width:90,height:60,viewBox:(()=>{
             const minX=Math.min(...visibleNodes.map(node=>node.position.x))-20,minY=Math.min(...visibleNodes.map(node=>node.position.y))-20;
             return `${minX} ${minY} ${Math.max(...visibleNodes.map(node=>node.position.x+nodeWidth(node)))-minX} ${Math.max(...visibleNodes.map(node=>node.position.y+nodeHeight(node)))-minY}`;
           })(),'aria-label':'画布小地图',onPointerDown:event=>event.stopPropagation()},visibleNodes.map(node=>h('rect',{key:node.id,x:node.position.x,y:node.position.y,width:nodeWidth(node),height:nodeHeight(node),rx:8,fill:selected.includes(node.id)?'var(--home-brand-soft)':'var(--home-border-strong)',stroke:selected.includes(node.id)?'var(--home-brand)':'none',strokeWidth:1}))):null,
