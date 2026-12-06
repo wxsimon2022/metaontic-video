@@ -10,7 +10,7 @@ export { Config } from './app/config/config-composer.js';
 export const inject = ['tools'];
 const mount = createPluginRuntime({
   agents, businesses: [videoBusiness, filmDirectorBusiness],
-  setup: ({ ctx }) => {
+  setup: ({ ctx, config }) => {
     return ctx.inject(['connection'], host => {
       const disposeUpdates = registerUpdateRegistry(host);
       const disposeWorkbench = registerWorkbenchReader(host, config);
