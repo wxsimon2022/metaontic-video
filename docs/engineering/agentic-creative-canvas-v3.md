@@ -104,6 +104,32 @@
 | V3.0.4 | 业务组合节点渐进展开，专业节点继续可访问 | 同一 executor、同一历史记录、无重复模型调用 |
 | V3.0.5 | 零基础用户实测、性能和安全回归 | 文生视频/图生视频/导演/恢复/费用确认实际闭环 |
 
+## V3.0.1 实施记录（首轮）
+
+已在原流程画布编辑器内加入右侧创作助手区，快速创作模式默认展开，专业编排保留同一画布并可单独切换。原来的“准备创作步骤”从画布下方移入助手区，仍复用当前模板构建、Node Registry 校验、`change()` 撤销栈和自动保存；创建步骤不会执行节点或调用模型。用户也可将当前需求和选中节点的有限配置摘要交给现有 DSH `video-director` 会话入口。
+
+当前阶段的宿主接口会启动独立 DSH 对话，尚无经验证的接口可将对话消息内嵌于该画布面板或把对话修改安全写回 WorkflowDefinition。因此界面明确说明对话不会自动回写；V3.0.1 不伪造聊天回复，也不将其标记为已完成画布修改。工作流定义、执行器、持久化 schema、历史运行、媒体任务和付费确认链路均未变。
+
+源码 UI 回归、完整 `tests/*.test.mjs`（983 项）、TypeScript 与构建通过；活动视频任务检查为 0。macOS Harness 运行窗口可见，但本次没有安装新构建或验证新面板的运行时呈现；Playwright `js_repl` 不在本会话工具中。取到的 Harness 截图是插件首页空态，不作为新布局的验收截图。Windows 不涉及平台专属路径/进程/持久化改动，未做 Windows 桌面截图验证。
+
+涉及代码：`src/businesses/video-workflow/client.ts`；回归：`tests/video-workflow-ui.test.mjs`。无依赖、版本号或 releaseNotes 变更。回滚可恢复上述 UI 与测试文件；工作流数据无需迁移。
+
+## V3.0.2 实施记录（Creative Planner 与自动建图）
+
+- 新增 `src/businesses/video-workflow/creative-planner.ts`：本地规则识别文生视频、图生视频、图片生成、剧本/描述创作及明确的剧情短片意图；支持 DIRECT、TEMPLATE、RULE_BASED、AGENT_ASSISTED 和 CLARIFICATION 路由。简单规划不调用模型。商品创作在当前节点注册能力不足时明确返回不支持，不创建虚假节点。
+- 结构化 `CreativePlan` 固定 workflow ID 与 revision，保存要求、节点规格、连接、焦点、缺失信息和风险说明。`buildCreativePlan` 只追加节点及连接，复用 Node Registry、端口类型和 `parseDefinition` DAG/schema 校验；所有结果在一个候选定义中验证，失败不会写入部分节点。界面通过既有 `change()` 撤销/自动保存路径应用一次变更。
+- 创作入口先做本地规划；缺少输入或能力冲突时保留输入并展示原因。选了图片文件时，仅在方案有效后复用原素材上传与 `asset` 引用接口，再将素材引用写入图片/视频节点。已选画布素材通过原节点 ID 连线，不复制素材。视频模型明确不支持参考图/视频或时长超限时不建图；能力未知时保留引用并提示执行前二次校验。
+- DIRECT 文生视频只新增一个 `generate` 节点。图片转视频自动新增素材引用和视频节点并连线。剧情短片准备原有创意、剧本、分镜、提示词节点及 AI 导演组合；这些 Agent 仅用户运行节点时才调用。生成任务不会自动执行，仍走现有付费确认。创建后聚焦主节点并使用现有本地全局参数。
+- 修改：`src/businesses/video-workflow/client.ts`、`src/businesses/video-workflow/creative-planner.ts`、`tests/module-test-api.mjs`、`tests/video-workflow.test.mjs`、`tests/video-workflow-ui.test.mjs`、本记录。
+- 覆盖测试包括直接单节点、附件和已选素材连接、导演组合、默认参数继承、空输入/商品不支持/模型能力冲突、revision 冲突、端口错误与无部分写入。任务开始时未运行真实模型或付费生成。
+- 界面/工作流定向测试 41 项通过；全量 `node --test tests/*.test.mjs` 989 项通过。`npm run build` 的 TypeScript 双项目检查和构建通过，构建 ID `aa3437340fae`；`npm pack --dry-run --json` 通过 `prepack` 成品完整性校验，列出 40 个包文件（未生成实际发布包）。
+- 本轮没有安装当前构建或在 Harness 中操作新界面；没有可用的浏览器/Electron 自动化接口，故文生视频、图生视频与导演流程的桌面截图和宿主实操均未验证。Windows 未做实机 UI 验证。以上测试为规划、建图、schema/DAG 与源码集成测试，不代表模型/媒体任务真实执行。
+- 平台影响：只改 TypeScript 规划逻辑和前端画布，不涉及路径、进程、安装器或持久化协议；Windows/macOS 使用同一实现。跨平台构建和测试结果记录在本轮结项回复中，实际桌面交互未覆盖。
+
+### V3.0.2 回滚
+
+回滚新增规划器、创作入口调用及对应测试/记录即可。没有工作流 schema、执行器、存储格式或历史数据迁移；已自动保存的新节点是既有工作流定义中的合法节点，用户可在画布撤销或删除。
+
 ## 风险与回滚
 
 - **最大风险：**AI 对话与画布两处同时编辑会形成冲突。缓解：revision-bound patch，冲突时拒绝静默覆盖并展示差异。

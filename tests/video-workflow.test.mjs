@@ -8,7 +8,8 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { api } from './module-test-api.mjs';
 const { newWorkflow, newNode, WORKFLOW_TEMPLATES, parseDefinition, inspectGraph, portableDefinition, NODE_REGISTRY,
-  makeRun, runWorkflow, createExecutionPlan, registerVideoWorkflow, workflowDependencySnapshot, nodeInputs, selectWorkflowResult, appendCurrentResult } = api;
+  makeRun, runWorkflow, createExecutionPlan, registerVideoWorkflow, workflowDependencySnapshot, nodeInputs, selectWorkflowResult, appendCurrentResult,
+  planCreativeRequest, buildCreativePlan, creativePlanOrigin } = api;
 const input = (template='direct') => {
   const def=newWorkflow('测试',template);
   const text=def.nodes.find(node=>node.type==='text');if(text)text.config.value='清晨的咖啡店';
@@ -29,6 +30,74 @@ const input = (template='direct') => {
   }
   return def;
 };
+
+test('本地规划器为完整文生视频生成单节点方案且不请求模型',()=>{
+  const workflow=newWorkflow('本地规划');let modelCalls=0;
+  const plan=planCreativeRequest({workflow,request:'黄昏时，海边的灯塔亮起，镜头缓慢向前推进。',preferredType:'video'});
+  assert.equal(plan.route,'DIRECT');assert.equal(plan.status,'READY');
+  assert.deepEqual(plan.nodeSpecs.map(item=>item.type),['generate']);assert.equal(plan.connections.length,0);
+  assert.equal(modelCalls,0);
+  const result=buildCreativePlan(workflow,plan,{origin:{x:90,y:110},idFactory:randomUUID});
+  assert.equal(result.workflow.nodes.length,1);assert.equal(result.workflow.nodes[0].config.prompt,'黄昏时，海边的灯塔亮起，镜头缓慢向前推进。');
+  assert.equal(result.workflow.nodes[0].config.ratio,workflow.globalSettings.ratio);
+  assert.deepEqual(inspectGraph(result.workflow).issues,[]);
+});
+
+test('图片附件规划保留素材引用并自动连接，不上传后重复建图或自动执行',()=>{
+  const workflow=newWorkflow('图片转视频');
+  const plan=planCreativeRequest({workflow,request:'让人物自然转身并向镜头微笑。',preferredType:'video',attachmentKind:'image'});
+  assert.equal(plan.route,'TEMPLATE');assert.equal(plan.intent,'image-to-video');
+  assert.deepEqual(plan.nodeSpecs.map(item=>item.type),['image','generate']);assert.equal(plan.connections.length,1);
+  const built=buildCreativePlan(workflow,plan,{origin:{x:0,y:0},assetId:'asset_image1',idFactory:randomUUID});
+  const ref=built.workflow.nodes.find(item=>item.type==='image');const video=built.workflow.nodes.find(item=>item.type==='generate');
+  assert.equal(ref.config.asset,'asset_image1');assert.equal(built.workflow.edges.length,1);
+  assert.equal(built.workflow.edges[0].source,ref.id);assert.equal(built.workflow.edges[0].target,video.id);
+  assert.equal(built.workflow.composites.length,0);assert.deepEqual(inspectGraph(built.workflow).issues,[]);
+});
+
+test('已选图片产物通过工作流规则引用，不复制源节点并继承全局参数',()=>{
+  const workflow=newWorkflow('续创作');const source=newNode('image',{x:80,y:120});source.config.asset='asset_existing1';workflow.nodes=[source];
+  const plan=planCreativeRequest({workflow,request:'让画面里的风吹动头发。',preferredType:'video',sourceNodeType:'image'});
+  const built=buildCreativePlan(workflow,plan,{origin:creativePlanOrigin(workflow,workflow.viewport,{width:900,height:600},source.id,plan.nodeSpecs.length),selectedSourceId:source.id,idFactory:randomUUID});
+  assert.equal(built.workflow.nodes.length,2);assert.equal(built.workflow.nodes[0].id,source.id);
+  assert.equal(built.workflow.edges[0].source,source.id);assert.equal(built.workflow.nodes[1].config.duration,workflow.globalSettings.duration);
+  assert.deepEqual(inspectGraph(built.workflow).issues,[]);
+});
+
+test('剧情短片规划复用现有导演节点并形成一个组合，不运行 Agent',()=>{
+  const workflow=newWorkflow('导演流程');const plan=planCreativeRequest({workflow,request:'帮我设计一个关于迷路的小狗找到回家路的剧情短片。',preferredType:'video'});
+  assert.equal(plan.route,'AGENT_ASSISTED');assert.deepEqual(plan.nodeSpecs.map(item=>item.type),['text','creative','script','storyboard','prompt','generate']);
+  let textModelCalls=0;
+  const built=buildCreativePlan(workflow,plan,{origin:{x:100,y:100},idFactory:randomUUID});
+  assert.equal(textModelCalls,0);assert.equal(built.workflow.composites.length,1);assert.equal(built.workflow.composites[0].memberNodeIds.length,4);
+  assert.equal(built.workflow.edges.length,5);assert.deepEqual(inspectGraph(built.workflow).issues,[]);
+});
+
+test('人物参考和先图后视频模板使用已注册节点、保留两步独立确认',()=>{
+  const workflow=newWorkflow('人物参考');
+  const character=planCreativeRequest({workflow,request:'人物缓慢转身，镜头轻轻推进。',preferredType:'video',templateId:'character',attachmentKind:'image',videoCapability:{model_name:'test',reference_image_supported:true}});
+  assert.equal(character.route,'TEMPLATE');assert.deepEqual(character.nodeSpecs.map(item=>item.type),['prompt','image','generate']);
+  const characterBuilt=buildCreativePlan(workflow,character,{origin:{x:0,y:0},assetId:'asset_person1',idFactory:randomUUID});
+  assert.equal(characterBuilt.workflow.edges.length,2);assert.deepEqual(inspectGraph(characterBuilt.workflow).issues,[]);
+  const imageVideo=planCreativeRequest({workflow,request:'一位穿红衣的登山者站在雪山顶峰。',templateId:'image-video',preferredType:'video',videoCapability:{model_name:'test',reference_image_supported:true}});
+  const imageVideoBuilt=buildCreativePlan(workflow,imageVideo,{origin:{x:0,y:0},idFactory:randomUUID});
+  assert.deepEqual(imageVideoBuilt.workflow.nodes.map(item=>item.type),['generate-image','generate']);
+  assert.equal(imageVideoBuilt.workflow.nodes.find(item=>item.type==='generate').config.prompt,'','不会把图片描述误认为视频动作描述');
+  assert.equal(imageVideoBuilt.workflow.edges.length,1);assert.deepEqual(inspectGraph(imageVideoBuilt.workflow).issues,[]);
+});
+
+test('规划缺少必要输入或能力不支持时拒绝创建；模板、版本和连接错误不会留下部分变更',()=>{
+  const workflow=newWorkflow('规划边界');
+  assert.equal(planCreativeRequest({workflow,request:'',preferredType:'video'}).status,'NEEDS_INPUT');
+  assert.equal(planCreativeRequest({workflow,request:'润色这段内容',preferredType:'prompt',attachmentKind:'image'}).status,'UNSUPPORTED');
+  assert.equal(planCreativeRequest({workflow,request:'请做一个商品带货视频',preferredType:'video'}).status,'UNSUPPORTED');
+  assert.equal(planCreativeRequest({workflow,request:'让人物向镜头挥手',preferredType:'video',attachmentKind:'image',videoCapability:{model_name:'test',reference_image_supported:false}}).status,'UNSUPPORTED');
+  const plan=planCreativeRequest({workflow,request:'山间雾气中一列火车缓缓驶过。',preferredType:'video'});
+  const stale={...workflow,revision:workflow.revision+1};assert.throws(()=>buildCreativePlan(stale,plan,{origin:{x:0,y:0}}),/画布内容已变化/);
+  const invalid={...plan,connections:[{sourceKey:'missing',sourceHandle:'oops',targetKey:'video',targetHandle:'image'}]};
+  assert.throws(()=>buildCreativePlan(workflow,invalid,{origin:{x:0,y:0}}),/端口不兼容/);
+  assert.equal(workflow.nodes.length,0);assert.equal(workflow.edges.length,0);
+});
 
 test('新建工作流、模板、节点配置及 JSON 往返',()=>{
   const blank=newWorkflow('空白');

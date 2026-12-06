@@ -26,7 +26,8 @@ test('first-time entry offers creation goals without asking users to choose a wo
 });
 
 test('canvas toolbar stays compact and node actions only appear in context', () => {
-  assert.match(canvas, /height:clamp\(440px,calc\(100vh - 260px\),960px\)/);
+  assert.match(canvas, /\.mov-flow-active\{height:100%;min-height:0;display:flex;flex-direction:column/);
+  assert.match(canvas, /\.mov-flow-editor\{position:relative;display:grid;grid-template-columns:minmax\(0,1fr\);flex:1 1 auto;height:auto;min-height:0/);
   assert.match(canvas, /mov-flow-tools \.mov-wb-button\{width:36px;min-width:36px;height:36px/);
   assert.match(canvas, /button\('↖'.*'aria-label':'选择和框选工具'/);
   assert.match(canvas, /button\('✥'.*'aria-label':'平移画布工具'/);
@@ -57,11 +58,52 @@ test('quick and advanced modes share the same canvas, with ports hidden in quick
   assert.match(canvas, /mov-flow-node\[data-quick=true\] \.mov-flow-ports\{display:none\}/);
   assert.match(canvas, /const businessTools=\[/);
   assert.match(canvas, /pendingConnection\?registryCandidates:simpleMode\?businessTools:registryCandidates/);
-  assert.match(canvas, /切换到自由编排/);
+  assert.match(canvas, /专业编排/);
   assert.match(canvas, /当前为快速创作，切换到自由编排/);
-  assert.match(canvas, /默认创作设置/);
+  assert.match(canvas, /创作设置/);
   assert.match(canvas, /内容已修改，需要更新/);
   assert.match(canvas, /label:'视频描述'/);
+});
+
+test('V3.0.2 创作入口先本地规划，再原子地更新同一张画布', () => {
+  assert.match(canvas, /const \[assistantOpen,setAssistantOpen\]=React\.useState\(true\)/);
+  assert.match(canvas, /data-assistant':simpleMode&&assistantOpen/);
+  assert.match(canvas, /aria-label':'AI 创作与画布'/);
+  assert.match(canvas, /planCreativeRequest\(/);
+  assert.match(canvas, /buildCreativePlan\(doc,plan/);
+  assert.match(canvas, /creativePlanOrigin\(/);
+  assert.match(canvas, /规划并添加到画布/);
+  assert.match(canvas, /data-plan-status':creativePlan\.status/);
+  assert.match(canvas, /交给 DSH 视频助手/);
+  assert.match(canvas, /当前工作流：\$\{doc\.name\}/);
+  assert.match(canvas, /所有付费操作须由用户在工作流中确认/);
+  assert.match(canvas, /mov-flow-editor\[data-assistant=true\]/);
+});
+
+test('V3.0.3.1 desktop assistant sits left of canvas; narrow host uses overlay instead of stacking below', () => {
+  assert.match(canvas, /\.mov-flow-editor\[data-assistant=true\]\[data-properties=false\]\{grid-template-columns:minmax\(300px,340px\) minmax\(0,1fr\)\}/);
+  assert.match(canvas, /\.mov-flow-editor\[data-assistant=true\] \.mov-flow-board\{grid-column:2;grid-row:1\}/);
+  assert.match(canvas, /\.mov-flow-assistant-panel\{[^}]*grid-column:1;grid-row:1/);
+  assert.match(canvas, /@container mov-panel-width \(max-width:900px\)\{\.mov-flow-editor\[data-assistant=true\][^}]*grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(canvas, /\.mov-flow-assistant-panel\{position:absolute;inset:0 auto 0 0;z-index:7/);
+  assert.doesNotMatch(canvas, /grid-template-rows:minmax\(320px,1fr\) auto;height:auto;min-height:680px/);
+  assert.match(canvas, /告诉我你想制作什么视频，我会帮你准备创作内容。/);
+});
+
+test('V3.0.3.1 video creation node is a content card with readable model and compact shared controls', () => {
+  assert.match(canvas, /VIDEO_NODE_WIDTH=392/);
+  assert.match(canvas, /mov-flow-node-video/);
+  assert.match(canvas, /mov-flow-media-preview/);
+  assert.match(canvas, /mov-flow-media-placeholder/);
+  assert.match(canvas, /mov-flow-parameter-strip/);
+  assert.match(canvas, /mov-ws-select','aria-label':'视频画幅'/);
+  assert.match(canvas, /mov-ws-select','aria-label':'视频清晰度'/);
+  assert.match(canvas, /videoModelLabel\(capabilities\?\.model\)/);
+  assert.match(canvas, /mov-ws-primary mov-flow-generation-primary/);
+  assert.match(canvas, /videoCapabilities|native_audio_supported===true/);
+  assert.match(canvas, /等待费用确认/);
+  assert.ok(canvas.includes('handlers.current.attachReferenceImage(node.id,asset)'));
+  assert.doesNotMatch(canvas, /描述来源：\$\{/);
 });
 
 test('Spotlight opens from Space, slash, and the existing platform shortcut', () => {
@@ -119,10 +161,10 @@ test('connected ports are visually marked and node editing is reachable in quick
 test('video generation exposes its description, compatible inputs, settings, model, and history in the node', () => {
   assert.match(canvas, /node\.type==='generate'\?h\('div',\{className:'mov-flow-generation-config'\}/);
   assert.match(canvas, /label:'视频描述'/);
-  assert.match(canvas, /当前模型：\$\{capabilities\?\.model/);
+  assert.match(canvas, /videoModelLabel\(capabilities\?\.model\)/);
   assert.match(canvas, /attachReferenceImage\(node\.id,asset\)/);
   assert.match(canvas, /history\?\.length>1/);
-  assert.match(canvas, /描述来源：/);
+  assert.doesNotMatch(canvas, /描述来源：\$\{/);
   assert.match(canvas, /native_audio_supported===true/);
   assert.match(canvas, /inputSources:\{\.\.\.node\.inputSources,text:source,prompt:source\}/);
   assert.match(canvas, /change\(parseDefinition\(next\)\);setSelected\(\[target\.id\]\);setNotice\('参考图片已关联/);

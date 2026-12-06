@@ -37,6 +37,7 @@ export * from './src/businesses/video-generation/workflow/script-questions.ts';
 export * from './src/shared/utils/file-lock.ts';
 export * from './src/businesses/video-workflow/definition.ts';
 export * from './src/businesses/video-workflow/templates.ts';
+export * from './src/businesses/video-workflow/creative-planner.ts';
 export * from './src/businesses/video-workflow/executor.ts';
 export {workflowClaimTool,withWorkflowMedia,recordWorkflowTask} from './src/businesses/video-workflow/handoff.ts';
 export {mediaModelFingerprint} from './src/businesses/video-workflow/handoff.ts';
