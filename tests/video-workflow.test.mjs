@@ -38,10 +38,20 @@ test('新建工作流、模板、节点配置及 JSON 往返',()=>{
   assert.equal(inspectGraph(blank).issues[0].nodeId,node.id);
   blank.nodes.pop();
   assert.equal(parseDefinition(blank).nodes.length,0);
-  assert.equal(WORKFLOW_TEMPLATES.length,6);
-  const quick=newWorkflow('快速','quick');assert.equal(quick.nodes.some(node=>node.type==='confirm'),false);
+  assert.equal(WORKFLOW_TEMPLATES.length,7);
+  const quick=newWorkflow('快速','quick');assert.deepEqual(quick.nodes.map(node=>node.type),['generate']);assert.equal(quick.nodes.some(node=>node.type==='confirm'),false);
+  const imageVideo=newWorkflow('角色图再做视频','image-video');
+  assert.deepEqual(imageVideo.nodes.map(node=>node.type),['generate-image','generate']);
+  assert.equal(imageVideo.nodes[0].config.style,'电影级真实光影，角色外观清晰稳定');
+  assert.deepEqual(imageVideo.edges.map(edge=>[edge.sourceHandle,edge.targetHandle]),[['image','image']]);
+  assert.equal(WORKFLOW_TEMPLATES.find(item=>item.id==='commerce')?.visible,false);
   for(const template of WORKFLOW_TEMPLATES) {
-    const def=input(template.id);
+    const def=['quick','image-video'].includes(template.id)?newWorkflow(template.name,template.id):input(template.id);
+    if(['quick','image-video'].includes(template.id)){
+      assert.equal(parseDefinition(def).nodes.length,template.id==='quick'?1:2);
+      assert.equal(inspectGraph(def).issues[0]?.nodeId,def.nodes[0].id,`${template.id} 的必填创作描述留空时，校验会定位到第一个需要输入的节点`);
+      continue;
+    }
     const image=def.nodes.find(item=>item.type==='image');
     if(image)image.config.url='https://example.com/sample.png';
     assert.equal(inspectGraph(parseDefinition(def)).issues.length,0,`${template.id}: ${JSON.stringify(inspectGraph(def).issues)}`);

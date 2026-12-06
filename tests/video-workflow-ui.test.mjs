@@ -20,6 +20,19 @@ test('first-time entry offers creation goals without asking users to choose a wo
   for (const label of ['一句话生成视频', '让图片动起来', 'AI 导演帮我创作', '自由创作']) assert.ok(emptyState.includes(label));
   assert.match(emptyState, /更多创作方式/);
   assert.match(emptyState, /继续之前的创作/);
+  assert.match(emptyState, /先生成角色图，再制作视频/);
+  assert.match(emptyState, /item\.visible\&\&!\['quick','image','professional','image-video'\]/);
+  assert.match(canvas, /focusNode\.type==='image'\?root\?\.querySelector/);
+});
+
+test('canvas toolbar stays compact and node actions only appear in context', () => {
+  assert.match(canvas, /height:clamp\(440px,calc\(100vh - 260px\),960px\)/);
+  assert.match(canvas, /mov-flow-tools \.mov-wb-button\{width:36px;min-width:36px;height:36px/);
+  assert.match(canvas, /button\('↖'.*'aria-label':'选择和框选工具'/);
+  assert.match(canvas, /button\('✥'.*'aria-label':'平移画布工具'/);
+  assert.doesNotMatch(canvas, /button\('创作工具',\(\)=>\{const rect=board\.current\.getBoundingClientRect\(\)/);
+  assert.match(canvas, /top:-38px;right:0;z-index:2;opacity:0;pointer-events:none/);
+  assert.match(canvas, /mov-flow-node:is\(:hover,\[aria-selected=true\],:focus-within\) \.mov-flow-node-more/);
 });
 
 test('first-time creation cards wrap their text and stay within narrow host panels', () => {
@@ -70,7 +83,7 @@ test('canvas exposes select, pan, text, and media import tools without opening p
 test('canvas selection and pan tools use distinct pointer gestures', () => {
   assert.match(canvas, /const panMode=spacePressed\.current\|\|canvasTool==='pan'/);
   assert.match(canvas, /event\.shiftKey\|\|canvasTool==='select'/);
-  assert.match(canvas, /button\('创作工具',\(\)=>\{const rect=board\.current\.getBoundingClientRect\(\);openPicker/);
+  assert.match(canvas, /button\('＋',\(\)=>\{const rect=board\.current\.getBoundingClientRect\(\);openPicker/);
 });
 
 test('node actions are available from an explicit more button and use the safe quick-run path', () => {
@@ -101,6 +114,18 @@ test('video generation exposes its description, compatible inputs, settings, mod
   assert.match(canvas, /history\?\.length>1/);
   assert.match(canvas, /描述来源：/);
   assert.match(canvas, /native_audio_supported===true/);
+  assert.match(canvas, /inputSources:\{\.\.\.node\.inputSources,text:source,prompt:source\}/);
+  assert.match(canvas, /change\(parseDefinition\(next\)\);setSelected\(\[target\.id\]\);setNotice\('参考图片已关联/);
+  assert.ok(canvas.includes("inlineManagedImage?h('small',null,'此素材由视频制作节点管理"));
+  assert.match(canvas, /createVideoBranch\(node\.id,currentResultId\)/);
+  assert.match(canvas, /重新确认费用/);
+});
+
+test('角色图转视频模板 uses registered nodes, focuses its first input, and does not auto-run', () => {
+  assert.match(canvas, /id==='image-video'\?'generate-image'/);
+  assert.match(canvas, /await open\(value\);[\s\S]*setSelected\(\[focusNode\.id\]\)/);
+  assert.match(canvas, /已准备好后续视频步骤|尚未运行，生成前仍需重新确认费用/);
+  assert.match(canvas, /WORKFLOW_TEMPLATES\.filter\(item=>item\.visible/);
 });
 
 test('flow canvas render exceptions produce a recoverable panel instead of a blank workbench', () => {

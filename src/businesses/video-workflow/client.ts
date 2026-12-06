@@ -9,13 +9,13 @@ const style = `
 .mov-flow-bar{padding-bottom:8px;border-bottom:1px solid var(--home-border)}.mov-flow-bar .mov-ws-input{width:min(190px,100%)}
 .mov-flow button[aria-pressed=true]{border-color:var(--home-brand);background:var(--home-brand-soft);color:var(--home-brand-text)}
 .mov-flow-list{display:grid;gap:8px;min-width:0;width:100%}.mov-flow-list article{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0;padding:12px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-surface)}
-.mov-flow-list article strong{min-width:0;flex:1 1 160px;overflow-wrap:anywhere}.mov-flow-list article .mov-flow-actions{min-width:0;max-width:100%}.mov-flow-editor{display:grid;grid-template-columns:auto minmax(0,1fr) auto;min-height:440px;border:1px solid var(--home-border);border-radius:10px;overflow:hidden}
+.mov-flow-list article strong{min-width:0;flex:1 1 160px;overflow-wrap:anywhere}.mov-flow-list article .mov-flow-actions{min-width:0;max-width:100%}.mov-flow-editor{display:grid;grid-template-columns:auto minmax(0,1fr) auto;height:clamp(440px,calc(100vh - 260px),960px);min-height:440px;border:0;border-radius:0;overflow:hidden}
 .mov-flow-editor[data-library=false]{grid-template-columns:minmax(0,1fr) auto}.mov-flow-editor[data-properties=false]{grid-template-columns:auto minmax(0,1fr)}.mov-flow-editor[data-library=false][data-properties=false]{grid-template-columns:minmax(0,1fr)}
 .mov-flow-side{box-sizing:border-box;width:clamp(130px,17cqi,206px);min-width:0;padding:10px;display:grid;align-content:start;gap:8px;border-inline-end:1px solid var(--home-border);background:var(--home-surface)}
 .mov-flow-properties{border-inline:1px solid var(--home-border);border-inline-end:0}
 .mov-flow-side label,.mov-flow-side details{display:grid;gap:4px}.mov-flow-side .mov-ws-input{width:100%}.mov-flow-side input[type=number]{width:100%}
 .mov-flow-library{height:360px;overflow:auto;display:grid;align-content:start;gap:5px}.mov-flow-library button{justify-content:flex-start;text-align:left}
-.mov-flow-board{position:relative;min-height:440px;overflow:hidden;touch-action:none;background-color:var(--home-canvas);background-image:radial-gradient(var(--home-border-strong) 1px,transparent 1px);background-size:18px 18px}
+.mov-flow-board{position:relative;height:100%;min-height:0;overflow:hidden;touch-action:none;background-color:var(--home-canvas);background-image:radial-gradient(var(--home-border-strong) 1px,transparent 1px);background-size:18px 18px}
 .mov-flow-plane{position:absolute;inset:0;transform-origin:0 0}.mov-flow-wires{position:absolute;overflow:visible;pointer-events:none}
 .mov-flow-wires path{fill:none;stroke:var(--home-muted);stroke-width:1.5;pointer-events:stroke;cursor:pointer}
 .mov-flow-wires path[data-type="TEXT"]{stroke:#4b8df8}.mov-flow-wires path[data-type="IMAGE_ASSET"]{stroke:#9b72e8}.mov-flow-wires path[data-type="VIDEO_ASSET"]{stroke:#39a879}
@@ -35,7 +35,8 @@ const style = `
 .mov-flow-start-card strong,.mov-flow-start-card small{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere}.mov-flow-start-card small{color:var(--home-muted);font-weight:400;line-height:1.5}
 .mov-flow-node[aria-selected=true]{border-color:var(--home-brand);outline:1px solid var(--home-brand)}
 .mov-flow-node-title{display:flex;width:100%;gap:6px;align-items:center;cursor:grab;border:0;padding:0 28px 0 0;color:inherit;background:none;text-align:left;touch-action:none}
-.mov-flow-node-more{position:absolute;top:7px;right:7px;z-index:2;border:0;border-radius:5px;padding:2px 6px;background:var(--home-surface);color:var(--home-secondary);cursor:pointer}
+.mov-flow-node-more{position:absolute;top:-38px;right:0;z-index:2;opacity:0;pointer-events:none;border:1px solid var(--home-border);border-radius:var(--ws-radius-control,8px);padding:2px 8px;background:var(--home-surface);color:var(--home-secondary);cursor:pointer;transition:opacity var(--ws-motion,140ms) ease,transform var(--ws-motion,140ms) ease;transform:translateY(2px)}
+.mov-flow-node:is(:hover,[aria-selected=true],:focus-within) .mov-flow-node-more{opacity:1;pointer-events:auto;transform:translateY(0)}
 .mov-flow-node-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mov-flow-node small{color:var(--home-muted);font-size:11px}
 .mov-flow-ports{display:flex;justify-content:space-between;gap:3px}.mov-flow-ports>div{display:grid;gap:4px}
@@ -47,7 +48,9 @@ const style = `
 .mov-flow-log{padding:10px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-surface);max-height:340px;overflow:auto}
 .mov-flow-log ul{margin:4px 0;padding-inline-start:18px}.mov-flow pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:200px;overflow:auto}
 .mov-flow-zoom{position:absolute;bottom:8px;right:8px;display:flex;gap:4px}.mov-flow-minimap{position:absolute;right:142px;bottom:8px;border:1px solid var(--home-border);border-radius:6px;background:var(--home-surface)}
-.mov-flow-tools{position:absolute;top:8px;left:8px;z-index:4;display:grid;gap:4px;padding:4px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-surface);box-shadow:var(--home-shadow)}
+.mov-flow-tools{position:absolute;top:8px;left:8px;z-index:4;display:grid;gap:2px;padding:4px;border:1px solid var(--home-border);border-radius:var(--ws-radius-media,12px);background:var(--home-surface);box-shadow:var(--home-shadow)}
+.mov-flow-tools .mov-wb-button{width:36px;min-width:36px;height:36px;min-height:36px;padding:0;border-color:transparent;border-radius:var(--ws-radius-control,8px);font-size:15px}
+.mov-flow-tools .mov-wb-button[aria-pressed=true]{background:var(--home-selected);color:var(--home-brand-text)}
 .mov-flow-picker{position:absolute;z-index:8;width:min(280px,calc(100% - 16px));max-height:min(380px,calc(100% - 16px));overflow:auto;padding:8px;border:1px solid var(--home-border-strong);border-radius:10px;background:var(--home-surface);box-shadow:var(--home-shadow)}
 .mov-flow-picker-list{display:grid;gap:4px;margin-top:6px}.mov-flow-picker-list button{text-align:left;justify-content:flex-start}
 .mov-flow-context{position:absolute;z-index:9;display:grid;gap:3px;min-width:150px;padding:6px;border:1px solid var(--home-border);border-radius:8px;background:var(--home-surface);box-shadow:var(--home-shadow)}
@@ -167,8 +170,8 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
     const [open,setOpen]=React.useState(false);
     return open?h('video',{src,controls:true,preload:'none',title:label,onPointerDown:(event:any)=>event.stopPropagation(),onKeyDown:(event:any)=>event.stopPropagation()}):h('button',{type:'button',className:'mov-wb-button',onClick:()=>setOpen(true)},`预览${label}`);
   });
-  const NodeCard=React.memo(({node,definition,selected,status,elapsed,position,activePort,activeDataType,connectedInputs,connectedOutputs,imageReferenceLabel,promptSourceLabel,history,currentResultId,handlers,runState,simpleMode,workspace,capabilities,approvalState,approvalNodeId}:any)=>h('article',{
-    className:'mov-flow-node', 'data-type':node.type,'data-quick':simpleMode,'data-compatible':Boolean(activeDataType&&definition.inputPorts.some((input:any)=>input.dataType===activeDataType)),role:'group','aria-label':node.name,'aria-selected':selected,style:{left:position.x,top:position.y,width:position.width||NODE_WIDTH,height:position.height||undefined},
+  const NodeCard=React.memo(({node,definition,selected,status,elapsed,position,activePort,activeDataType,connectedInputs,connectedOutputs,imageReferenceLabel,promptSourceLabel,history,currentResultId,inlineManagedImage,handlers,runState,simpleMode,workspace,capabilities,approvalState,approvalNodeId}:any)=>h('article',{
+    className:'mov-flow-node', 'data-node-id':node.id,'data-type':node.type,'data-quick':simpleMode,'data-compatible':Boolean(activeDataType&&definition.inputPorts.some((input:any)=>input.dataType===activeDataType)),role:'group','aria-label':node.name,'aria-selected':selected,style:{left:position.x,top:position.y,width:position.width||NODE_WIDTH,height:position.height||undefined},
     onPointerDown:event=>event.stopPropagation(),
     onContextMenu:event=>{event.preventDefault();event.stopPropagation();handlers.current.contextNode(event,node.id);},
     onDragOver:event=>{if(Array.from(event.dataTransfer.types).some((type:string)=>type==='Files'||type==='application/x-metaontic-port'))event.preventDefault();},
@@ -196,7 +199,15 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
           h(AssetChooser,{key:`${node.id}-reference-image`,workspace,kind:'image',hasAsset:Boolean(imageReferenceLabel),onChange:(asset:string)=>handlers.current.attachReferenceImage(node.id,asset)}),
         ]):h('small',null,'当前模型未声明支持图片参考；可在高级编排中检查已连接的素材。'),
       ]):null,
-      ['image','video'].includes(node.type)&&simpleMode?h(AssetChooser,{workspace,kind:node.type,hasAsset:Boolean(node.config.asset),onChange:(asset:string)=>handlers.current.changeConfig(node.id,'asset',asset)}):null,
+      node.type==='generate-image'?h('div',{className:'mov-flow-generation-config'},[
+        h(InlineText,{value:node.config.manualInput||'',label:'角色图片描述',onCommit:(value:string)=>handlers.current.changeConfig(node.id,'manualInput',value)}),
+        h('label',null,['画面风格',h('input',{className:'mov-ws-input',value:node.config.style||'',onPointerDown:(event:any)=>event.stopPropagation(),onChange:(event:any)=>handlers.current.changeConfig(node.id,'style',event.target.value)})]),
+        h('label',null,['角色外观',h('select',{className:'mov-ws-select',value:node.config.characterType||'stylized',onPointerDown:(event:any)=>event.stopPropagation(),onChange:(event:any)=>handlers.current.changeConfig(node.id,'characterType',event.target.value)},[
+          h('option',{value:'stylized'},'风格化'),h('option',{value:'realistic'},'写实'),
+        ])]),
+      ]):null,
+      ['image','video'].includes(node.type)&&simpleMode&&!inlineManagedImage?h(AssetChooser,{workspace,kind:node.type,hasAsset:Boolean(node.config.asset),onChange:(asset:string)=>handlers.current.changeConfig(node.id,'asset',asset)}):null,
+      inlineManagedImage?h('small',null,'此素材由视频制作节点管理，可在那里替换或移除。'):null,
       ['creative','script','storyboard','prompt'].includes(node.type)?h('details',null,[h('summary',null,node.draftText!==undefined?'编辑中的创作稿':runState?.outputs?.[node.type]?'查看并编辑创作产物':'节点创作设置'),
         h(InlineText,{value:node.config.manualInput||'',label:'独立运行输入（上游连接时默认优先使用上游）',onCommit:(value:string)=>handlers.current.changeConfig(node.id,'manualInput',value)}),
         h(InlineText,{value:node.draftText??runState?.outputs?.[node.type]??'',label:node.draftText!==undefined?'手动修改稿':'手动编辑产物',onCommit:(value:string)=>handlers.current.commitInline(node.id,'draftText',value)}),
@@ -206,6 +217,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       node.type==='generate-image'&&runState?.outputs?.image?h('img',{src:typeof runState.outputs.image==='string'?runState.outputs.image:`/api/file?path=${encodeURIComponent(runState.outputs.image.path)}`,alt:'图片生成结果',loading:'lazy',draggable:true,onDragStart:event=>handlers.current.dragOutput(event,node.id,'image')}):null,
       ['generate','output'].includes(node.type)&&(runState?.outputs?.artifact?.url||runState?.outputs?.artifact?.path)?h(LazyVideo,{src:runState.outputs.artifact.path?`/api/file?path=${encodeURIComponent(runState.outputs.artifact.path)}`:runState.outputs.artifact.url,label:'生成视频'}):null,
       node.type==='generate'&&history?.length>1?h('label',null,['历史视频',h('select',{className:'mov-ws-select',value:currentResultId||'',onPointerDown:(event:any)=>event.stopPropagation(),onChange:(event:any)=>handlers.current.selectResult(node.id,event.target.value)},history.map((item:any)=>h('option',{key:item.resultId,value:item.resultId},`${new Date(item.createdAt).toLocaleString()} · ${item.model||'模型未知'}`))) ]):null,
+      node.type==='generate'&&history?.length?h('button',{type:'button',className:'mov-wb-button',onClick:()=>handlers.current.createVideoBranch(node.id,currentResultId)},'以当前版本配置创建分支'):null,
       ['text','image','generate-image'].includes(node.type)&&runState?.status==='SUCCEEDED'?h('button',{type:'button',className:'mov-wb-button',onClick:()=>handlers.current.createVideoFrom(node.id)},node.type==='text'?'用这段文字创建视频':'用此图片创建视频'):null,
       node.type==='generate'&&(runState?.outputs?.artifact?.url||runState?.outputs?.artifact?.path)?h('div',{className:'mov-flow-actions'},[
         h('a',{href:runState.outputs.artifact.path?`/api/file?path=${encodeURIComponent(runState.outputs.artifact.path)}`:runState.outputs.artifact.url,target:'_blank',rel:'noreferrer',download:true},'下载视频'),
@@ -473,6 +485,22 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       const next={...doc,nodes:[...doc.nodes,...nodes],edges:edge?[...doc.edges,edge]:doc.edges};
       try{parseDefinition(next);change(next);setSelected([target.id]);setProperties(true);setNotice('已准备好后续视频步骤。检查描述和素材后，点击“开始创作”继续。');}catch(error){setIssue(error.message);}
     };
+    const createVideoBranch=(sourceId:string,resultId?:string)=>{
+      const source=doc.nodes.find(node=>node.id===sourceId);if(!source||source.type!=='generate')return;
+      if(doc.nodes.length>=100){setIssue('画布节点数量已达上限。');return;}
+      const result=run?.results?.find((item:any)=>item.nodeId===sourceId&&item.resultId===resultId);
+      const approval=result?.outputs?.approval;
+      const branch:WorkflowNode=newNode('generate',{x:source.position.x+nodeWidth(source)+42,y:source.position.y+72});
+      branch.name=`${source.name}（新方向）`.slice(0,120);
+      branch.config={...source.config,...(approval?.settings||{}),prompt:approval?.prompt||source.config.prompt||''};
+      branch.overrides=[...(source.overrides||[])];
+      branch.inputSources={...(source.inputSources||{}),text:'manual',prompt:'manual'};
+      branch.fixedInputs={...(source.fixedInputs||{})};
+      const edges=doc.edges.filter(edge=>edge.target===sourceId&&edge.targetHandle!=='approval').map(edge=>({...edge,id:uid(),target:branch.id}));
+      const next={...doc,nodes:[...doc.nodes,branch],edges:[...doc.edges,...edges]};
+      try{change(parseDefinition(next));setSelected([branch.id]);setNotice('已按所选版本的描述和参数创建独立分支。新分支尚未运行，生成前仍需重新确认费用。');}
+      catch(error){setIssue(error.message);}
+    };
     const attachReferenceImage=(targetId:string,assetId:string)=>{
       const target=doc.nodes.find(node=>node.id===targetId);if(!target||target.type!=='generate')return;
       const imageInput=NODE_REGISTRY.get(target.type).inputPorts.find(port=>port.id==='image'&&port.dataType==='IMAGE_ASSET');
@@ -625,7 +653,16 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
       if(doc.edges.length+edges.length>200){setIssue('连接数量达到上限。');return;}
       const nodes=[...copies.values()];change({...doc,nodes:[...doc.nodes,...nodes],edges:[...doc.edges,...edges]});setSelected(nodes.map(node=>node.id));
     };
-    const create=(name:string,id?:string)=>command(async()=>{const value=await request('save',{definition:newWorkflow(name,id)});await refresh();await open(value);});
+    const create=(name:string,id?:string)=>command(async()=>{
+      const value=await request('save',{definition:newWorkflow(name,id)});await refresh();await open(value);
+      const preferred=id==='quick'?'generate':id==='image'?'image':id==='professional'?'text':id==='image-video'?'generate-image':undefined;
+      const focusNode=value.nodes.find(node=>node.type===preferred)||value.nodes.find(node=>['generate','generate-image','text','image'].includes(node.type));
+      if(focusNode){setSelected([focusNode.id]);setProperties(false);setTimeout(()=>{
+        const root=board.current?.querySelector(`[data-node-id="${focusNode.id}"]`);
+        const field=focusNode.type==='image'?root?.querySelector('input[type="file"]'):root?.querySelector('textarea');
+        field?.focus?.();
+      },0);}
+    });
     const importFile=event=>{
       const file=event.target.files?.[0];event.target.value='';
       if(file)void command(async()=>{
@@ -647,13 +684,14 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         ['一句话生成视频','写下想法，直接进入视频制作。','quick'],
         ['让图片动起来','添加一张图片，再描述想要的动作。','image'],
         ['AI 导演帮我创作','从想法开始，生成创意、剧本和分镜。','professional'],
+        ['先生成角色图，再制作视频','先写角色图片描述，确认角色图后继续制作视频。','image-video'],
         ['自由创作','从空白开始，自由安排创作步骤。',undefined],
       ].map(([title,description,templateId]:any)=>h('button',{type:'button',className:'mov-wb-button mov-flow-start-card',key:title,disabled:busy,onClick:()=>create(title,templateId)},[
         h('strong',null,title),h('small',null,description),
       ]))),
       h('details',null,[h('summary',null,'更多创作方式'),
         h('div',{className:'mov-flow-actions'},[
-          ...WORKFLOW_TEMPLATES.filter(item=>!['quick','image','professional'].includes(item.id)).map(item=>button(item.name,()=>create(item.name,item.id),{key:item.id,disabled:busy})),
+          ...WORKFLOW_TEMPLATES.filter(item=>item.visible&&!['quick','image','professional','image-video'].includes(item.id)).map(item=>button(item.name,()=>create(item.name,item.id),{key:item.id,disabled:busy,title:item.description})),
           button('导入已有创作',()=>picker.current?.click(),{disabled:busy}),
         ]),
       ]),
@@ -871,7 +909,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
         '。使用工具返回的原样参数继续现有项目脚本审核和费用确认。提交后使用原任务恢复，保留真实任务 ID。');
     });
     nodeHandlers.current={startPointer,startResize,connect,setPort,select:setSelected,commitInline,clearDraft,addDirectorAfter,toggleComposite,runComposite,getActivePort:activePort,attachReferenceImage,
-      changeConfig,changeVideoPrompt,selectResult:(nodeId:string,resultId:string)=>command(async()=>setRun(await request('selectResult',{runId,nodeId,resultId}))),createVideoFrom,dragOutput,dropOnNode,dropOnPort,contextNode:(event:MouseEvent,nodeId:string)=>{const rect=board.current.getBoundingClientRect();setSelected([nodeId]);setContextMenu({nodeId,x:event.clientX-rect.left,y:event.clientY-rect.top});setPickerOpen(false);},
+      changeConfig,changeVideoPrompt,selectResult:(nodeId:string,resultId:string)=>command(async()=>setRun(await request('selectResult',{runId,nodeId,resultId}))),createVideoFrom,createVideoBranch,dragOutput,dropOnNode,dropOnPort,contextNode:(event:MouseEvent,nodeId:string)=>{const rect=board.current.getBoundingClientRect();setSelected([nodeId]);setContextMenu({nodeId,x:event.clientX-rect.left,y:event.clientY-rect.top});setPickerOpen(false);},
       confirmMedia:(nodeId:string)=>updateRun('confirm',{nodeId,approved:true}),handoff,runNode:(nodeId:string)=>{
         const workflow=latestDoc.current,node=workflow?.nodes.find(item=>item.id===nodeId);
         if(node?.draftText!==undefined){const nodes=workflow.nodes.map(item=>{if(item.id!==nodeId)return item;const {draftText,...rest}=item;return rest;});change({...workflow,nodes});}
@@ -978,12 +1016,11 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
             const type=event.dataTransfer.getData('application/x-metaontic-node');if(NODE_REGISTRY.has(type))add(type,world);}},[
           h('div',{className:'mov-flow-tools','aria-label':'画布工具'},[
             button('＋',()=>{const rect=board.current.getBoundingClientRect();openPicker(rect.left+rect.width/2,rect.top+rect.height/2);},{'aria-label':'添加创作工具',title:'添加创作工具（双击空白处、Space 或 /）'}),
-            button('选择',()=>setCanvasTool('select'),{'aria-pressed':canvasTool==='select','aria-label':'选择和框选工具'}),
-            button('平移',()=>setCanvasTool('pan'),{'aria-pressed':canvasTool==='pan','aria-label':'平移画布工具'}),
-            button('导入素材',()=>mediaPicker.current?.click(),{'aria-label':'导入图片或视频素材',disabled:busy}),
-            button('文本',()=>add('text',canvasCenter()),{'aria-label':'添加文本节点',disabled:busy}),
-            button('创作工具',()=>{const rect=board.current.getBoundingClientRect();openPicker(rect.left+rect.width/2,rect.top+rect.height/2);},{title:'使用 Spotlight 搜索并添加创作工具'}),
-            !simpleMode?button('属性',()=>setProperties(!properties),{'aria-pressed':properties,title:'打开选中节点属性'}):null,
+            button('↖',()=>setCanvasTool('select'),{'aria-pressed':canvasTool==='select','aria-label':'选择和框选工具',title:'选择和框选'}),
+            button('✥',()=>setCanvasTool('pan'),{'aria-pressed':canvasTool==='pan','aria-label':'平移画布工具',title:'平移画布'}),
+            button('⇧',()=>mediaPicker.current?.click(),{'aria-label':'导入图片或视频素材',title:'导入图片或视频素材',disabled:busy}),
+            button('T',()=>add('text',canvasCenter()),{'aria-label':'添加文本节点',title:'添加文本',disabled:busy}),
+            !simpleMode?button('⚙',()=>setProperties(!properties),{'aria-pressed':properties,'aria-label':'节点属性','title':'打开选中节点属性'}):null,
           ]),
           h('div',{className:'mov-flow-plane',style:{transform:`translate(${view.x}px,${view.y}px) scale(${view.zoom})`}},[
             h('svg',{className:'mov-flow-wires',width:1,height:1},visibleEdges.map(edge=>{
@@ -1021,6 +1058,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
               const approvalEdge=node.type==='generate'&&doc.edges.find(edge=>edge.target===node.id&&edge.targetHandle==='approval');
               const imageEdge=node.type==='generate'&&doc.edges.find(edge=>edge.target===node.id&&edge.targetHandle==='image');
               const imageSource=imageEdge&&doc.nodes.find(item=>item.id===imageEdge.source);
+              const inlineManagedImage=simpleMode&&node.type==='image'&&doc.edges.some(edge=>edge.source===node.id&&edge.targetHandle==='image'&&doc.nodes.find(item=>item.id===edge.target)?.type==='generate');
               const promptEdge=node.type==='generate'&&doc.edges.find(edge=>edge.target===node.id&&edge.targetHandle==='prompt');
               const promptSource=promptEdge&&doc.nodes.find(item=>item.id===promptEdge.source);
               const approvalNodeId=approvalEdge?.source||node.id;
@@ -1031,6 +1069,7 @@ export function createWorkflowView(React: any, h: any, icon: (name: string) => a
                 imageReferenceLabel:imageSource?`${imageSource.name}${imageSource.config.asset?'（素材库）':''}`:null,
                 promptSourceLabel:promptSource?.name?`上游：${promptSource.name}`:null,
                 history:run?.results?.filter((item:any)=>item.nodeId===node.id&&['SUCCEEDED','REUSED'].includes(item.status))||[],currentResultId:run?.currentResults?.[node.id],
+                inlineManagedImage,
                 approvalNodeId,approvalState:run?.states[approvalNodeId],runState:run?.states[node.id]?.status==='STALE'?{...run.states[node.id],outputs:undefined}:
                   run?.currentResults?.[node.id]?{...run.states[node.id],outputs:run.results?.find((item:any)=>item.nodeId===node.id&&item.resultId===run.currentResults[node.id])?.outputs||run.states[node.id]?.outputs}:run?.states[node.id]});
             }),
