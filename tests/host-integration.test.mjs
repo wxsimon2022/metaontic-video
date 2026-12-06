@@ -303,7 +303,7 @@ test('script writing starts from a director pass instead of a checklist', async 
 });
 
 test('ordinary video projects prepare with the existing project tool',async()=>{
- const previous=process.env.DSH_HOME;const home=await mkdtemp(path.join(os.tmpdir(),'hidden-canvas-'));process.env.DSH_HOME=home;
+ const previous=process.env.DSH_HOME;const home=await mkdtemp(path.join(os.tmpdir(),'ordinary-video-project-'));process.env.DSH_HOME=home;
  const config={connectionMode:'metaontic'};
  const host=harness(config,home);
  try {
