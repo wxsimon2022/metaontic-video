@@ -71,8 +71,8 @@ function CanvasCard({ id, type, data }: NodeProps<CanvasNode>) {
 }
 const nodeTypes = { 'image-generation':CanvasCard, 'image-asset':CanvasCard };
 
-export function CanvasWorkspace({ initial, back, workspace, request = imageRequest }: {
-  initial: CanvasProject; back:()=>void; workspace:string; request?:typeof imageRequest;
+export function CanvasWorkspace({ initial, back, workspace, projectId, request = imageRequest }: {
+  initial: CanvasProject; back:()=>void; workspace:string; projectId?:string; request?:typeof imageRequest;
 }) {
   const [project, setProject] = useState(initial);
   const current = useRef(initial);
@@ -129,7 +129,7 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
   function change(update: (old:CanvasProject)=>CanvasProject, persist = true) {
     const next = update(current.current);
     if (persist) {
-      try { saveCanvas(next); }
+      try { saveCanvas(next, projectId); }
       catch { setError('画布保存失败，请检查宿主存储空间。'); return false; }
     }
     current.current = next;
@@ -386,7 +386,7 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
     const files = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'));
     if (files.length) { event.preventDefault(); void upload(files); }
   }}>
-    <CanvasHeader name={project.name} rename={name => change(old => ({...old,name}))} back={back} />
+    <CanvasHeader projectCanvas={Boolean(projectId)} name={project.name} rename={name => change(old => ({...old,name}))} back={back} />
     <CanvasSidebar add={element => { const rect=element.getBoundingClientRect(); showMenu(rect.right+6,rect.top,center()); }} upload={() => openFiles()} />
     <div className="mov-canvas-surface" ref={surface} tabIndex={0} onDragOver={event => event.preventDefault()}
       onDrop={event => {

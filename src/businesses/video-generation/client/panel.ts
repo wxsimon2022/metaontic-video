@@ -1,3 +1,4 @@
+import { hasCanvas, loadCanvas, saveCanvas } from '../../canvas/canvas-store.js';
 import { WORKBENCH_THEME, WORKSPACE_DESIGN, workbenchIcon } from './workbench-theme.js';
 const EMPTY_SESSIONS = { ids: [], byId: {} };
 const EMPTY_CURRENT_SESSION = {};
@@ -344,6 +345,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     const currentSessionId = currentSessionSnapshot?.key;
     const currentSessionRecord = currentSessionId ? sessionSnapshot.byId?.[currentSessionId] : null;
     const currentCwd = currentSessionRecord && isVideoWorkbenchSession(currentSessionRecord) ? currentSessionRecord.cwd || '' : '';
+    const [canvasError, setCanvasError] = React.useState('');
     const active: PanelProject | null = view === 'project' ? rows.find(row => row.id === selected) || null : null;
     React.useEffect(() => {
       if (!active?.projectId || !requestWorkbench) return;
@@ -425,7 +427,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     const viewing = loaded?.id === active?.id ? loaded : null;
     const stored = detail?.id === active?.id ? detail : null;
     const showCreate = () => { setView('home'); setCommerceRoute('home'); setSelected(null); setSearch(''); setStartError(false); setIdea(''); };
-    const selectProject = (id: string) => { setSelected(id); setView('project'); };
+    const selectProject = (id: string) => { setCanvasError(''); setSelected(id); setView('project'); };
     const showProjects = () => {
       if (view === 'project' && (selected === commerceConversationId || commerceRows.some(row => row.id === selected))) {
         setView('commerce'); setCommerceRoute('projects'); return;
@@ -524,7 +526,12 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
           uploadAsset:uploadCommerceAssets, getPreview:(asset:any)=>asset.localPath ? (()=>{try{return new URL(`api/file?path=${encodeURIComponent(asset.localPath)}`,document.baseURI).href}catch{return ''}})() : '' })
       : home;
 
-    if (CanvasPage && view === 'canvas') return h(CanvasPage, { workspace:currentSessionRecord?.cwd || '', back:() => setView('home') });
+    const canvasProject = rows.find(row => row.id === selected && row.projectId);
+    if (CanvasPage && view === 'canvas' && canvasProject) return h(CanvasPage, {
+      key:canvasProject.id, projectId:canvasProject.id, projectName:canvasProject.title,
+      workspace:sessionSnapshot.byId?.[canvasProject.sessionId]?.cwd || '', back:() => setView('project'),
+    });
+    if (CanvasPage && view === 'legacy-canvas') return h(CanvasPage, { workspace:'', back:() => setView('projects') });
 
     return h('section', { className:'mov-panel mov-wb-theme', 'data-metaontic-sidebar-workbench':'', 'data-rail':rail, 'data-layout':active ? 'project' : 'workspace' }, [
       h('style', { key:'style' }, WORKBENCH_THEME + WORKSPACE_DESIGN + css + commerceCss + PROJECT_LIBRARY_CSS),
@@ -541,11 +548,22 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
               const width = event.currentTarget.closest('.mov-panel')?.clientWidth;
               setRail(rail === 'collapsed' || rail === 'auto' && width <= 760 ? 'expanded' : 'collapsed');
             } }, icon('rail')) : null,
-          CanvasPage && h('button', { key:'canvas', type:'button', className:'mov-wb-button', onClick:() => setView('canvas') }, t('canvasTitle')),
+          CanvasPage && active?.projectId && h('button', {
+            key:'canvas', type:'button', className:'mov-wb-button', onClick:() => {
+              setCanvasError('');
+              try {
+                if (!hasCanvas(active.id)) saveCanvas(loadCanvas(active.id, active.title || t('panelUntitled')), active.id);
+                setView('canvas');
+              } catch { setCanvasError(t('canvasStorageError')); }
+            },
+          }, t(hasCanvas(active.id) ? 'canvasOpen' : 'canvasCreate')),
+          CanvasPage && view === 'projects' && hasCanvas() && h('button', {
+            key:'legacy-canvas', type:'button', className:'mov-wb-button', onClick:() => setView('legacy-canvas'),
+          }, t('canvasLegacy')),
           active ? null : h('a', { key:'guide', className:'mov-wb-button', href:GUIDE_URL, target:'_blank', rel:'noopener noreferrer' }, [icon('book'), t('panelGuide')]),
         ]),
       ]),
-      h('div', { key:'banner', className:'mov-panel-banner' }, [updateBanner?.(), noticeBanner?.()]),
+      h('div', { key:'banner', className:'mov-panel-banner' }, [updateBanner?.(), noticeBanner?.(), active && canvasError ? h('p', { role:'alert' }, canvasError) : null]),
       h('div', { key:'workspace', className:'mov-panel-grid' }, [
         !active ? h('aside', { key:'rail', className:'mov-panel-rail' }, [
           h('div', { key:'head', className:'mov-panel-rail-head' }, [

@@ -14,20 +14,29 @@ export interface CanvasProject {
 const key = 'metaontic-video.canvas.v1';
 export const defaultViewport = { x:0, y:0, zoom:1 };
 
-export function loadCanvas(): CanvasProject {
-  const raw = localStorage.getItem(key);
+export function hasCanvas(projectId?: string) {
+  try { return localStorage.getItem(canvasKey(projectId)) !== null; }
+  catch { return false; }
+}
+
+function canvasKey(projectId?: string) {
+  return projectId ? key + '.project.' + encodeURIComponent(projectId) : key;
+}
+
+export function loadCanvas(projectId?: string, name = '未命名画布'): CanvasProject {
+  const raw = localStorage.getItem(canvasKey(projectId));
   if (raw) {
     const project = JSON.parse(raw);
     if (!Array.isArray(project.nodes) || !project.viewport) throw new Error('画布记录无法读取');
     return { ...project, edges:Array.isArray(project.edges) ? project.edges : [] };
   }
-  return { id:crypto.randomUUID(), name:'未命名项目', nodes:[], edges:[], viewport:defaultViewport, createdAt:Date.now(), updatedAt:Date.now() };
+  return { id:crypto.randomUUID(), name, nodes:[], edges:[], viewport:defaultViewport, createdAt:Date.now(), updatedAt:Date.now() };
 }
 
-export function saveCanvas(project: CanvasProject) {
+export function saveCanvas(project: CanvasProject, projectId?: string) {
   const nodes = project.nodes.map(({ id, type, data, position }) => ({ id, type, data, position }));
   const edges = project.edges.map(({id, source, target, sourceHandle, targetHandle}) => ({id,source,target,sourceHandle,targetHandle}));
-  localStorage.setItem(key, JSON.stringify({ ...project, nodes, edges, updatedAt:Date.now() }));
+  localStorage.setItem(canvasKey(projectId), JSON.stringify({ ...project, nodes, edges, updatedAt:Date.now() }));
 }
 
 export async function imageRequest(action: string, fields = {}) {
