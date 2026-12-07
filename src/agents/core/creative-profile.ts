@@ -27,7 +27,7 @@ function selections(input: unknown): Selection {
     const values = Array.isArray(value) ? value : [value];
     const limit = key === 'narrative' || key === 'mood' ? 1 : 2;
     if (values.length > limit || values.some(id => typeof id !== 'string' || !Object.hasOwn(REGISTRY[dimension], id))) {
-      throw Error('INVALID_CREATIVE_SELECTION:' + key);
+      throw Error(`INVALID_CREATIVE_SELECTION:${key}:每个维度最多选择 ${limit} 项；可用 ID：${Object.keys(REGISTRY[dimension]).join(', ')}`);
     }
     if (values.length) result[dimension] = [...new Set<string>(values)];
   }

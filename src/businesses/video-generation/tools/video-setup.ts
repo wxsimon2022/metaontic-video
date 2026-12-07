@@ -97,7 +97,11 @@ export function setupTool(config) {
 
       const ffmpegVersion = await probeBinaryVersion(binary, signal);
       const ffprobeVersion = await probeBinaryVersion(probeBinary, signal);
-      const base = { os, installCommand, manualSteps, ffmpegVersion, ffprobeVersion };
+      const base = {
+        os, installCommand, manualSteps,
+        ...(typeof ffmpegVersion === 'string' ? { ffmpegVersion } : {}),
+        ...(typeof ffprobeVersion === 'string' ? { ffprobeVersion } : {}),
+      };
 
       // 已经能用了：只汇报，顺便提醒 ffprobe 的情况（分段时长探测用它）
       if (ffmpegVersion) {
@@ -157,10 +161,11 @@ export function setupTool(config) {
       // PATH 还没刷新时，ffmpeg 往往已经落在常见位置里，找出来让用户填配置
       const found = await findInstalledFfmpeg(signal);
       if (found) {
+        const foundVersion = await probeBinaryVersion(found, signal);
         return {
           status: 'installed',
           ...base,
-          ffmpegVersion: await probeBinaryVersion(found, signal),
+          ...(typeof foundVersion === 'string' ? { ffmpegVersion: foundVersion } : {}),
           ffmpegPath: found,
           output,
           note: `装好了，但没进 PATH：把 ${found} 填进插件设置里的「ffmpeg 路径」`

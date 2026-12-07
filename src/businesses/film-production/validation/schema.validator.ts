@@ -25,6 +25,7 @@ export function validateV31(stage: string, value: any, state: any) {
     positive(prompt,'duration_ms');for(const key of ITEM_ARRAYS.prompts.prompts)array(prompt,key);
   }
   if(stage==='review') {
+    const fragment=(issue:any)=>JSON.stringify({issue_id:issue?.issue_id,description:issue?.description,evidence:issue?.evidence,location:issue?.location,responsible_agent:issue?.responsible_agent,recheck_criteria:issue?.recheck_criteria}).slice(0,360);
     text(value,'review_status');text(value,'review_id');text(value,'review_stage');
     array(value,'review_scope');array(value,'unverified_items');
     if(!value.reviewed_revisions||typeof value.reviewed_revisions!=='object')throw Error('MISSING_REVIEWED_REVISIONS');
@@ -39,10 +40,12 @@ export function validateV31(stage: string, value: any, state: any) {
       if(required.some(k=>typeof value.scores?.[k]!=='number'))throw Error('FINAL_REVIEW_SCORE_NOT_EVALUATED');
     }
     const ids=new Set();
-    for(const issue of value.issues || []) {
-      for(const key of ['issue_id','description','evidence','location','responsible_agent','recheck_criteria'])text(issue,key);
-      if(!['director','creative','screenwriter','character','scene','storyboard','prompt-engineer','reviewer'].includes(issue.responsible_agent))throw Error('INVALID_ISSUE_OWNER');
-      if(ids.has(issue.issue_id))throw Error('DUPLICATE_ISSUE_ID');ids.add(issue.issue_id);
+    for(const [index,issue] of (value.issues || []).entries()) {
+      for(const key of ['issue_id','description','evidence','location','responsible_agent','recheck_criteria']) {
+        if(typeof issue?.[key]!=='string'||!issue[key].trim())throw Error(`SCHEMA_REQUIRED_TEXT:${key}:issues[${index}] issue_id=${String(issue?.issue_id||'missing')} fragment=${fragment(issue)}`);
+      }
+      if(!['director','creative','screenwriter','character','scene','storyboard','prompt-engineer','reviewer'].includes(issue.responsible_agent))throw Error(`INVALID_ISSUE_OWNER:issues[${index}] issue_id=${issue.issue_id} owner=${String(issue.responsible_agent)} fragment=${fragment(issue)}`);
+      if(ids.has(issue.issue_id))throw Error(`DUPLICATE_ISSUE_ID:issues[${index}] issue_id=${issue.issue_id} fragment=${fragment(issue)}`);ids.add(issue.issue_id);
     }
   }
 }

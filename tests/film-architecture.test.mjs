@@ -113,11 +113,32 @@ test('独立审核只修正含义明确的字段，保留审核范围和阻断�
  assert.equal(requests,1);
  r.issues[0].responsible_agent='unknown-owner';
  await assert.rejects(()=>api.runIndependentReview({},s,{complete}),/INVALID_ISSUE_OWNER/);
+ s.issue_registry={p1:{issue_id:'p1',severity:'MAJOR',status:'OPEN',location:'s1',responsible_agent:'screenwriter',reported_source_revisions:api.sourceRevisions(s,'review')}};
+ r.review_status='REVISE_REQUIRED';r.delivery_allowed=false;r.blocking_issue_count=1;
+ r.issues=[{issue_id:'p1',description:'提示词可再简化',location:'s1',evidence:'螺丝动作重复描述',responsible_agent:'director',recheck_criteria:'只保留一次',severity:'MINOR',status:'OPEN'}];
+ const preserved=await api.runIndependentReview({},s,{complete});
+ assert.equal(preserved.issues[0].responsible_agent,'screenwriter');
+ assert.equal(preserved.issues[0].severity,'MAJOR');
+ s.issue_registry={};
+ r.review_status='PASS';r.delivery_allowed=true;delete r.blocking_issue_count;
  r.issues=[];
  r.review_scope=undefined;
  assert.deepEqual((await api.runIndependentReview({},s,{complete})).review_scope,['creative','script','assets','shots','prompts']);
  r.review_scope='script';
  await assert.rejects(()=>api.runIndependentReview({},s,{complete}),/FINAL_REVIEW_SCOPE_INCOMPLETE/);
+});
+
+test('分章审核汇总沿用登记问题ID并按最保守状态合并',()=>{
+ const id='CH1_ISSUE_01';
+ const issue={issue_id:id,description:'剧本因果需补足',location:'s1',evidence:'章节证据',responsible_agent:'screenwriter',recheck_criteria:'复核动作因果',severity:'MAJOR',status:'OPEN'};
+ const registryIssue={...issue};
+ const makeReport=(status,owner)=>({review_status:'REVISE_REQUIRED',scores:{narrative_quality:90},issues:[{...issue,status,responsible_agent:owner}],score_evidence:{narrative_quality:'章节场景证据'},story_assessment:{criteria:[]},execution_provenance:{}});
+ const s=ready();s.issue_registry={[id]:registryIssue};
+ const result=api.combineReports([makeReport('RESOLVED','director'),makeReport('OPEN','creative')],s);
+ assert.equal(result.issues.length,1);
+ assert.equal(result.issues[0].issue_id,id);
+ assert.equal(result.issues[0].responsible_agent,'screenwriter');
+ assert.equal(result.issues[0].status,'OPEN');
 });
 
 test('独立审核仅按唯一产物ID补齐模型遗漏的问题责任角色',async()=>{

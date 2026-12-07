@@ -65,7 +65,7 @@ export function validateProfileArtifact(stage:string,value:any,state:any) {
   if(fields)for(const key of Object.keys(fields))if(typeof value.type_details?.[key]!=='string'||!value.type_details[key].trim())throw Error(`TYPE_DETAIL_REQUIRED:${key}`);
   if(stage!=='review')return;
   const r=value.type_review;
-  if(r?.work_type!==p.id||r?.profile_revision!==p.revision||!Array.isArray(r.checks))throw Error('TYPE_REVIEW_REQUIRED');
+  if(r?.work_type!==p.id||String(r?.profile_revision)!==String(p.revision)||!Array.isArray(r.checks))throw Error(`TYPE_REVIEW_REQUIRED:expected=${p.id}/${String(p.revision)} actual=${String(r?.work_type)}/${String(r?.profile_revision)}`);
   const ids=r.checks.map(c=>c?.criterion_id);
   if(ids.length!==p.review_criteria.length||new Set(ids).size!==ids.length||p.review_criteria.some(c=>!ids.includes(c.id)))throw Error('TYPE_REVIEW_COVERAGE');
   for(const check of r.checks) {

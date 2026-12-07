@@ -17,6 +17,7 @@ export function parseFilmCommand(raw: any): FilmCommand & Record<string, any> {
   if (!READ_ACTIONS.includes(args.action) && !['create', 'recover_lock'].includes(args.action)
     && (!Number.isSafeInteger(args.expectedRevision) || args.expectedRevision < 0)) throw Error('EXPECTED_REVISION_REQUIRED:写操作须在工具参数顶层传expectedRevision，使用最近工具返回的项目revision或expectedRevision，不使用产物修订号，不默认填0；状态不明先read原项目。');
   if (args.responseMode !== undefined && !['compact', 'full'].includes(args.responseMode)) throw Error('INVALID_RESPONSE_MODE');
+  if (args.action === 'submit' && args.stage === 'review') throw Error('INDEPENDENT_REVIEW_REQUIRED:终审报告只能由 independent_review 生成与保存，不能手动 submit。先调用 next/read 获取当前审核任务，再调用 independent_review。');
   if (args.operationId !== undefined && (typeof args.operationId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(args.operationId))) throw Error('INVALID_OPERATION_ID');
   if (['submit', 'validate', 'approve', 'revise', 'chapter_submit'].includes(args.action)
     && !['creative', 'script', 'assets', 'shots', 'prompts', 'review'].includes(args.stage)) throw Error('INVALID_STAGE');
@@ -42,7 +43,13 @@ export function parseFilmCommand(raw: any): FilmCommand & Record<string, any> {
     : ['submit', 'revise', 'chapter_plan', 'chapter_submit', 'verify_issue'].includes(args.action) ? 'content' : null;
   if (jsonField) {
     if (typeof args[jsonField] !== 'string') throw Error('JSON_CONTENT_REQUIRED');
-    try { args.payload = JSON.parse(args[jsonField]); } catch { throw Error(args.action === 'submit' ? 'INVALID_ARTIFACT_JSON' : 'INVALID_COMMAND_JSON'); }
+    try { args.payload = JSON.parse(args[jsonField]); } catch (error:any) {
+      if(args.action!=='submit')throw Error('INVALID_COMMAND_JSON');
+      const match=String(error?.message||'').match(/(?:position|at)\s+(\d+)/i);
+      const position=match?Math.min(Number(match[1]),args[jsonField].length):args[jsonField].length;
+      const before=args[jsonField].slice(0,position),line=before.split('\n').length,column=position-(before.lastIndexOf('\n')+1)+1;
+      throw Error(`INVALID_ARTIFACT_JSON:第 ${line} 行第 ${column} 列附近 JSON 格式无效；只修正括号、逗号、引号或代码围栏，保留原创作内容。`);
+    }
     const array = ['revise', 'chapter_plan'].includes(args.action);
     if (!args.payload || typeof args.payload !== 'object' || Array.isArray(args.payload) !== array) throw Error(`INVALID_COMMAND_PAYLOAD:${args.action}的${jsonField}必须是${array ? 'JSON数组' : 'JSON对象'}字符串，不带Markdown围栏；只修正参数形状，保留原内容与项目。`);
   }
