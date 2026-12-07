@@ -1,3 +1,4 @@
+import { WORKBENCH_THEME } from '../../../businesses/video-generation/client/workbench-theme.js';
 import { useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { createRoot } from 'react-dom/client';
@@ -9,7 +10,7 @@ import { loadCanvas, type imageRequest } from '../../../businesses/canvas/canvas
 export function CanvasPage({ back, workspace, request }: { back:()=>void; workspace:string; request?:typeof imageRequest }) {
   const [initial] = useState(() => { try { return loadCanvas(); } catch { return null; } });
   return <>
-    <style>{`@scope (.mov-canvas) { ${flowCss} }
+    <style>{WORKBENCH_THEME + `@scope (.mov-canvas) { ${flowCss} }
 ${canvasCss}`}</style>
     {initial ? <ReactFlowProvider><CanvasWorkspace initial={initial} back={back} workspace={workspace} request={request} /></ReactFlowProvider> :
       <section className="mov-canvas-unavailable"><button onClick={back}>返回工作台</button><p>无法读取本地画布记录，请检查宿主存储。</p></section>}

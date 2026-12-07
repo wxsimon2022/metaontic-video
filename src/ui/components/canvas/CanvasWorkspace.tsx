@@ -240,7 +240,7 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
     if (node) create(node.type, {x:node.position.x+32,y:node.position.y+32}, {config:node.data.config,asset:node.data.asset});
   }
 
-  return <div className="mov-canvas" onKeyDown={event => {
+  return <div className="mov-canvas mov-wb-theme" onKeyDown={event => {
     if (event.nativeEvent.isComposing || (event.target as HTMLElement).closest('input,textarea,select,button,[contenteditable]')) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') {
       const node = current.current.nodes.find(item => item.selected);
