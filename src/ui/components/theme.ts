@@ -109,7 +109,6 @@ const TOKENS = {
       .mov-hint { font-size: 12px; color: ${TOKENS.muted}; line-height: 1.5; }
       .mov-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; flex: 0 0 auto; width: auto; min-width: 80px; height: 32px; min-height: 32px; padding: 0 12px; border-radius: 7px; border: .5px solid ${TOKENS.border}; background: transparent; color: ${TOKENS.text}; font: inherit; font-size: 13px; font-weight: 500; line-height: 1; text-align: center; cursor: pointer; white-space: nowrap; transition: background .14s ease, border-color .14s ease, color .14s ease, opacity .14s ease; }
       .mov-support-action { flex: 0 0 auto; width: auto; min-width: 0; height: 28px; min-height: 28px; gap: 4px; padding: 0 10px; border: .5px solid transparent; box-shadow: inset 0 0 0 var(--dsh-hairline-width, .5px) var(--dsh-button-outline-color, var(--dsw-alias-border-l3)); border-radius: var(--dsw-radius-sm, 6px); font-size: 12px; line-height: 18px; white-space: nowrap; }
-      .mov-support-action > svg { box-sizing: content-box; flex: 0 0 13px; padding: 1.5px; }
       .mov-sponsor-group { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
       .mov-sponsor-label { color: ${TOKENS.text}; font-size: 12px; line-height: 18px; }
       .mov-sponsor-logo { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 24px; color: inherit; text-decoration: none; overflow: visible; }
@@ -130,7 +129,6 @@ const TOKENS = {
       .mov-support-content { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
       .mov-support-content p { margin: 0; }
       .mov-community-qr { display: block; width: min(100%, 320px); height: auto; align-self: center; background: white; }
-      .mov-support-frame { width: 100%; height: min(480px, 62vh); border: 0; border-radius: 8px; background: white; }
       .mov-trailing { margin-left: auto; }
       /* 额度：三个数字块，一眼分清剩余 / 已用 / 总额度 */
       .mov-quota-compact { padding: 8px 12px; gap: 10px 14px; flex-direction: row; align-items: center; flex-wrap: wrap; }
