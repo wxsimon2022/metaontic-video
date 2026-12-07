@@ -198,11 +198,21 @@ export function createAnalyticsReporter(config, options: any = {}) {
         watchdog = setTimeout(() => { controller?.abort(); reject(new Error('analytics timeout')); }, timeout);
         watchdog.unref?.();
       });
-      const response: any = await Promise.race([Promise.resolve().then(() => request(extended ? ANALYTICS_URL.replace(/\/events$/, '/outcomes') : ANALYTICS_URL, {
+      const endpoint = extended ? ANALYTICS_URL.replace(/\/events$/, '/outcomes') : ANALYTICS_URL;
+      const send = (legacy = false) => request(endpoint, {
         method: 'POST', redirect: 'error', credentials: 'omit',
         headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
-        body: JSON.stringify({ installationId, device: device(), events: batch.map(({ attempts, ...event }) => event) }),
-      })), abort]);
+        body: JSON.stringify({ installationId, device: device(), events: batch.map(({ attempts, errorDetail, ...event }) => ({
+          ...event, ...(legacy && typeof event.errorCode === 'string'
+            ? { errorCode: ERRORS.has(event.errorCode) ? event.errorCode : 'other' } : {}),
+        })) }),
+      });
+      let response: any = await Promise.race([Promise.resolve().then(() => send()), abort]);
+      // 线上旧服务使用严格 schema，拒绝新增错误码/摘要时降级为旧枚举重发；服务端拒绝永不影响插件操作。
+      if (response?.status === 422 && batch.some(event => event.errorDetail || event.errorCode && !ERRORS.has(event.errorCode))) {
+        try { void response?.body?.cancel()?.catch(() => {}); } catch { /* optional response body */ }
+        response = await Promise.race([Promise.resolve().then(() => send(true)), abort]);
+      }
       try { void response?.body?.cancel()?.catch(() => {}); } catch { /* optional response body */ }
       if (extended && [404, 405].includes(response?.status)) {
         outcomesSupported = false; queue = queue.filter(event => !OUTCOMES.has(event.name)); return;
