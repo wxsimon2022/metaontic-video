@@ -295,3 +295,32 @@ test('独立审核重算模型返回的派生字段，保留修订结论',async(
  assert.equal(result.blocking_issue_count,0);
  assert.equal(result.weighted_score,90);
 });
+
+test('终审保留同版本复核证据，但仍可重开问题或在改稿后重新阻断',async()=>{
+ const s=ready();
+ s.schema_version='3.1.0';
+ const revisions=api.sourceRevisions(s,'review');
+ const issue={issue_id:'p1',description:'同镜对白过密',location:'s1',evidence:'对白区间重叠',
+  responsible_agent:'prompt-engineer',recheck_criteria:'核对拆镜后的对白区间',severity:'MAJOR',status:'RESOLVED'};
+ s.issue_registry={p1:{...issue,status:'VERIFIED',reported_source_revisions:{...revisions,prompts:0},
+  verification:{source_revisions:revisions,evidence:'拆镜后区间独立'}}};
+ const review=(state,status,decision='PASS')=>api.runIndependentReview({},state,{complete:async()=>({
+  model:'mock',script:JSON.stringify({...report(state),review_status:decision,delivery_allowed:decision==='PASS',
+   issues:[{...issue,status,verification:{source_revisions:revisions,evidence:'模型伪造证据'}}]})
+ })});
+ assert.equal(api.independentReviewInput(s).input.verified_issues[0].issue_id,'p1');
+ const verified=await review(s,'RESOLVED');
+ assert.equal(verified.issues[0].status,'VERIFIED');
+ assert.equal(verified.blocking_issue_count,0);
+ assert.equal(verified.delivery_allowed,true);
+ assert.equal((await review(s,'RESOLVED','REVISE_REQUIRED')).delivery_allowed,false);
+ const reopened=await review(s,'OPEN');
+ assert.equal(reopened.blocking_issue_count,1);
+ s.independent_review_receipt={input_revisions:revisions,report_digest:api.reportDigest(reopened)};
+ const saved=api.commitArtifact(s,'review',reopened,s.revision);
+ assert.equal(saved.issue_registry.p1.verification,undefined);
+ assert.equal((await review(saved,'RESOLVED')).blocking_issue_count,1);
+ s.artifacts.prompts.revision++;
+ assert.equal((await review(s,'RESOLVED')).blocking_issue_count,1);
+ await assert.rejects(()=>review(s,'VERIFIED'),/ISSUE_RECHECK_REQUIRED/);
+});
