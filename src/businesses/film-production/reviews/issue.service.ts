@@ -4,21 +4,22 @@ export function validateIssueLifecycle(report:any,state:any) {
   if(state.schema_version!=='3.1.0')return;
   const registry=state.issue_registry || {};
   const incoming=new Map((report.issues || []).map(i=>[i.issue_id,i]));
+  const context=(issue:any,index?:number)=>`issue${index===undefined?'':'['+index+']'} issue_id=${String(issue?.issue_id||'missing')} status=${String(issue?.status||'missing')} fragment=${JSON.stringify({severity:issue?.severity,location:issue?.location,description:issue?.description,evidence:issue?.evidence,responsible_agent:issue?.responsible_agent}).slice(0,320)}`;
   for(const previous of Object.values(registry) as any[]) {
-    if(['CRITICAL','MAJOR'].includes(previous.severity)&&(previous.status!=='VERIFIED'||!revisionsEqual(previous.verification?.source_revisions,sourceRevisions(state,'review')))&&!incoming.has(previous.issue_id))throw Error('UNRESOLVED_ISSUE_OMITTED');
+    if(['CRITICAL','MAJOR'].includes(previous.severity)&&(previous.status!=='VERIFIED'||!revisionsEqual(previous.verification?.source_revisions,sourceRevisions(state,'review')))&&!incoming.has(previous.issue_id))throw Error(`UNRESOLVED_ISSUE_OMITTED:${previous.issue_id}:location=${String(previous.location||'unknown')}`);
   }
-  for(const issue of report.issues || []) {
+  for(const [index,issue] of (report.issues || []).entries()) {
     const previous=Object.hasOwn(registry,issue.issue_id)?registry[issue.issue_id]:undefined;
-    if(previous && previous.responsible_agent!==issue.responsible_agent)throw Error('ISSUE_OWNER_CHANGE_REQUIRES_DIRECTOR');
-    if(!previous && ['RESOLVED','VERIFIED'].includes(issue.status))throw Error('ISSUE_INITIAL_STATUS_REQUIRED');
+    if(previous && previous.responsible_agent!==issue.responsible_agent)throw Error(`ISSUE_OWNER_CHANGE_REQUIRES_DIRECTOR:${context(issue,index)} expected_owner=${previous.responsible_agent}`);
+    if(!previous && ['RESOLVED','VERIFIED'].includes(issue.status))throw Error(`ISSUE_INITIAL_STATUS_REQUIRED:${context(issue,index)} new issues must start OPEN or IN_PROGRESS`);
     if(issue.status==='RESOLVED') {
       const ownerStage={creative:'creative',screenwriter:'script',character:'assets',scene:'assets',storyboard:'shots','prompt-engineer':'prompts'}[issue.responsible_agent];
       const origin=previous?.reported_source_revisions;
       const current=sourceRevisions(state,'review');
-      if(!origin || (ownerStage ? origin[ownerStage]===current[ownerStage] : revisionsEqual(origin,current))) throw Error('ISSUE_REPAIR_ARTIFACT_REQUIRED');
+      if(!origin || (ownerStage ? origin[ownerStage]===current[ownerStage] : revisionsEqual(origin,current))) throw Error(`ISSUE_REPAIR_ARTIFACT_REQUIRED:${context(issue,index)}`);
     }
-    if(issue.status==='VERIFIED' && (!previous?.verification||previous.status!=='VERIFIED'||!revisionsEqual(previous.verification.source_revisions,sourceRevisions(state,'review'))))throw Error('ISSUE_RECHECK_REQUIRED');
-    if(previous && (previous.severity==='CRITICAL'||previous.severity==='MAJOR') && !['CRITICAL','MAJOR'].includes(issue.severity))throw Error('ISSUE_SEVERITY_DOWNGRADE');
+    if(issue.status==='VERIFIED' && (!previous?.verification||previous.status!=='VERIFIED'||!revisionsEqual(previous.verification.source_revisions,sourceRevisions(state,'review'))))throw Error(`ISSUE_RECHECK_REQUIRED:${context(issue,index)}`);
+    if(previous && (previous.severity==='CRITICAL'||previous.severity==='MAJOR') && !['CRITICAL','MAJOR'].includes(issue.severity))throw Error(`ISSUE_SEVERITY_DOWNGRADE:${context(issue,index)} previous_severity=${previous.severity}`);
   }
 }
 export function updateIssueRegistry(state:any,report:any) {
