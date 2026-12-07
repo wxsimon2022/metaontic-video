@@ -150,8 +150,11 @@ export function currentReviewRequestKeys(config:any,state:any,options:any={}) {
  const instructions=reviewInstructions(state);
  const keys=batches.map(batch=>reviewCacheKey(config,batch,instructions));
  if(batches.length>1) {
-  const batch=globalReviewInput(state,[],independentReviewInput(state).input);
-  keys.push(reviewCacheKey(config,batch,GLOBAL_INSTRUCTIONS));
+  const reports=batches.map((batch,index)=>options.cache?.[keys[index]]);
+  if(reports.every(Boolean)) {
+   const batch=globalReviewInput(state,reports,independentReviewInput(state).input);
+   keys.push(reviewCacheKey(config,batch,GLOBAL_INSTRUCTIONS));
+  }
  }
  return keys;
 }
