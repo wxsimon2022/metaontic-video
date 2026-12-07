@@ -1,6 +1,6 @@
 {
   "name": "dsh-metaontic-video",
-  "version": "4.6.12",
+  "version": "4.6.13",
   "description": "DeepSeek Harness 的 AI 视频制作助手，支持脚本与分镜审核、费用预估、分段生成、续拍和本地合并。",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
@@ -139,12 +139,13 @@
     "minimum_version": "4.6.2"
   },
   "releaseNotes": {
-    "version": "4.6.12",
+    "version": "4.6.13",
     "prerelease": false,
-    "publishedAt": "2026-12-07T15:13:09.504Z",
+    "publishedAt": "2026-12-07T23:43:12.157Z",
     "items": [
-      "新增：匿名异步上报脱敏错误摘要，便于排障。",
-      "优化：终审稳定沿用问题编号、负责人和严重度，修复分章重审编号冲突；补齐维度审核，改进配置错误与 JSON 错误定位，并按流程推进审核。"
+      "新增：项目图片画布，支持连接参考图、查看历史和继续创作。",
+      "新增：图片创作助手，支持文生图和单图编辑。",
+      "优化：增加 Seedream 5.5 选项，修复终审结论与问题引用不一致。"
     ]
   },
   "readme": "# <img src=\"https://ai.mybfs.cn/promo/readme-title-zh.svg\" width=\"840\" height=\"44\" alt=\"dsh-metaontic-video · DeepSeek Harness AI视频创作插件\" />\n\n[English](https://github.com/wxsimon2022/metaontic-video/blob/master/README.en.md)\n\nMetaOnticVideo 是 DeepSeek Harness（DSH）的 AI 视频制作助手，帮助个人创作者和小团队从想法或参考图出发，审核脚本、分镜与预算，再分段生成、续拍并合并成片。\n\n## 能做什么\n\n- **快速创作**：在对话中作图、修改图片，或从想法与参考图制作视频。\n- **分段制作长视频**：逐段生成与续拍，保留进度，最后在本机合并。\n\n脚本、图片和视频分别使用插件设置中配置的文本、图片和视频模型；普通对话仍使用 Harness 会话模型。文本脚本调用按渠道实际用量计费，不单独弹审批；视频生成仍须审核并确认费用。\n\n图片与视频按接入渠道用量计费，生成前需确认费用。\n\n## 开始使用\n\n1. 打开插件设置，选择 **MetaOntic AI**，填写 API密钥并保存。\n2. 在会话中选择 **视频创作助手**，描述想法或添加参考图。\n3. 确认需求，审核包含脚本、分镜和估价的完整方案，再确认费用并制作、预览结果。\n\n例如：“制作一条30秒竖屏720P的视频，表现清晨湖面的宁静。”\n\n## 相关链接\n\n[官网与使用说明](https://ai.mybfs.cn) · [AI 可读产品摘要](https://ai.mybfs.cn/llms.txt) · [问题反馈](https://github.com/wxsimon2022/metaontic-video/issues) · [更新记录](https://github.com/wxsimon2022/metaontic-video/blob/master/CHANGELOG.md) · [开发文档](https://github.com/wxsimon2022/metaontic-video/blob/master/docs/engineering/development.md) · [源码许可：禁止修改、禁止出售源码](https://github.com/wxsimon2022/metaontic-video/blob/master/LICENSE)\n"

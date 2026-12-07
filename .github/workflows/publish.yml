@@ -9,6 +9,10 @@ on:
         description: "Validate an existing draft artifact without moving its version tag"
         required: false
         type: string
+      validate_only:
+        description: "Check the staged package on Windows and macOS without publishing"
+        type: boolean
+        default: false
       existing_version:
         description: "Mirror an existing Gitee stable version using its exact artifacts"
         required: false
@@ -128,6 +132,7 @@ jobs:
         run: node scripts/check-package-install.mjs dist/*.tgz previous/*.tgz
 
   release:
+    if: ${{ !inputs.validate_only }}
     needs: [prepare, platform-install]
     concurrency:
       group: stable-release-publication
