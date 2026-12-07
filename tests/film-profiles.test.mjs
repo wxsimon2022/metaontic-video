@@ -218,6 +218,22 @@ test('四维终审要求逐维证据，未检查与缺失问题引用不能放�
  bad.dimension_review.checks[0].issue_id='i1';bad.issues=[{issue_id:'i1'}];api.validateProfileArtifact('review',bad,s);
  bad.dimension_review.checks.push(bad.dimension_review.checks[0]);assert.throws(()=>api.validateProfileArtifact('review',bad,s),/COVERAGE/);
 });
+test('终审兼容模型误用评分量表并修正未关联的维度问题',()=>{
+ const tenPoint={review_status:'PASS_WITH_WARNINGS',delivery_allowed:true,scores:{a:9,b:8.5,c:10}};
+ assert.equal(api.normalizeReviewScores(tenPoint),true);
+ assert.deepEqual(tenPoint.scores,{a:90,b:85,c:100});
+ const unitScale={review_status:'REVISE_REQUIRED',delivery_allowed:false,scores:{a:0.95,b:0.82}};
+ assert.equal(api.normalizeReviewScores(unitScale),true);
+ assert.deepEqual(unitScale.scores,{a:95,b:82});
+ const report={review_status:'PASS_WITH_WARNINGS',delivery_allowed:true,recommended_action:'continue',issues:[{issue_id:'ISS-002'}],dimension_review:{checks:[
+  {status:'CONCERN',issue_id:'',evidence:'本项关联 ISS-002，请复核。'},
+  {status:'CONCERN',evidence:'风险未对应任何已登记问题。'}]}};
+ assert.equal(api.normalizeDimensionIssueReferences(report),true);
+ assert.equal(report.dimension_review.checks[0].issue_id,'ISS-002');
+ assert.equal(report.dimension_review.checks[1].status,'NOT_EVALUATED');
+ assert.equal(report.review_status,'REVISE_REQUIRED');
+ assert.equal(report.delivery_allowed,false);
+});
 test('分镜路由显式提供与预检相同的镜头字段契约',()=>{
  const task=api.routeIntent(state('DRAMA'),'design_shots');
  assert.deepEqual(task.submission_contract.required_arrays,['shots']);

@@ -185,6 +185,9 @@ export function createAnalyticsReporter(config, options: any = {}) {
   }
   async function flush() {
     if (!allowed()) { queue = []; return; }
+    let usageAllowed = false;
+    try { usageAllowed = usageEnabled(); } catch { /* failures still report */ }
+    if (!usageAllowed) queue = queue.filter(event => isFailureEvent(event.name, event));
     if (sending || !queue.length) return;
     sending = true;
     const extended = OUTCOMES.has(queue[0].name);
@@ -202,11 +205,12 @@ export function createAnalyticsReporter(config, options: any = {}) {
         watchdog.unref?.();
       });
       const endpoint = extended ? ANALYTICS_URL.replace(/\/events$/, '/outcomes') : ANALYTICS_URL;
-        const send = (legacy = false) => request(endpoint, {
+      const send = (legacy = false) => request(endpoint, {
         method: 'POST', redirect: 'error', credentials: 'omit',
         headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
-        body: JSON.stringify({ installationId, device: device(), events: batch.map(({ attempts, ...event }) => ({
-          ...event, ...(legacy && typeof event.errorCode === 'string'
+        body: JSON.stringify({ installationId, device: device(), events: batch.map(({ attempts, errorDetail, ...event }) => ({
+          ...event, ...(!legacy && errorDetail ? { errorDetail } : {}),
+          ...(legacy && typeof event.errorCode === 'string'
             ? { errorCode: ERRORS.has(event.errorCode) ? event.errorCode : 'other' } : {}),
         })) }),
       });
@@ -221,9 +225,11 @@ export function createAnalyticsReporter(config, options: any = {}) {
         outcomesSupported = false;
         // 老服务没有 outcomes 路由时，将失败摘要降级成已有 tool_finished 协议，
         // 让本地复现仍能留下错误码；成功类扩展事件仍按旧协议边界丢弃。
-        const failures = batch.filter(event => event.name === 'outcome_finished' && event.status === 'failed')
-          .map(event => ({ ...event, name: 'tool_finished', action: undefined, stage: undefined, errorCategory: undefined,
-            status: 'failed' }));
+        const failures = batch.filter(event => event.name === 'outcome_finished' && event.status === 'failed').map(event => {
+          const fallback: any = { ...event, name: 'tool_finished', status: 'failed' };
+          delete fallback.stage; delete fallback.action; delete fallback.errorCategory; delete fallback.flowId;
+          return fallback;
+        });
         queue = [...failures, ...queue].slice(-maxQueue);
         return;
       }

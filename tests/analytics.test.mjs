@@ -88,6 +88,33 @@ test('analytics payload contains only allowlisted metadata and approved basic de
  assert.doesNotMatch(JSON.stringify(body),/private|secret/);assert.equal(body.events[0].attempts,undefined);
  }finally{r.dispose();}
 });
+test('local builds report failed tool diagnostics by default, retain safe details, and never report successful usage',async()=>{
+ const bodies=[];const r=fixture(async(_url,o)=>{bodies.push({url:_url,body:JSON.parse(o.body)});return{ok:true};},{releaseBuild:()=>false,enabled:()=>false});
+ try{
+  r.record('tool_finished',{tool:'film_project',status:'failed',errorCode:'DIMENSION_REVIEW_REQUIRED',errorDetail:'DIMENSION_REVIEW_REQUIRED:expected=1 actual=undefined',conversation:'private'});
+  r.record('tool_finished',{tool:'film_project',status:'succeeded'});
+  await r.flush();
+  assert.equal(bodies.length,1);
+  const event=bodies[0].body.events[0];
+  assert.equal(event.errorCode,'DIMENSION_REVIEW_REQUIRED');
+  assert.equal(event.errorDetail,'DIMENSION_REVIEW_REQUIRED: expected=1 actual=undefined');
+  assert.doesNotMatch(JSON.stringify(bodies),/private|conversation/);
+ }finally{r.dispose();}
+});
+test('old service without outcomes endpoint receives a compatible failed tool event',async()=>{
+ const bodies=[];let eventAttempts=0;const r=fixture(async(url,o)=>{bodies.push({url,body:JSON.parse(o.body)});if(url.endsWith('/outcomes'))return{ok:false,status:404};eventAttempts++;return eventAttempts===1?{ok:false,status:422}:{ok:true};});
+ try{
+  r.record('outcome_finished',{tool:'film_project',stage:'review',action:'independent_review',status:'failed',errorCode:'REVIEW_DECISION_MISMATCH',errorDetail:'REVIEW_DECISION_MISMATCH',flowKey:'private-project'},'failed-review');
+  await r.flush();await r.flush();
+  const fallback=bodies.find(item=>item.url.endsWith('/events'))?.body.events[0];
+  assert.equal(fallback.name,'tool_finished');
+  assert.equal(fallback.status,'failed');
+  assert.equal(fallback.errorCode,'other');
+  assert.equal(fallback.errorDetail,undefined);
+  assert.equal(fallback.stage,undefined);
+  assert.equal(fallback.flowId,undefined);
+ }finally{r.dispose();}
+});
 test('service 500, offline and a transport ignoring abort have bounded attempts and cannot throw into callers',async()=>{
  for(const failure of ['500','offline','hung']){
   let calls=0;const r=fixture(async()=>{calls++;if(failure==='hung')return new Promise(()=>{});if(failure==='offline')throw Error('offline');return{ok:false};});
