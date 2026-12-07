@@ -10,6 +10,7 @@ export {filmDirectorBusiness} from './src/businesses/film-production/index.ts';
 export * from './src/businesses/film-production/roles/index.ts';
 export * from './src/businesses/film-production/workflows/workflow.engine.ts';
 export * from './src/businesses/film-production/artifacts/artifact.service.ts';
+export * from "./src/businesses/film-production/reviews/independent-review.ts";
 export * from './src/businesses/film-production/approvals/approval.service.ts';
 export * from './src/businesses/video-generation/providers/text.ts';
 `,resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node'});

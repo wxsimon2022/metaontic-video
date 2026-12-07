@@ -284,3 +284,14 @@ test('商品 Product Bible 保留来源，未经核验的推断不能成为卖�
  assert.match(api.submissionContract('script').instructions,/product_claim_refs/);
  assert.match(prompt,/必须输出product_claim_refs数组/);
 });
+
+test('独立审核重算模型返回的派生字段，保留修订结论',async()=>{
+ const s=ready();
+ const raw={...report(s),review_status:'REVISE_REQUIRED',delivery_allowed:false,passed:null,blocking_issue_count:3,weighted_score:9};
+ const result=await api.runIndependentReview({},s,{complete:async()=>({script:JSON.stringify(raw),model:'mock'})});
+ assert.equal(result.review_status,'REVISE_REQUIRED');
+ assert.equal(result.passed,false);
+ assert.equal(result.delivery_allowed,false);
+ assert.equal(result.blocking_issue_count,0);
+ assert.equal(result.weighted_score,90);
+});

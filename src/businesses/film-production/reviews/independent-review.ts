@@ -77,10 +77,12 @@ export function combineReports(reports:any[],state:any) {
  if(reports.length===1)return structuredClone(reports[0]);
  const scores=Object.fromEntries(Object.keys(reports[0].scores||{}).map(k=>[k,reports.every(r=>r.scores?.[k]===null)?null:Math.min(...reports.map(r=>r.scores?.[k]).filter(v=>typeof v==='number'))]));
  const issueGroups=new Map<string,any>();
+ const issueIds=reports.map(()=>new Map<string,string>());
  for(const [i,report] of reports.entries()) for(const issue of report.issues||[]) {
   const prefix=`CH${i+1}_`;
   const registered=state.issue_registry?.[issue.issue_id];
   const issueId=registered||issue.issue_id.startsWith(prefix)?issue.issue_id:`${prefix}${issue.issue_id}`;
+  issueIds[i].set(issue.issue_id,issueId);
   const candidate={...issue,issue_id:issueId,
    ...(registered?.responsible_agent?{responsible_agent:registered.responsible_agent}:{})};
   const previous=issueGroups.get(issueId);
@@ -100,12 +102,12 @@ export function combineReports(reports:any[],state:any) {
  const dimension_review=dimensions?{...dimensions,checks:dimensions.checks.map(check=>{
   const all=reports.map(r=>r.dimension_review?.checks?.find(c=>c.dimension===check.dimension&&c.profile_id===check.profile_id));
   const issueIndex=all.findIndex(c=>c?.status==='CONCERN');
-  return {...check,status:all.some(c=>!c||c.status==='NOT_EVALUATED')?'NOT_EVALUATED':issueIndex>=0?'CONCERN':'PASS',...(issueIndex>=0?{issue_id:`CH${issueIndex+1}_${all[issueIndex].issue_id}`}:{}) ,evidence:all.map(c=>c?.evidence||'未评估').join('\n')};
+  return {...check,status:all.some(c=>!c||c.status==='NOT_EVALUATED')?'NOT_EVALUATED':issueIndex>=0?'CONCERN':'PASS',...(issueIndex>=0?{issue_id:issueIds[issueIndex].get(all[issueIndex].issue_id)}:{}) ,evidence:all.map(c=>c?.evidence||'未评估').join('\n')};
  })}:undefined;
  const story_assessment={reviewer:'isolated_chapter_review',criteria:STORY_CRITERIA.map(id=>{
   const all=reports.map(r=>r.story_assessment?.criteria?.find(c=>c.id===id));
   const index=all.findIndex(c=>c?.status==='CONCERN');
-  return {id,status:all.some(c=>!c||c.status==='NOT_EVALUATED')?'NOT_EVALUATED':index>=0?'CONCERN':'PASS',evidence:all.flatMap(c=>c?.evidence||[]),...(index>=0?{issue_id:`CH${index+1}_${all[index].issue_id}`}:{})};
+  return {id,status:all.some(c=>!c||c.status==='NOT_EVALUATED')?'NOT_EVALUATED':index>=0?'CONCERN':'PASS',evidence:all.flatMap(c=>c?.evidence||[]),...(index>=0?{issue_id:issueIds[index].get(all[index].issue_id)}:{})};
  })};
  return {story_assessment,review_id:'REVIEW_CHAPTER_AGGREGATE',review_stage:'FINAL_REVIEW',review_scope:STAGES,reviewed_revisions:sourceRevisions(state,'review'),review_status:revise?'REVISE_REQUIRED':issues.length?'PASS_WITH_WARNINGS':'PASS',scores,score_evidence,issues,blocking_issue_count:blocking,delivery_allowed:!revise,unverified_items:reports.flatMap(r=>r.unverified_items||[]),theme_evidence:reports.flatMap(r=>r.theme_evidence||[]),budget_checks:reports.flatMap(r=>r.budget_checks||[]),...(dimension_review?{dimension_review}:{}),chapter_reviews:reports.map(r=>({review_id:r.review_id,review_status:r.review_status,execution_provenance:r.execution_provenance}))};
 }
@@ -149,6 +151,7 @@ export function normalizeDimensionIssueReferences(report:any) {
  if(!Array.isArray(checks))return false;
  let downgraded=false;
  for(const check of checks) {
+  if(check?.status==='NOT_EVALUATED')downgraded=true;
   if(check?.status!=='CONCERN'||report.issues?.some((issue:any)=>issue?.issue_id===check.issue_id))continue;
   const tokens=String(check.evidence||'').split(/[^\p{L}\p{N}_.:-]+/u).map((value:string)=>value.toLowerCase());
   const matches=(report.issues||[]).filter((issue:any)=>typeof issue?.issue_id==='string'&&tokens.includes(issue.issue_id.toLowerCase()));
@@ -158,7 +161,7 @@ export function normalizeDimensionIssueReferences(report:any) {
  if(downgraded) {
   report.review_status='REVISE_REQUIRED';
   report.delivery_allowed=false;
-  report.recommended_action='修复 dimension_review 中未关联审核问题的 CONCERN 后重新独立审核。';
+  report.recommended_action='补齐未评估的创作维度及其证据后重新独立审核。';
  }
  return downgraded;
 }
@@ -238,6 +241,7 @@ function normalizeReviewFields(report:any, input:any, issueRegistry:any={}) {
    if(previous.responsible_agent)issue.responsible_agent=previous.responsible_agent;
    if(['CRITICAL','MAJOR'].includes(previous.severity)&&!['CRITICAL','MAJOR'].includes(issue.severity))issue.severity=previous.severity;
   }
+  if(!previous&&['RESOLVED','VERIFIED','WONT_FIX'].includes(issue?.status))issue.status='OPEN';
   if(previous?.responsible_agent)continue;
   if (typeof issue?.responsible_agent !== 'string' || !issue.responsible_agent.trim()) {
    const inferred=inferIssueOwner(issue,input);
@@ -246,7 +250,6 @@ function normalizeReviewFields(report:any, input:any, issueRegistry:any={}) {
   }
   const owner=issue.responsible_agent.trim().toLowerCase().replaceAll('_','-');
   if (ISSUE_OWNERS.includes(owner)) issue.responsible_agent=owner;
-  if(!previous&&['RESOLVED','VERIFIED','WONT_FIX'].includes(issue.status))issue.status='OPEN';
  }
  const oldIssues=(input.open_issues||[]).filter((item:any)=>['CRITICAL','MAJOR'].includes(item.severity));
  const normalizedLocation=(value:any)=>typeof value==='string'?value.trim().replace(/\s+/g,' ').toLowerCase():'';
@@ -256,6 +259,11 @@ function normalizeReviewFields(report:any, input:any, issueRegistry:any={}) {
   const matches=report.issues.filter((item:any)=>!oldIssues.some((old:any)=>old.issue_id===item.issue_id)&&
    ['CRITICAL','MAJOR'].includes(item.severity)&&normalizedLocation(item.location)===normalizedLocation(previous.location));
   if(matches.length===1) {
+   const oldId=matches[0].issue_id;
+   for(const check of [...(Array.isArray(report.dimension_review?.checks)?report.dimension_review.checks:[]),
+     ...(Array.isArray(report.story_assessment?.criteria)?report.story_assessment.criteria:[])]) {
+    if(check?.issue_id===oldId)check.issue_id=previous.issue_id;
+   }
    matches[0].issue_id=previous.issue_id;
    matches[0].responsible_agent=previous.responsible_agent;
    if(['CRITICAL','MAJOR'].includes(previous.severity))matches[0].severity=previous.severity;
@@ -321,9 +329,8 @@ export async function runIndependentReview(config:any,state:any,options:any={}) 
   let global:any;
   try{global=JSON.parse(result.script);}catch{throw Error('INVALID_GLOBAL_REVIEW_JSON');}
   combined=applyGlobalReview(combined,global,state);
-  global.execution_provenance={mode:'ISOLATED_GLOBAL_REQUEST',input_digest:globalBatch.digest,model:result.model,usage:result.usage};
-  combined.global_review=global;
-  if(!cached&&options.onCheckpoint)await options.onCheckpoint(key,structuredClone(global));
+  combined.global_review.execution_provenance={mode:'ISOLATED_GLOBAL_REQUEST',input_digest:globalBatch.digest,model:result.model,usage:result.usage};
+  if(!cached&&options.onCheckpoint)await options.onCheckpoint(key,structuredClone(combined.global_review));
  }
 
  combined.execution_provenance={mode:'ISOLATED_TEXT_REQUEST',requests,reused_requests:reusedRequests,input_digests:[...batches.map(b=>b.digest),...(combined.global_review?[combined.global_review.execution_provenance.input_digest]:[])],models:reports.flatMap(r=>[r.execution_provenance.model,r.execution_provenance.dimension_repair?.model].filter(Boolean)).concat(combined.global_review?[combined.global_review.execution_provenance.model]:[]),usage:reports.flatMap(r=>[r.execution_provenance.usage,r.execution_provenance.dimension_repair?.usage].filter(Boolean)).concat(combined.global_review?[combined.global_review.execution_provenance.usage]:[])};

@@ -1,3 +1,4 @@
+import { normalizeIndependentReviewDecision } from './review.rules.js';
 import { createHash } from 'node:crypto';
 import { revisionsEqual, sourceRevisions } from '../contracts/index.js';
 export const GLOBAL_CHECKS = ['causal_progression', 'character_arc', 'continuity', 'setup_payoff', 'requirements'] as const;
@@ -30,8 +31,9 @@ export function applyGlobalReview(combined: any, global: any, state: any) {
       || check.evidence.some(e => !scenes.has(e.scene_id) || typeof e.reason !== 'string' || !e.reason.trim())) throw Error(`GLOBAL_REVIEW_EVIDENCE_REQUIRED:${id}`);
     if (chapterCount > 1 && new Set(check.evidence.map(e => scenes.get(e.scene_id).chapter_id)).size < 2) throw Error(`GLOBAL_REVIEW_CROSS_CHAPTER_REQUIRED:${id}`);
   }
-  const passed = global.checks.every(check => check.status === 'PASS');
-  if (global.status !== (passed ? 'PASS' : 'REVISE_REQUIRED')) throw Error('GLOBAL_REVIEW_DECISION_MISMATCH');
+  if (!['PASS', 'REVISE_REQUIRED'].includes(global.status)) throw Error('INVALID_GLOBAL_REVIEW_STATUS');
+  const passed = global.status === 'PASS' && global.checks.every(check => check.status === 'PASS');
+  const normalizedGlobal = { ...global, status: passed ? 'PASS' : 'REVISE_REQUIRED' };
   const result = structuredClone(combined);
   for (const check of global.checks) {
     const id = `GLOBAL_${check.id}`;
@@ -44,8 +46,8 @@ export function applyGlobalReview(combined: any, global: any, state: any) {
       status: previous.status === 'VERIFIED' && revisionsEqual(previous.verification?.source_revisions, sourceRevisions(state, 'review')) ? 'VERIFIED'
         : previous.reported_source_revisions?.script !== state.artifacts.script.revision ? 'RESOLVED' : previous.status });
   }
-  result.global_review = global;
-  result.blocking_issue_count = result.issues.filter(issue => ['MAJOR', 'CRITICAL'].includes(issue.severity) && issue.status !== 'VERIFIED').length;
-  if (!passed || result.blocking_issue_count) { result.review_status = 'REVISE_REQUIRED'; result.delivery_allowed = false; }
+  result.global_review = normalizedGlobal;
+  if (!passed) result.review_status = 'REVISE_REQUIRED';
+  normalizeIndependentReviewDecision(result);
   return result;
 }
