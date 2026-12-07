@@ -10,13 +10,44 @@
     - id: metaontic-video
       name: 'dsh-metaontic-video'
       config: {}
+    - id: preset-image-creator
+      name: 'dsh-metaontic-video/presets/image-creator'
+      config:
+        id: image-creator
+        name: 图片创作助手
+        description: 在对话中作图、修改原图，并可沿用已有成果继续修改。
+        order: 21
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: 你是图片创作助手，负责对话作图、改图与图片成果交付。
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 16384
+                  headChars: 8192
+                  tailChars: 2048
     - id: preset-creative-video-designer
       name: 'dsh-metaontic-video/presets/creative-video-designer'
       config:
         id: creative-video-designer
         name: 创意视频设计师
         description: 独立设计电影级视频提示词，包含时间轴、摄影、光线与声音方案，不自动生成视频。
-        order: 21
+        order: 22
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -43,20 +74,6 @@
                   thresholdChars: 16384
                   headChars: 8192
                   tailChars: 2048
-    - id: preset-image-creator
-      name: 'dsh-metaontic-video/presets/image-creator'
-      config:
-        id: image-creator
-        name: 图片创作助手
-        description: 在对话中作图、修改原图，并可沿用已有成果继续修改。
-        order: 22
-        plugins:
-          - id: persona
-            name: '@deepseek-ai/dsh-persona'
-            config:
-              prefix: 你是图片创作助手，负责对话作图、改图与图片成果交付。
-          - id: tool-ask-user
-            name: '@deepseek-ai/dsh-tool-ask-user'
     - id: preset-video-director
       name: 'dsh-metaontic-video/presets/video-director'
       config:
