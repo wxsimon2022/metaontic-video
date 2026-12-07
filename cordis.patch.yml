@@ -43,6 +43,20 @@
                   thresholdChars: 16384
                   headChars: 8192
                   tailChars: 2048
+    - id: preset-image-creator
+      name: 'dsh-metaontic-video/presets/image-creator'
+      config:
+        id: image-creator
+        name: 图片创作助手
+        description: 在对话中作图、修改原图，并可沿用已有成果继续修改。
+        order: 22
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: 你是图片创作助手，负责对话作图、改图与图片成果交付。
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
     - id: preset-video-director
       name: 'dsh-metaontic-video/presets/video-director'
       config:

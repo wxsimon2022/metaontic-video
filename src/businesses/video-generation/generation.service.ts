@@ -61,12 +61,12 @@ function applyVideoBusiness(runtime: BusinessRuntime) {
   const scriptObserver = (ctx as any).on('session/event', createScriptTracker().observe);
   runtime.defer(scriptObserver);
   let confirmationReady = false;
-  const register = (tool) => {
+  const register = (tool, business = 'video') => {
     const guarded = !GATED_TOOLS.includes(tool.name) ? tool : { ...tool, async execute(args, exec) {
       if (!confirmationReady) throw new Error('人工确认服务未就绪，已停止操作；请恢复插件确认能力后重试，未提交付费任务。');
       return tool.execute(args, exec);
     } };
-    return runtime.tools.register('video', withMediaPreview(guarded));
+    return runtime.tools.register(business, withMediaPreview(guarded));
   };
   const generation = videoTool(config, deps, ctx);
   const extension = extendTool(config, deps, ctx);
@@ -76,7 +76,7 @@ function applyVideoBusiness(runtime: BusinessRuntime) {
   register(jsonSafeTool(estimateTool(config)));
   register(jsonSafeTool(scriptTool(config)));
   register(jsonSafeTool(submissionTool(config)));
-  register(jsonSafeTool(prepareImageTool(config)));
+  register(jsonSafeTool(prepareImageTool(config)), 'image');
   register(withVideoExecution(withResumeLock(jsonSafeTool(withActualCost(withProjectApproval(generation, config), config)), 'video_generate', config), deliveryOrder.remember));
   register(withVideoExecution(withResumeLock(jsonSafeTool(withActualCost(withProjectApproval(extension, config), config)), 'video_extend', config), deliveryOrder.remember));
   register(withVideoExecution(jsonSafeTool(withActualCost(taskTool(config), config))));
@@ -103,10 +103,11 @@ function applyVideoBusiness(runtime: BusinessRuntime) {
   let gateCleanup;
   try {
     gateCleanup = ctx.on('tools/pre-execute', async (exec, next) => {
-      if (!runtime.tools.allowed('video', exec)) {
-        if (runtime.tools.owner(exec.name) === 'video') return { kind: 'deny', reason: '当前助手未启用视频业务，请切换到视频助手后重试。' };
-        return next();
+      const owner = runtime.tools.owner(exec.name);
+      if ((owner === 'video' || owner === 'image') && !runtime.tools.allowed(owner, exec)) {
+        return { kind:'deny', reason:'当前助手未启用此业务，请切换到对应助手后重试。' };
       }
+      if (owner !== 'image' && !runtime.tools.allowed('video', exec)) return next();
       const storyboardGate = isVideoDirector({ agent: exec.agent }, ctx) ? await storyboardReview.gate(exec) : null;
       if (storyboardGate) return storyboardGate;
       const orderGate = await deliveryOrder.gate(exec);

@@ -10,7 +10,7 @@ import { videoBusiness } from './businesses/video-generation/index.js';
 export { Config } from './app/config/config-composer.js';
 export const inject = ['tools'];
 const mount = createPluginRuntime({
-  agents, businesses: [videoBusiness, filmDirectorBusiness],
+  agents, businesses: [videoBusiness, filmDirectorBusiness, { id:'image', apply() {} }],
   setup: ({ ctx, config, defer }) => {
     defer(registerCanvasImages(ctx, config));
     return ctx.inject(['connection'], host => {
