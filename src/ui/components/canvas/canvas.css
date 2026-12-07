@@ -8,7 +8,7 @@
   --canvas-text:var(--wb-text);
   --canvas-muted:var(--wb-muted);
   --canvas-dot:var(--wb-line-strong);
-  --canvas-brand:#5368e8;
+  --canvas-brand:var(--home-brand,#5368e8);
   --canvas-overlay:color-mix(in srgb,#000 46%,transparent);
   position:absolute; inset:0; display:grid; grid-template:48px minmax(0,1fr) / 60px minmax(0,1fr);
   background:var(--canvas-workspace); color:var(--canvas-text); font-size:13px;
@@ -119,7 +119,7 @@
 
 .mov-canvas {
   --canvas-control-height:32px;
-  --canvas-control-radius:9px;
+  --canvas-control-radius:var(--ws-radius-control, var(--wb-radius));
   --canvas-control-fill:color-mix(in srgb,var(--canvas-text) 6%,var(--canvas-node));
   --canvas-control-hover:color-mix(in srgb,var(--canvas-text) 10%,var(--canvas-node));
   --canvas-control-pressed:color-mix(in srgb,var(--canvas-text) 16%,var(--canvas-node));
@@ -128,25 +128,32 @@
 .mov-canvas button:not(.mov-canvas-preview),.mov-canvas-file,
 .mov-canvas :is(.mov-canvas-history,.mov-canvas-parameters) > summary {
   min-height:var(--canvas-control-height); padding:4px 10px; border:1px solid transparent;
-  background:var(--canvas-control-fill); border-radius:var(--canvas-control-radius); font-weight:500; line-height:1.25;
+  background:var(--canvas-button-fill,var(--canvas-control-fill)); border-radius:var(--canvas-control-radius); font-weight:500; line-height:1.25;
   transition:background-color var(--wb-motion) ease,color var(--wb-motion) ease;
 }
 .mov-canvas button:not(.mov-canvas-preview):hover:not(:disabled),
 .mov-canvas-file:hover,.mov-canvas :is(.mov-canvas-history,.mov-canvas-parameters) > summary:hover {
-  background:var(--canvas-control-hover);
+  background:var(--canvas-button-hover,var(--canvas-control-hover));
 }
 .mov-canvas button:not(.mov-canvas-preview):active:not(:disabled),.mov-canvas-file:active {
-  background:var(--canvas-control-pressed);
+  background:var(--canvas-button-pressed,var(--canvas-control-pressed));
 }
-.mov-canvas button.mov-canvas-primary { background:var(--canvas-brand); color:white; min-width:92px; }
-.mov-canvas button.mov-canvas-primary:hover:not(:disabled) { background:#465bd8; }
-.mov-canvas button.mov-canvas-primary:active:not(:disabled) { background:color-mix(in srgb,var(--canvas-brand) 84%,black); }
+.mov-canvas .mov-canvas-primary {
+  --canvas-button-fill:var(--canvas-brand);
+  --canvas-button-hover:color-mix(in srgb,var(--canvas-brand) 88%,var(--canvas-text));
+  --canvas-button-pressed:color-mix(in srgb,var(--canvas-brand) 80%,var(--canvas-text));
+  color:var(--home-on-brand,#fff); min-width:92px;
+}
+.mov-canvas :is(button,summary):focus-visible,
+.mov-canvas .mov-canvas-file:focus-within {
+  outline:2px solid var(--wb-accent); outline-offset:2px;
+}
 .mov-canvas button:disabled { opacity:.48; }
 .mov-canvas .mov-canvas-file { display:inline-flex; align-items:center; }
-.mov-canvas > aside button,.mov-canvas .mov-canvas-controls button { background:transparent; }
-.mov-canvas > aside button { font-size:18px; }
+.mov-canvas > aside button,.mov-canvas .mov-canvas-controls button { --canvas-button-fill:transparent; }
+.mov-canvas > aside button { width:52px; min-height:44px; padding:4px; font-size:18px; }
 .mov-canvas .mov-canvas-controls button:not(:last-child) { min-width:32px; padding-inline:6px; }
-.mov-canvas .mov-canvas-empty button { background:var(--canvas-node); border-color:var(--canvas-border); }
+.mov-canvas .mov-canvas-empty button { --canvas-button-fill:var(--canvas-node); border-color:var(--canvas-border); border-radius:12px; }
 .mov-canvas-ref img { border-radius:3px; }
 .mov-canvas-card > header summary { width:32px;height:32px;display:grid;place-items:center;
   padding:0;border-radius:var(--canvas-control-radius);color:var(--canvas-muted); }
@@ -181,4 +188,4 @@
   position:absolute; top:calc(100% + 4px); right:0; z-index:5; min-width:106px; padding:4px;
   background:var(--canvas-node); border:1px solid var(--canvas-border); border-radius:11px; box-shadow:0 5px 20px rgb(0 0 0 / .15);
 }
-.mov-canvas .mov-canvas-node-menu button { width:100%; display:block; text-align:left; background:transparent; border-radius:7px; }
+.mov-canvas .mov-canvas-node-menu button { width:100%; display:block; text-align:left; --canvas-button-fill:transparent; border-radius:7px; }
