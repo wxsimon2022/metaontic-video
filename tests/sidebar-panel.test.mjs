@@ -198,6 +198,28 @@ test('工作台只展示会话正文，不展示隐藏推理或工具节点', ()
   ]);
 });
 
+test('已保存的草稿可在会话输入状态就绪前打开', () => {
+  const React = {
+    useSyncExternalStore: (_subscribe, snapshot) => snapshot(),
+    useState: value => [value, () => {}],
+    useRef: () => ({current:null}),
+    useMemo: compute => compute(),
+    useEffect: () => {},
+  };
+  const context = vm.createContext({});
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme', 'businesses/video-generation/client/media-preview', 'businesses/video-generation/client/asset-actions', 'businesses/video-generation/client/workbench-projection', 'businesses/video-generation/client/workbench-markdown', 'businesses/video-generation/client/workbench-detail-style', 'businesses/video-generation/client/project-workbench'), context);
+  const ProjectWorkbench = context.createProjectWorkbench({
+    React, t:key => key,
+    h:(type, props, ...children) => ({type, props, children}),
+  });
+  const entry = ProjectWorkbench({
+    sessionId:'draft-session', previewTitle:'已保存的草稿',
+    savedProject:{production:{id:'draft-project', status:'draft'}},
+    useChat:selector => selector(undefined), useInput:selector => selector(undefined),
+  });
+  assert.ok(texts(entry.type(entry.props)).includes('已保存的草稿'));
+});
+
 test('面板不再展示当前配置，配置只在设置页看', () => {
   const { tree, t } = harness({});
   const labels = texts(tree);

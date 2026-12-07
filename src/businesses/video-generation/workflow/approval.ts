@@ -177,6 +177,12 @@ export async function preflightGate(ctx, config, exec) {
     const creating = exec.arguments?.operation === 'create_character';
     if (String(exec.arguments?.taskId || '').trim()) return { kind: 'allow' }; // 只查询和取件，不创建新的付费任务。
     if (approvalPolicy(ctx, exec) === 'never') return { kind: 'deny', reason: '当前权限模式无法进行图片调用确认。' };
+    const operation = exec.arguments?.operation;
+    if (operation === 'create_image' || operation === 'edit_image') {
+      return { kind:'ask', reason:operation === 'edit_image'
+        ? '调用 Seedream 根据指定原图和修改指令生成一张新图，图片按渠道实际调用单独计费。'
+        : '调用 Seedream 根据描述生成一张图，图片按渠道实际调用单独计费。' };
+    }
     if (!creating && exec.arguments?.characterType === 'realistic') return { kind: 'deny', reason: '真人限制转换必须使用非真人风格，不能转换为真人写实。' };
     const characterLabel = exec.arguments?.characterType === 'realistic' ? '真人写实' : '非真人';
     if (creating) return { kind: 'ask', reason: '调用Seedream按文字生成角色参考图，图片单独计费。完成后先展示并核对角色和风格，确认后才用于视频；视频生成另行确认和计费。', displayReason: { zh: `先生成一张${characterLabel}角色参考图，图片调用单独计费。生成后先看图确认，再用于视频；现在不会生成视频。是否同意？`, en: `Generate one ${exec.arguments?.characterType === 'realistic' ? 'photorealistic' : 'stylized'} character reference image, billed separately. Review it before any separately confirmed video generation.` } };

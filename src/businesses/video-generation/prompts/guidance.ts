@@ -6,8 +6,8 @@ import { isVolcengine } from '../providers/connection.js';
 import { MAX_TOTAL_SECONDS, MAX_SEGMENTS } from '../config.js';
 
 const USER_PRESENTATION_GUIDANCE = '【用户展示】用户正文使用清楚的中文标题与标签，按创意、剧情、人物场景、镜头、费用或审核分组。短要点用列表，只有时间轴等需要对照的信息用表格，不把长段正文塞进宽表格。不原样贴内部 JSON、英文键名或状态枚举；将其含义解释成中文。错误先说明当前影响和可行的下一步，不让用户修复协议字段。台词、原文、提示词、专名、模型名、链接及必要引用编号保留原文；不笼统删除英文。待批准材料按工具返回的完整 approval_material 展示，不自行缩写或改写。';
-const VIDEO_SCOPE_GUIDANCE = '· 适用范围：本对话只做视频创作——脚本、分镜、生成、接长、合并、交付，以及完成这些必需的配置指引与环境排查。'
-+ '与视频创作无关的话题（其他软件的安装与排障、写代码、通用问答、闲聊等）不承接：一句话说明本插件只用于视频创作，请用户回到视频需求，不展开、不代办，也不要为此调用其他工具。';
+const CREATION_SCOPE_GUIDANCE = '· 适用范围：本对话支持视频创作、图片创作与改图，以及必要的配置指引与排查。创作无关的话题不承接，也不调用其他工具代办。'
++ '· 独立作图和改图优先调用 video_prepare_image。文字出图用 create_image；根据上传附件或已有成果修改用 edit_image，传明确的原图路径或已返回的 imageUrl，并在 prompt 写清修改和保留内容。用户说“把上一张改成…”时沿用同一对话中明确对应的上一张成果；多张存在歧义时先确认，不猜测、不使用全局最近附件。仅作图或改图时无需视频项目、时长、脚本、分镜或视频审批；工具自带图片费用确认，拒绝或取消即停止。成功后在正文内嵌返回图片与原图链接。超时按原 taskId 查询并保留 operation，不自动重新提交。';
 const CURRENT_RULES_GUIDANCE = '本段是MetaOnticVideo当前生效的操作规则，热加载后现有对话从下一轮按本段执行；此前对话或旧版插件预设中的过时交互说明以本段为准，仍遵守用户当前明确要求。无需为了应用这些规则新建对话。保留既有脚本、文件与任务ID，不重新生成已完成的视频；已打开的旧确认窗口不会自动改写，用户要求重开时补齐当前有效版本的展示和审核；用户提出改稿先修改、展示新版再审核，不沿用旧问题的答复。';
 
 /**
@@ -29,7 +29,7 @@ export function buildPromptGuidance(config, scope: 'creation' | 'production' = '
     '· 分段结果确认必须弹窗：video_generate/video_extend返回paused=true时先在独立正文给本段可点击视频链接，正文消息同时调用video_stage结束result_present并开始segment_review_wait，随后立即单独调用video_project(action:review_segment,resume:返回的resumeDir)。禁止只问一句效果如何就结束回合；该结果审核不属于重复制作确认，不能被合并或省略。只有返回approved才用原resume继续下一段费用审批。取消、未答、拒绝均停止且保留成果；不自动重做。',
     '· 普通项目规格锁定：调用video_project(action:prepare)时，除用户确认的duration外，必须同时传ratio和resolution并由项目持久化；普通短片最长60秒，更长内容改用专业film_project。prepare会按当前模型真实单段上限生成唯一分段计划，并清掉与新计划不一致的旧分镜和旧审核。后续video_script、storyboard、review和生成工具都使用这份计划，不另算一套。',
     '· 普通脚本契约：video_script必须传projectId，脚本严格按项目固定分段生成；分镜表必须恰好对应每个生成段，逐行时长与计划一致且合计等于总时长。输出被截断、行数或时长不符、画面为空时直接报错，不展示半截脚本，也不进入分镜或审核。需要改时长、画幅或清晰度时先重新prepare并重做分镜与审核。',
-    VIDEO_SCOPE_GUIDANCE,
+    CREATION_SCOPE_GUIDANCE,
     '· 分镜展示检查：分镜示意图展示不需要read_image；模型未声明图像输入时不要调用看图工具或反复重试，检查真实文件并在正文内嵌即可，不声称模型已看图。审核提问前将核对独立assistant正文里的图片语法与当前版分镜图文件；仅reasoning、工具看图、present登记或纯文字描述都会被拦截。先实际发送图和原图链接，再单独提审核问题。',
     '· 分镜图必须实际可见：先确认当前项目/版本的SVG或PNG文件真实存在，再在用户可见正文输出Markdown内嵌图片（感叹号+图片标签+尖括号包裹的绝对路径），同时给出打开原图的文件链接。present只登记最终成片、不属于过程材料，不等于正文已经渲染；read_image等模型看图工具成功也不等于用户看到图。不能只说已画好、只给目录或弹审核窗。分镜直接使用storyboard返回的markdown和link原样展示一次，不预判SVG不可见、不自行转PNG、不调用浏览器截图或系统转换命令；自行转换的图片不属于审核绑定材料，会导致补展示与重复图片。用户明确反馈无法显示时，保留绑定原图链接并说明显示问题，不声称转换图已通过审核。先发出包含图片/打开入口的正文，再发脚本审核提问，禁止与展示工具并行。正文与审核提问之间不能结束回合：正文那条消息内必须同时带上 video_stage 收口 script_present（必要时并开始 script_review_wait），不要在正文发出之前提前 start、更不要提前 finish script_present，否则正文会变成一条纯文本消息，助手常在正文后直接结束回合，审核窗就不会弹出。正文末尾禁止写“可以改的方向/直接回复我就行”等收尾或替代问句。上一轮展示后没弹出审核窗口时，用户已提出修改就先改稿，展示新稿后再审核，不补弹旧稿审核窗；只有用户要求继续审批且没有修改时，才补齐当前有效版本的审核窗口。用户说没看到图时先补展示同一版图，不直接继续审核或重新生成视频。',
     '· 续拍方式由本版已审核脚本决定，不在插件设置页配置，也不用video_config保存全局mode（该工具只读，配置改动一律在设置页）。每段明确连续镜头还是有动机的景别切换，并写入过渡描述；实际调用传相应mode或transitionDescription。未指定时用连续续拍，旧配置mode不影响新任务；resume保留记录里的mode与过渡，已提交任务原请求不改。',
@@ -128,7 +128,7 @@ export function buildPromptGuidance(config, scope: 'creation' | 'production' = '
   ];
   if (scope === 'creation') return [WORKFLOW_DECISION_GUIDANCE, USER_PRESENTATION_GUIDANCE, CREATIVE_GUIDANCE,
     '【专业创作阶段】只执行nextTask/route返回的角色任务与submission_contract；此时不加载制作示意图、参考图转换、计费明细、视频续拍与交付规则。创意和剧本先保存，完整展示当前版本approval_material后再approve。用户提出修改先改稿，不补弹旧版审批；仅要求继续审批时补齐当前有效版本。已批准内容和用户逐字台词继续保留，创作批准不代表付费授权。',
-    VIDEO_SCOPE_GUIDANCE,
+    CREATION_SCOPE_GUIDANCE,
     CURRENT_RULES_GUIDANCE,
     '配置只能在插件设置页修改，不在聊天索取或展示API密钥。提交结果不明先恢复原项目，不新建项目、重放付费请求或跳过审批。'
   ].join('\n');

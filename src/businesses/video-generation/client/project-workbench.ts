@@ -26,8 +26,8 @@ export function workbenchConversationMessages(chat: any) {
 export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock }: any) {
   function Workbench({ sessionId, useChat, useInput, useSession, inputActions, modelDirectory, loadEarlier, useVideoExecutions, previewTitle, updatedAt, savedProject, openConversation }: any) {
     const chat = useChat(snapshot => snapshot);
-    const draft = useInput?.(snapshot => snapshot.draft) || '';
-    const phase = useInput?.(snapshot => snapshot.phase);
+    const draft = useInput?.(snapshot => snapshot?.draft) || '';
+    const phase = useInput?.(snapshot => snapshot?.phase);
     const modelState = React.useSyncExternalStore(
       modelDirectory?.store?.subscribe ? listener => modelDirectory.store.subscribe(listener) : () => () => {},
       () => modelDirectory?.store?.getSnapshot?.() || null, () => null,

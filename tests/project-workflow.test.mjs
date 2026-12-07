@@ -152,7 +152,7 @@ test('video-only prompt uses current preset projection; standard and unknown mod
   const ctx={tools:{register(){return ()=>{};}},on(){return ()=>{};},get(name){return name==='agentPresets'?{presetForSession:()=>selected}:undefined;},inject(names,fn){if(names.includes('systemPrompt'))return fn({systemPrompt:{section(value){section=value;}}});}};
   const dispose=apply(ctx,{});
   const context={agent:{session:{header:{agentPreset:'video-director'}}}};
-  assert.match(section.text(context),/本对话只做视频创作/);
+  assert.match(section.text(context),/本对话支持视频创作、图片创作与改图/);
   selected=null;assert.equal(section.text(context),'','current standard selection overrides original video header');
   selected='standard';assert.equal(section.text(context),'');
   selected='another-preset';assert.equal(section.text(context),'');
