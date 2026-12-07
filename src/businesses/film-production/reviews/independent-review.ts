@@ -152,7 +152,7 @@ function inferIssueOwner(issue:any, input:any) {
  return [...owners][0];
 }
 
-function normalizeReviewFields(report:any, input:any) {
+function normalizeReviewFields(report:any, input:any, issueRegistry:any={}) {
  // Only interpret explicitly listed canonical scope values, including a single stage.
  if (typeof report.review_scope === 'string') {
   const stages = report.review_scope.split(/[,，、]/).map(stage=>stage.trim());
@@ -161,6 +161,12 @@ function normalizeReviewFields(report:any, input:any) {
  // The request always supplies all five current artifact categories; this is request metadata, not a model claim.
  if(report.review_scope===undefined)report.review_scope=STAGES;
  for (const issue of report.issues) {
+  const previous=issueRegistry?.[issue?.issue_id];
+  // 负责人属于项目问题登记的治理信息，审核模型不能通过重报问题来改派。
+  if(previous?.responsible_agent) {
+   issue.responsible_agent=previous.responsible_agent;
+   continue;
+  }
   if (typeof issue?.responsible_agent !== 'string' || !issue.responsible_agent.trim()) {
    const inferred=inferIssueOwner(issue,input);
    if(inferred)issue.responsible_agent=inferred;
@@ -175,9 +181,12 @@ function normalizeReviewFields(report:any, input:any) {
  for(const previous of oldIssues) {
   if(used.has(previous.issue_id))continue;
   const matches=report.issues.filter((item:any)=>!oldIssues.some((old:any)=>old.issue_id===item.issue_id)&&
-   ['CRITICAL','MAJOR'].includes(item.severity)&&normalizedLocation(item.location)===normalizedLocation(previous.location)&&
-   item.responsible_agent===previous.responsible_agent);
-  if(matches.length===1) { matches[0].issue_id=previous.issue_id;used.add(previous.issue_id); }
+   ['CRITICAL','MAJOR'].includes(item.severity)&&normalizedLocation(item.location)===normalizedLocation(previous.location));
+  if(matches.length===1) {
+   matches[0].issue_id=previous.issue_id;
+   matches[0].responsible_agent=previous.responsible_agent;
+   used.add(previous.issue_id);
+  }
  }
 }
 
@@ -209,7 +218,7 @@ export async function runIndependentReview(config:any,state:any,options:any={}) 
   let report:any;
   try{report=JSON.parse(result.script);}catch{throw Error('INVALID_INDEPENDENT_REVIEW_JSON');}
   if(!report||Array.isArray(report)||typeof report!=='object'||!report.scores||!Array.isArray(report.issues))throw Error('INVALID_INDEPENDENT_REVIEW_JSON');
-  normalizeReviewFields(report,input);
+  normalizeReviewFields(report,input,state.issue_registry||{});
   normalizeDimensionReviewMetadata(report,input);
   const dimensionRepair=await completeMissingDimensionReview(config,batch,options,report);
   if(dimensionRepair)requests++;
