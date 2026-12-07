@@ -456,3 +456,27 @@ test('realistic type cannot bypass non-realistic reference conversion',()=>fixtu
  await assert.rejects(()=>api.prepareImageTool(h.config).execute(args,h.exec),/必须使用非真人/);
  assert.equal(h.images,0);assert.equal(h.videos,0);
 }));
+
+test('chat creates and edits standalone images with separate approval and keeps the selected original',()=>fixture(async h=>{
+ const tool=api.prepareImageTool(h.config);
+ const create={operation:'create_image',prompt:'蓝底蜜瓜海报'};
+ for(const operation of ['create_image','edit_image']){
+  const gate=await api.preflightGate(h.ctx,h.config,{...h.exec,name:'video_prepare_image',arguments:{operation}});
+  assert.equal(gate.kind,'ask');
+  assert.match(gate.reason,/单独计费/);
+ }
+ const original=await tool.execute(create,h.exec);
+ assert.equal(original.reviewRequired,false);
+ const edit={operation:'edit_image',image:original.imageUrl,prompt:'改成浅灰色背景，保留主体'};
+ await assert.rejects(()=>tool.execute({...edit,image:'@newest:2'},h.exec),/文件路径或原图链接/);
+ const result=await tool.execute(edit,h.exec);
+ const [created,edited]=h.calls.filter(call=>call.url.endsWith('/tasks/doubao'));
+ assert.equal(created.body.prompt,create.prompt);
+ assert.equal(created.body.image,undefined);
+ assert.equal(edited.body.prompt,edit.prompt);
+ assert.deepEqual(edited.body.image,[original.imageUrl]);
+ assert.equal(result.reviewRequired,false);
+ await tool.execute({operation:edit.operation,taskId:result.taskId},h.exec);
+ assert.equal(h.images,2);
+ assert.equal(h.videos,0);
+}));

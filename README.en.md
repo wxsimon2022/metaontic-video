@@ -6,7 +6,7 @@ MetaOnticVideo is an AI video production assistant for DeepSeek Harness (DSH). I
 
 ## What it does
 
-- **Create videos quickly**: describe an idea or provide reference images, review the script, then generate and preview your video.
+- **Create in chat**: create and edit images in chat, or turn ideas and reference images into videos.
 - **Build longer videos**: generate and continue segments, save progress, and merge them locally.
 
 Scripts, images, and videos use the text, image, and video models configured in plugin settings. Regular chat still uses the Harness session model. Text script calls are billed by actual provider usage without a separate approval prompt; video production still requires review and cost confirmation.

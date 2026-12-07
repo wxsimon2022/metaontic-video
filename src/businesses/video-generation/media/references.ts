@@ -275,7 +275,7 @@ function inlineBase64Image(raw, label) {
  *   在网关侧转成同名 data URI）。
  * 本机图片在确定画幅（ratio 不是 adaptive）时会先适配画幅再内联；URL / base64 已经是字节流，原样交给上游。
  */
-export async function resolveImageInput(value, label, fit = null) {
+export async function resolveImageInput(value, label, fit = null, { allowRecentUpload = true } = {}) {
   const raw = String(value ?? '').trim().replace(/^@/, '');
   if (!raw) throw new Error(`${label} 不能为空。`);
   if (/^https?:\/\//i.test(raw)) return { url: raw, source: 'url' };
@@ -291,6 +291,7 @@ export async function resolveImageInput(value, label, fit = null) {
   const aliasName = aliasParts ? aliasParts[1] : '';
   const uploadIndex = aliasParts && aliasParts[2] ? Math.max(1, Number(aliasParts[2])) : 1;
   if (UPLOAD_ALIAS_PATTERN.test(aliasName)) {
+    if (!allowRecentUpload) throw new Error(`请指定${label}的文件路径或原图链接。`);
     const index = uploadIndex;
     const uploads = await findRecentUploadedImages();
     const picked = uploads[index - 1];

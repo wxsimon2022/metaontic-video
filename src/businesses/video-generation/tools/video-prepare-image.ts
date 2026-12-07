@@ -37,7 +37,7 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
     async execute(args, exec) {
       const config = imageConfig(liveConfig);
       const taskProgress=progress;
-      if (isVolcengine(config)) throw new Error('对话作图、改图与角色参考图生成使用 MetaOntic AI 图片接入。请在插件设置中配置图片 API 密钥。');
+      if (isVolcengine(config)) throw new Error('对话作图、改图与角色参考图生成使用 MetaOntic AI 图片接入，火山直连暂不提供此图片通道。');
       assertConfigured(config, resolveApiKey(config));
       const model = String(ref(config, 'imageModel', IMAGE_MODEL));
       if (!SEEDREAM_MODELS.includes(model)) throw new Error('请选择受支持的 Seedream 图片模型。');

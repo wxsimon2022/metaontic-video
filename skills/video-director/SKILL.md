@@ -9,6 +9,7 @@ description: 用于视频创意、故事剧本、分镜、逐镜提示词及视�
 
 技能提供做法；film_project管理专业阶段、资产、版本和批准；video_project管理实际制作审核，视频工具管理调用费用与分段执行。它们不是独立模型，工具返回才是保存、批准、调用与完成的证据。
 
+- 独立作图与改图直接用 video_prepare_image 的 create_image 或 edit_image。使用明确的原图，确认图片费用后生成，在正文展示图片和原图链接。
 - 新建15–60秒短片默认用video_project直接制作：需求一次确认，video_script生成完整方案，展示脚本、分镜示意图与估价后review一次，再由生成工具确认费用。不要默认创建film_project，不额外弹创意/剧本批准。
 - 普通项目先调用video_project(action:"prepare", subjectType, duration, ratio, resolution)锁定时长、画幅、清晰度和唯一分段计划；后续video_script(projectId, idea)与storyboard都沿用该计划。改时长、画幅或清晰度必须重新prepare，旧分镜与旧审核自动失效。
 - 超过60秒、用户明确要求专业分阶段或独立终审、已有film_project续作：先create或read，再next取得当前角色和输入。保留专业批准与分章，不把旧项目静默切换。
