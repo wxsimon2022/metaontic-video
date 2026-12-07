@@ -70,7 +70,7 @@ export async function connectWorkbenchSession(sessions: any, conversation: any, 
 }
 
 /** Sidebar workbench uses the Host session catalog. Projects still live in their original sessions. */
-export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG, ProjectWorkbench, videoExecutionSource, templateCovers = {} }: any) {
+export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG, ProjectWorkbench, CanvasPage, videoExecutionSource, templateCovers = {} }: any) {
   const ProjectLibrary = createProjectLibrary({ React, h, t });
   const { css: commerceCss, CommerceHome, CommercePage } = createCommerceWorkbench({ React, h, t, templateCovers,
     localMediaUrl:(path:string) => { try { return new URL(`api/file?path=${encodeURIComponent(path)}`, document.baseURI).href; } catch { return ''; } }, });
@@ -524,6 +524,8 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
           uploadAsset:uploadCommerceAssets, getPreview:(asset:any)=>asset.localPath ? (()=>{try{return new URL(`api/file?path=${encodeURIComponent(asset.localPath)}`,document.baseURI).href}catch{return ''}})() : '' })
       : home;
 
+    if (CanvasPage && view === 'canvas') return h(CanvasPage, { workspace:currentCwd, back:() => setView('home') });
+
     return h('section', { className:'mov-panel mov-wb-theme', 'data-metaontic-sidebar-workbench':'', 'data-rail':rail, 'data-layout':active ? 'project' : 'workspace' }, [
       h('style', { key:'style' }, WORKBENCH_THEME + WORKSPACE_DESIGN + css + commerceCss + PROJECT_LIBRARY_CSS),
       h('header', { key:'header', className:'mov-panel-toolbar' }, [
@@ -539,6 +541,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
               const width = event.currentTarget.closest('.mov-panel')?.clientWidth;
               setRail(rail === 'collapsed' || rail === 'auto' && width <= 760 ? 'expanded' : 'collapsed');
             } }, icon('rail')) : null,
+          CanvasPage && h('button', { key:'canvas', type:'button', className:'mov-wb-button', onClick:() => setView('canvas') }, t('canvasTitle')),
           active ? null : h('a', { key:'guide', className:'mov-wb-button', href:GUIDE_URL, target:'_blank', rel:'noopener noreferrer' }, [icon('book'), t('panelGuide')]),
         ]),
       ]),

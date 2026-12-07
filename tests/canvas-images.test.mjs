@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { build } from 'esbuild';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
+
+test('canvas uses confirmed, immutable Seedream requests and recovers real task state', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'canvas-images-'));
+  const oldHome = process.env.DSH_HOME;
+  const originalFetch = globalThis.fetch;
+  process.env.DSH_HOME = dir;
+  const bundle = await build({ entryPoints:['src/businesses/canvas/image-generation.ts'], bundle:true, platform:'node', format:'esm', write:false });
+  const { registerCanvasImages } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+  const live = { connectionMode:'metaontic', baseUrl:'https://seedream.invalid', metaonticApiKey:'mock-key' };
+  let handler;
+  const ctx = { get:() => ({ fetch:{ register:route => { handler=route.fetch; return () => {}; } } }) };
+  const dispose = registerCanvasImages(ctx,live);
+  const posts = [];
+  let providerFailure = false;
+  globalThis.fetch = async (url, options) => {
+    assert.ok(url.startsWith('https://seedream.invalid/'));
+    if (url.endsWith('/doubao')) {
+      posts.push({body:JSON.parse(options.body), key:options.headers.Authorization});
+      if (providerFailure) throw new Error('mock disconnect after submission');
+      return Response.json({task_id:'mock-task'});
+    }
+    if (url.endsWith('/artifacts')) return Response.json({artifacts:[{type:'image',content_url:'https://seedream.invalid/sample.png'}]});
+    return Response.json({status:'SUCCESS'});
+  };
+  const call = async (action, fields = {}) => {
+    const response = await handler(new Request('https://host.invalid', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify({action,...fields})}));
+    return { status:response.status, ...(await response.json()) };
+  };
+  async function state(id, expected) {
+    for (let count=0; count<150; count++) {
+      const result = await call('status',{id});
+      if (result.state === expected) return result;
+      await setTimeout(20);
+    }
+    assert.fail('Expected task state: ' + expected);
+  }
+  try {
+    const { model } = await call('models');
+    assert.ok(model);
+    live.imageModel = 'unsupported-model';
+    assert.equal((await call('models')).model, undefined);
+    delete live.imageModel;
+    assert.equal((await call('prepare',{config:{model,prompt:' '}})).status,400);
+    const offer = await call('prepare',{config:{model,prompt:'A square forest scene'}});
+    assert.equal((await call('submit',{id:offer.id})).status,400);
+    assert.equal(posts.length,0);
+    live.metaonticApiKey = 'changed-key';
+    const results = await Promise.all([call('submit',{id:offer.id,confirmed:true}),call('submit',{id:offer.id,confirmed:true})]);
+    assert.deepEqual(results.map(result => result.status).sort(),[200,409]);
+    const complete = await state(offer.id,'complete');
+    assert.equal(complete.taskId,'mock-task');
+    assert.equal(posts.length,1);
+    assert.equal(posts[0].key,'Bearer mock-key');
+    assert.deepEqual(posts[0].body,{model,prompt:'A square forest scene',size:'2048x2048',n:1,response_format:'url',watermark:false});
+    const next = await call('prepare',{config:{model,prompt:'Add soft light',reference:complete.image}});
+    providerFailure = true;
+    await call('submit',{id:next.id,confirmed:true});
+    assert.match((await state(next.id,'unknown')).message,/media_submission/);
+    assert.deepEqual(posts[1].body.image,[complete.image.url]);
+    assert.equal((await call('resume',{id:next.id})).state,'unknown');
+    assert.equal(posts.length,2);
+    assert.equal((await call('status',{id:offer.id})).state,'complete');
+  } finally {
+    dispose(); globalThis.fetch = originalFetch;
+    if (oldHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = oldHome;
+    await rm(dir,{recursive:true,force:true});
+  }
+});

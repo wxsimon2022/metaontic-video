@@ -1,3 +1,4 @@
+import { registerCanvasImages } from './businesses/canvas/image-generation.js';
 import { registerUpdateRegistry } from './platform/installation/update-registry.js';
 import { registerWorkbenchReader } from './app/workbench/project-reader.js';
 import { filmDirectorBusiness } from './businesses/film-production/index.js';
@@ -12,9 +13,11 @@ const mount = createPluginRuntime({
   agents, businesses: [videoBusiness, filmDirectorBusiness],
   setup: ({ ctx, config }) => {
     return ctx.inject(['connection'], host => {
+      const disposeCanvas = registerCanvasImages(host, config);
       const disposeUpdates = registerUpdateRegistry(host);
       const disposeWorkbench = registerWorkbenchReader(host, config);
       return () => {
+        if (typeof disposeCanvas === 'function') disposeCanvas();
         if (typeof disposeUpdates === 'function') disposeUpdates();
         if (typeof disposeWorkbench === 'function') disposeWorkbench();
       };

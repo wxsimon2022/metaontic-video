@@ -98,13 +98,16 @@
     }
   },
   "devDependencies": {
+    "@deepseek-ai/schemastery": "~3.18.5",
     "@types/node": "^20.19.43",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@xyflow/react": "^12.12.1",
     "esbuild": "^0.28.2",
+    "hyperframes": "0.8.223",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "typescript": "^5.9.3",
-    "hyperframes": "0.8.223",
-    "@deepseek-ai/schemastery": "~3.18.5"
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "check:repo": "node scripts/check-repository.mjs",

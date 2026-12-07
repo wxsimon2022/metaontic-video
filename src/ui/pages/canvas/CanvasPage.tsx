@@ -1,0 +1,30 @@
+import { useState } from 'react';
+import { ReactFlowProvider } from '@xyflow/react';
+import { createRoot } from 'react-dom/client';
+import flowCss from '@xyflow/react/dist/style.css';
+import canvasCss from '../../components/canvas/canvas.css';
+import { CanvasWorkspace } from '../../components/canvas/CanvasWorkspace.js';
+import { loadCanvas, type imageRequest } from '../../../businesses/canvas/canvas-store.js';
+
+export function CanvasPage({ back, workspace, request }: { back:()=>void; workspace:string; request?:typeof imageRequest }) {
+  const [initial] = useState(() => { try { return loadCanvas(); } catch { return null; } });
+  return <>
+    <style>{`@scope (.mov-canvas) { ${flowCss} }
+${canvasCss}`}</style>
+    {initial ? <ReactFlowProvider><CanvasWorkspace initial={initial} back={back} workspace={workspace} request={request} /></ReactFlowProvider> :
+      <section className="mov-canvas-unavailable"><button onClick={back}>返回工作台</button><p>无法读取本地画布记录，请检查宿主存储。</p></section>}
+  </>;
+}
+
+/** React Flow uses its own bundled renderer inside the host slot. */
+export function createCanvasPage(React) {
+  return function HostCanvasPage(props) {
+    const element = React.useRef(null);
+    React.useEffect(() => {
+      const root = createRoot(element.current);
+      root.render(<CanvasPage {...props} />);
+      return () => queueMicrotask(() => root.unmount());
+    }, [props.workspace]);
+    return React.createElement('div', { ref:element, style:{ height:'100%', minHeight:0, position:'relative' } });
+  };
+}

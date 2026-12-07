@@ -13,6 +13,9 @@ const hash = (value) => createHash('sha256').update(value).digest('hex');
 export function submissionIdentity(config) {
   return hash(JSON.stringify([isVolcengine(config) ? 'volcengine' : 'metaontic', resolveBaseUrl(config), hash(resolveApiKey(config))]));
 }
+export function submissionRecordId(config, requestPath, body) {
+  return hash(JSON.stringify([submissionIdentity(config), requestPath, body]));
+}
 function directory() { return path.join(dshHome(), 'state', DATA_DIR, 'submissions'); }
 async function save(file, record, exclusive = false) {
   const temporary = `${file}.${randomUUID()}.tmp`;
@@ -31,7 +34,7 @@ export async function guardedSubmit(config, requestPath, body, signal, scope = '
   if (signal?.aborted) throw abortError();
   const identity = submissionIdentity(config);
   // scope 不参与文件名：同一请求即使另开调用，在未确认提交结果时也不能再提交。
-  const id = hash(JSON.stringify([identity, requestPath, body]));
+  const id = submissionRecordId(config, requestPath, body);
   await mkdir(directory(), { recursive: true, mode: 0o700 });
   const file = path.join(directory(), `${id}.json`);
   const record: Record<string, any> = { id, identity, requestPath, scope, model: body?.model, status: 'submitting', createdAt: new Date().toISOString() };
@@ -61,7 +64,7 @@ export async function guardedSubmit(config, requestPath, body, signal, scope = '
   }
 }
 export async function finishSubmission(config, requestPath, body) {
-  const id = hash(JSON.stringify([submissionIdentity(config), requestPath, body]));
+  const id = submissionRecordId(config, requestPath, body);
   await rm(path.join(directory(), `${id}.json`), { force: true });
 }
 export async function finishKnownTask(config, taskId) {
