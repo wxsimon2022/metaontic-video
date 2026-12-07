@@ -101,8 +101,9 @@ test('独立审核只修正含义明确的字段，保留审核范围和阻断�
  let requests=0;
  const complete=async(_cfg,_brief,options)=>{
   requests++;
-  assert.equal(options.timeoutMs,360000);
-  assert.equal(options.idleTimeoutMs,120000);
+  assert.equal(options.timeoutMs,600000);
+  assert.equal(options.idleTimeoutMs,180000);
+  assert.equal(options.taskMaxTokens,16000);
   assert.match(options.taskMessages[0].content,/review_scope 必须是字符串数组/);
   return {script:JSON.stringify(r),model:'mock'};
  };
@@ -114,9 +115,21 @@ test('独立审核只修正含义明确的字段，保留审核范围和阻断�
  await assert.rejects(()=>api.runIndependentReview({},s,{complete}),/INVALID_ISSUE_OWNER/);
  r.issues=[];
  r.review_scope=undefined;
- await assert.rejects(()=>api.runIndependentReview({},s,{complete}),/SCHEMA_REQUIRED_ARRAY:review_scope/);
+ assert.deepEqual((await api.runIndependentReview({},s,{complete})).review_scope,['creative','script','assets','shots','prompts']);
  r.review_scope='script';
  await assert.rejects(()=>api.runIndependentReview({},s,{complete}),/FINAL_REVIEW_SCOPE_INCOMPLETE/);
+});
+
+test('独立审核仅按唯一产物ID补齐模型遗漏的问题责任角色',async()=>{
+ const s=ready();s.schema_version='3.1.0';
+ s.artifacts.prompts.data.prompts=[{shot_id:'prompt-shot-1'}];
+ s.artifacts.shots.data.shots=[{shot_id:'shot-other',scene_id:'s1'}];
+ const r=report(s);r.issues=[{issue_id:'p1',description:'提示词需精简',location:'prompt-shot-1',evidence:'提示词重复描述',recheck_criteria:'复核提示词',severity:'MINOR',status:'OPEN'}];
+ const complete=async()=>({script:JSON.stringify(r),model:'mock'});
+ const result=await api.runIndependentReview({},s,{complete});
+ assert.equal(result.issues[0].responsible_agent,'prompt-engineer');
+ r.issues[0].location='whole-film';
+ await assert.rejects(()=>api.runIndependentReview({},s,{complete}),/SCHEMA_REQUIRED_TEXT:responsible_agent/);
 });
 
 test('审核输出截断、无效JSON或没有六维创作证据均不能通过',async()=>{
