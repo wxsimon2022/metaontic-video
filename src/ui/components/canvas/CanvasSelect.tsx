@@ -70,9 +70,9 @@ export function CanvasSelect({ label, value, options, placeholder, onChange }: {
 
   function commit(index:number) {
     const option = options[index];
-    if (option) onChange(option.value);
     close();
     trigger.current?.focus({preventScroll:true});
+    if (option) onChange(option.value);
   }
 
   function keys(event:KeyboardEvent<HTMLButtonElement>) {
@@ -111,7 +111,7 @@ export function CanvasSelect({ label, value, options, placeholder, onChange }: {
     <div id={id} ref={popup} role="listbox" aria-label={label} popover="manual"
       className="mov-canvas-select-popup nowheel" data-open={open} onWheel={event=>event.stopPropagation()}>
       {options.map((option,index)=><div key={option.value} id={id+'-'+index} role="option"
-        aria-selected={index===selected} data-active={index===active} title={option.label}
+        aria-selected={index===selected} data-active={index===active}
         onPointerMove={()=>setActive(index)} onMouseDown={event=>event.preventDefault()} onClick={()=>commit(index)}>
         <span>{option.label}</span>{index===selected && <span aria-hidden="true">✓</span>}
       </div>)}

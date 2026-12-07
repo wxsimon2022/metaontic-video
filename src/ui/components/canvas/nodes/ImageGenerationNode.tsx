@@ -50,8 +50,15 @@ export function ImageGenerationNode({ data, models, modelMessage, reloadModels, 
   const pending = data.pending;
   const run = pending?.run;
   const locked = pending && run?.state !== 'failed';
+  const status = waiting ? '等待费用确认'
+    : run?.state === 'running' ? (run.taskId ? '渠道正在生成图片' : '等待渠道接收任务…')
+    : run?.state === 'failed' ? '图片生成失败'
+    : run?.state === 'unknown' ? '需要核对原任务'
+    : pending ? '正在核对提交结果…'
+    : image ? '图片已生成' : '生成后将在此显示图片';
   return <>
-    {image ? <ImagePreview image={image} preview={preview} /> : <div className="mov-canvas-preview" aria-hidden>▧</div>}
+    {image ? <ImagePreview image={image} preview={preview} />
+      : <div className="mov-canvas-preview mov-canvas-preview-status" role="status">{status}</div>}
     {image && <footer className="nodrag">
       <ImageDownload image={image} />
       <button onClick={() => useImage(image)}>继续创作</button>
@@ -81,14 +88,16 @@ export function ImageGenerationNode({ data, models, modelMessage, reloadModels, 
       <span className="mov-canvas-muted">1:1 · 2048 × 2048 · 1 张</span>
       <details className="mov-canvas-parameters"><summary>模型详情</summary><div>{config.model || '未选择模型'}</div></details>
     </div>
-    {(!models.length || modelMessage) && <footer className="nodrag nopan">
-      <small role="status">{modelMessage || '正在检查图片模型…'}</small>
-      {modelMessage && <button onClick={reloadModels}>重新检查模型</button>}
+    {(!models.length || modelMessage || run?.state === 'failed') && <footer className="nodrag nopan">
+      {(modelMessage || !models.length) && <small role="status">{modelMessage || '正在检查图片模型…'}</small>}
+      {(modelMessage || run?.state === 'failed') && <button onClick={reloadModels}>重新检查模型</button>}
     </footer>}
     {shown && <ImageHistory versions={data.results!} shown={shown} select={displayVersion => patch({displayVersion})} restore={restore} />}
     <footer className="mov-canvas-generation-footer nodrag nopan">
-      <span role="status">{waiting ? '等待费用确认' : run?.state === 'running' ? '正在生成…' : run?.message ||
-        (pending ? '正在核对任务…' : image ? '生成完成' : '未生成')}</span>
+      {(image || run?.message) && <span className="mov-canvas-generation-status" role="status">
+        {image && status}
+        {!waiting && run?.message && <small>{run.message}</small>}
+      </span>}
       {run?.state === 'unknown' && <button onClick={resume}>查询原任务</button>}
       <button className="mov-canvas-primary" disabled={composition !== undefined || waiting || Boolean(locked) || !models.includes(config.model) || !config.prompt.trim()}
         onClick={generate}>{image ? '重新生成' : '生成图片'}</button>

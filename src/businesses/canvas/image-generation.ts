@@ -72,6 +72,7 @@ function createCanvasImageService(ctx, liveConfig) {
     return config;
   }
 
+  const deniedModels = new Map<string, Set<string>>();
   let permission: { identity:string; expires:number; models:Promise<string[] | undefined> } | undefined;
   function availableModels(config) {
     const identity = submissionIdentity(config);
@@ -105,10 +106,17 @@ function createCanvasImageService(ctx, liveConfig) {
       if (run.state !== 'complete') {
         run.submissionId = error.submissionId || run.submissionId;
         run.state = error.terminal || (error.status >= 400 && error.status < 500 && error.status !== 408 && !run.taskId) ? 'failed' : 'unknown';
-        if (error.code === 'provider_auth') permission = undefined;
+        if (error.code === 'provider_auth') {
+          permission = undefined;
+          if (!run.taskId && error.status === 403 && body?.model) {
+            const denied = deniedModels.get(run.connection) ?? new Set<string>();
+            denied.add(body.model);
+            deniedModels.set(run.connection, denied);
+          }
+        }
         run.message = run.state === 'failed'
           ? error.code === 'provider_auth'
-            ? `中转站拒绝本次图片请求（HTTP ${error.status}）。请在插件设置检查图片 API 密钥及所选模型权限。`
+            ? `中转站拒绝本次图片请求（HTTP ${error.status}）。请更换模型，或在插件设置检查图片 API 密钥与模型权限。权限更新后可重新检查模型。`
             : error.code === 'provider_quota_exceeded' ? '图片 API 密钥的渠道额度不足。'
               : error.code === 'provider_rate_limited' ? '图片渠道限流，请稍后重新确认费用。'
                 : '图片生成失败，请检查模型参数或参考素材。'
@@ -141,12 +149,16 @@ function createCanvasImageService(ctx, liveConfig) {
         if (input.action === 'models') {
           try {
             const config = connection();
-            if (input.refresh === true) permission = undefined;
+            if (input.refresh === true) {
+              permission = undefined;
+              deniedModels.delete(submissionIdentity(config));
+            }
             const verified = await availableModels(config);
-            const models = verified ?? SEEDREAM_MODELS;
+            const denied = deniedModels.get(submissionIdentity(config));
+            const models = (verified ?? SEEDREAM_MODELS).filter(model => !denied?.has(model));
             return reply({model:config.imageModel,models,
-              message:verified && verified.length < SEEDREAM_MODELS.length
-                ? models.length ? '仅显示当前图片 API 密钥已授权的模型。'
+              message:models.length < SEEDREAM_MODELS.length
+                ? models.length ? '仅显示当前可选模型。'
                   : '当前图片 API 密钥没有可用的 Seedream 模型权限。请检查插件设置。'
                 : undefined});
           }
@@ -159,7 +171,8 @@ function createCanvasImageService(ctx, liveConfig) {
           }
           const snapshot = connection();
           const verified = await availableModels(snapshot);
-          if (verified && !verified.includes(config.model)) {
+          if (deniedModels.get(submissionIdentity(snapshot))?.has(config.model) ||
+            (verified && !verified.includes(config.model))) {
             return reply({message:'当前图片 API 密钥未授权所选模型。请选择可用型号或在插件设置更换密钥。'},403);
           }
           let image: string | undefined;

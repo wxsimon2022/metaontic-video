@@ -27,6 +27,7 @@ test('canvas uses confirmed, immutable Seedream requests and recovers real task 
   const dispose = registerCanvasImages(ctx,live);
   const posts = [];
   let providerFailure = false;
+  let providerDenied = false;
   let allowNewModel = true;
   globalThis.fetch = async (url, options) => {
     assert.ok(url.startsWith('https://seedream.invalid/'));
@@ -36,6 +37,7 @@ test('canvas uses confirmed, immutable Seedream requests and recovers real task 
     ]});
     if (url.endsWith('/doubao')) {
       posts.push({body:JSON.parse(options.body), key:options.headers.Authorization});
+      if (providerDenied) return Response.json({error:{message:'Forbidden'}},{status:403});
       if (providerFailure) throw new Error('mock disconnect after submission');
       return Response.json({task_id:'mock-task'});
     }
@@ -95,6 +97,17 @@ test('canvas uses confirmed, immutable Seedream requests and recovers real task 
     const forbidden = await call('prepare',{config:{model:newer,prompt:'Unavailable'}});
     assert.equal(forbidden.status,403);
     assert.equal(posts.length,2);
+    allowNewModel = true;
+    await call('models',{refresh:true});
+    const denied = await call('prepare',{config:{model:newer,prompt:'Rejected by the channel'}});
+    providerFailure = false;
+    providerDenied = true;
+    await call('submit',{id:denied.id,confirmed:true});
+    assert.match((await state(denied.id,'failed')).message,/HTTP 403/);
+    assert.deepEqual((await call('models')).models,[model]);
+    assert.equal((await call('prepare',{config:{model:newer,prompt:'Try again'}})).status,403);
+    assert.equal(posts.length,3);
+    assert.deepEqual((await call('models',{refresh:true})).models,[model,newer]);
   } finally {
     dispose(); globalThis.fetch = originalFetch;
     if (oldHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = oldHome;
