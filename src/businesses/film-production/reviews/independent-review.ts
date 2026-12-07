@@ -92,9 +92,30 @@ export function reviewCacheKey(config:any,batch:any,instructions=reviewInstructi
 export function reviewInputBudget(options:any={}) {
  return resolveTokenBudget(options.modelProfile||{}).maxInputCharacters;
 }
+const ISSUE_OWNERS = ['director','creative','screenwriter','character','scene','storyboard','prompt-engineer','reviewer'];
+const REVIEW_TIMEOUT_MS = 360000;
+const REVIEW_IDLE_TIMEOUT_MS = 120000;
+
+function normalizeReviewFields(report:any) {
+ // Only interpret explicitly listed canonical scope values, including a single stage.
+ if (typeof report.review_scope === 'string') {
+  const stages = report.review_scope.split(/[,，、]/).map(stage=>stage.trim());
+  if (stages.every(stage=>STAGES.includes(stage))) report.review_scope=stages;
+ }
+ for (const issue of report.issues) {
+  if (typeof issue?.responsible_agent !== 'string') continue;
+  const owner=issue.responsible_agent.trim().toLowerCase().replaceAll('_','-');
+  if (ISSUE_OWNERS.includes(owner)) issue.responsible_agent=owner;
+ }
+}
+
 async function requestReview(config:any,batch:any,instructions:string,options:any) {
- assertReviewBudget(instructions,batch.input,reviewInputBudget(options));
- const complete=()=> (options.complete||writeScript)(config,{segments:4},{...options,taskMessages:[{role:'system',content:instructions},{role:'user',content:JSON.stringify(batch.input)}],taskMaxTokens:12000});
+ // Preserve the stored request identity so old responses and uncertain attempts remain recoverable.
+ const contract = instructions === GLOBAL_INSTRUCTIONS ? instructions
+  : instructions + '\n字段类型：review_scope 必须是字符串数组，仅列实际审核过的范围，合法值为 ' + STAGES.join(', ')
+    + '。issues[].responsible_agent 必须是以下 ID 之一：' + ISSUE_OWNERS.join(', ') + '。不要填写角色显示名。';
+ assertReviewBudget(contract,batch.input,reviewInputBudget(options));
+ const complete=()=> (options.complete||writeScript)(config,{segments:4},{timeoutMs:REVIEW_TIMEOUT_MS,idleTimeoutMs:REVIEW_IDLE_TIMEOUT_MS,...options,taskMessages:[{role:'system',content:contract},{role:'user',content:JSON.stringify(batch.input)}],taskMaxTokens:12000});
  return options.request ? options.request(reviewCacheKey(config,batch,instructions),complete) : complete();
 }
 export async function runIndependentReview(config:any,state:any,options:any={}) {
@@ -116,6 +137,7 @@ export async function runIndependentReview(config:any,state:any,options:any={}) 
   let report:any;
   try{report=JSON.parse(result.script);}catch{throw Error('INVALID_INDEPENDENT_REVIEW_JSON');}
   if(!report||Array.isArray(report)||typeof report!=='object'||!report.scores||!Array.isArray(report.issues))throw Error('INVALID_INDEPENDENT_REVIEW_JSON');
+  normalizeReviewFields(report);
   const scopedRegistry=batches.length>1?Object.fromEntries(Object.entries(state.issue_registry||{}).filter(([id])=>!id.startsWith('GLOBAL_'))):state.issue_registry;
   const scopeState={...state,issue_registry:scopedRegistry,artifacts:{...state.artifacts,script:{...state.artifacts.script,data:input.inputs.script.data}},independent_review_receipt:{input_revisions:sourceRevisions(state,'review'),report_digest:reportDigest(report)}};
   validateArtifact('review',report,scopeState);

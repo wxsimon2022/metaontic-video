@@ -92,6 +92,33 @@ test('实际独立请求支持断点复用；伪造执行标记不能提交审�
  s.independent_review_receipt={input_revisions:api.sourceRevisions(s,'review'),report_digest:api.reportDigest(reused)};api.validateReviewProvenance(s,reused);
  reused.scores.narrative_quality=100;assert.throws(()=>api.validateReviewProvenance(s,reused),/INDEPENDENT_REVIEW_REQUIRED/);
 });
+test('独立审核只修正含义明确的字段，保留审核范围和阻断门槛',async()=>{
+ const s=ready();
+ s.schema_version='3.1.0';
+ const r=report(s);
+ r.review_scope=r.review_scope.join('、');
+ r.issues=[{issue_id:'p1',description:'提示词可再简化',location:'s1',evidence:'螺丝动作重复描述',responsible_agent:' Prompt_Engineer ',recheck_criteria:'只保留一次',severity:'MINOR',status:'OPEN'}];
+ let requests=0;
+ const complete=async(_cfg,_brief,options)=>{
+  requests++;
+  assert.equal(options.timeoutMs,360000);
+  assert.equal(options.idleTimeoutMs,120000);
+  assert.match(options.taskMessages[0].content,/review_scope 必须是字符串数组/);
+  return {script:JSON.stringify(r),model:'mock'};
+ };
+ const result=await api.runIndependentReview({},s,{complete});
+ assert.deepEqual(result.review_scope,['creative','script','assets','shots','prompts']);
+ assert.equal(result.issues[0].responsible_agent,'prompt-engineer');
+ assert.equal(requests,1);
+ r.issues[0].responsible_agent='unknown-owner';
+ await assert.rejects(()=>api.runIndependentReview({},s,{complete}),/INVALID_ISSUE_OWNER/);
+ r.issues=[];
+ r.review_scope=undefined;
+ await assert.rejects(()=>api.runIndependentReview({},s,{complete}),/SCHEMA_REQUIRED_ARRAY:review_scope/);
+ r.review_scope='script';
+ await assert.rejects(()=>api.runIndependentReview({},s,{complete}),/FINAL_REVIEW_SCOPE_INCOMPLETE/);
+});
+
 test('审核输出截断、无效JSON或没有六维创作证据均不能通过',async()=>{
  const s=ready();for(const result of [{script:'{}',truncated:true},{script:'不是JSON'},{script:JSON.stringify({...report(s),story_assessment:undefined})}])await assert.rejects(()=>api.runIndependentReview({},s,{complete:async()=>result}),/TRUNCATED|INVALID_|NOT_EVALUATED/);
 });

@@ -46,6 +46,8 @@ export const filmDirectorBusiness: BusinessModule = {
     if (typeof dispose === 'function') runtime.defer?.(dispose);
     runtime.tools.register('film-director', withFilmDiagnostics({
       name: 'film_project', description: '专业创作项目：create/read/validate/submit/approve/export。除create外每次调用都必须在参数顶层传projectId，复制返回的project_id，content内部project_id不能替代。正常推进用responseMode:"compact"，submit已内置完整校验，失败集中返回字段问题，无需每稿先validate再submit。validate仅供单独检查，不保存或审批。相同创意或剧本重复提交保持原版本和审批，不产生新版本。磁盘保存，创意与剧本由approve工具直接弹窗人工批准，不要先用ask_user_question重复确认；批准后立即按nextTask继续并提交剧本。中断恢复read原项目，沿用已批准版本。不提交付费视频。submit的content为JSON字符串：creative含theme/logline；script含characters/chapters/scenes/dialogue，正文由结构化数据生成；assets必须含characters/scenes/locations/scene_states/props五个数组（无道具明确props:[]）；shots含shots；prompts含prompts；新项目最终审核用independent_review独立文本请求（使用插件文本模型，不另弹文本费用审批），不能submit自评替代；长片按nextTask的chapter_plan/chapter_submit逐章保存，content为本章JSON、continuity为连续性JSON；capabilities读取渠道能力，review_context只读审核上下文；export返回可读Markdown及版本校验清单。',
+      // A chapter review and the cross-chapter check can run in the same tool call.
+      timeoutMs: 900000,
       presentCall(args) { return presentChineseToolCall('film_project', args); },
       parameters: { type:'object', properties: {
         materialPart:{type:'integer',minimum:1,description:'长创意或剧本正文分页，按approval_material.parts顺序读取和展示。'},
