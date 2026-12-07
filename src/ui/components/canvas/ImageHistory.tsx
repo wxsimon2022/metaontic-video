@@ -1,4 +1,5 @@
 import { versionKey, type ImageConfig, type ImageVersion } from '../../../businesses/canvas/types.js';
+import { CanvasSelect } from './CanvasSelect.js';
 import { ImageDownload } from './MediaPreview.js';
 
 export function ImageHistory({ versions, shown, select, restore }: {
@@ -7,11 +8,9 @@ export function ImageHistory({ versions, shown, select, restore }: {
   return <details className="mov-canvas-history nodrag nopan">
     <summary>历史版本 · {versions.length}</summary>
     <div className="mov-canvas-history-body nowheel">
-    <select aria-label="展示的历史版本" value={versionKey(shown)} onChange={event=>select(event.currentTarget.value)}>
-      {versions.map((version,index) => <option key={versionKey(version)} value={versionKey(version)}>
-        第 {versions.length-index} 版{version.completedAt ? ' · ' + new Date(version.completedAt).toLocaleString() : ''}
-      </option>)}
-    </select>
+    <CanvasSelect label="展示的历史版本" value={versionKey(shown)} placeholder="选择历史版本" onChange={select}
+      options={versions.map((version,index)=>({value:versionKey(version),
+        label:`第 ${versions.length-index} 版${version.completedAt ? ' · ' + new Date(version.completedAt).toLocaleString() : ''}`}))} />
     <dl>
       <dt>描述</dt><dd>{shown.config.prompt}</dd>
       <dt>模型</dt><dd>{shown.config.model}</dd>

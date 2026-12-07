@@ -46,9 +46,18 @@ function CanvasCard({ id, type, data }: NodeProps<CanvasNode>) {
     {data.config && <Handle type="target" id="reference" position={Position.Left} isConnectable={accepts} title={accepts ? "参考图输入" : "先选择可用图片模型"} />}
     {output && <Handle type="source" id="image" position={Position.Right} title="图片输出" />}
     <header><strong>{data.asset?.name || '图片生成'}</strong>
-      <details className="nodrag nopan"><summary aria-label="节点操作">···</summary>
-        <button onClick={() => actions.copy(id)}>复制节点</button>
-        <button disabled={actions.locked(id)} onClick={() => actions.remove(id)}>删除节点</button>
+      <details className="nodrag nopan" onBlur={event=>{
+        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open=false;
+      }} onKeyDown={event=>{
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        event.currentTarget.open=false;
+        event.currentTarget.querySelector('summary')?.focus();
+      }}><summary aria-label="节点操作">···</summary>
+        <div className="mov-canvas-node-menu">
+          <button onClick={event=>{event.currentTarget.closest('details').open=false;actions.copy(id);}}>复制节点</button>
+          <button disabled={actions.locked(id)} onClick={() => actions.remove(id)}>删除节点</button>
+        </div>
       </details></header>
     {type === 'image-asset' && data.asset ? <ImageAssetNode image={data.asset} preview={actions.preview}
       useImage={() => useImage(data.asset!)} /> : <ImageGenerationNode data={data} patch={patch}

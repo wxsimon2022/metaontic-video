@@ -3,6 +3,7 @@ import type { CanvasNodeData, ImageConfig, ImageRef } from '../../../../business
 import { displayedVersion } from '../../../../businesses/canvas/types.js';
 import { ImagePreview, ImageDownload } from '../MediaPreview.js';
 import { ReferenceImage } from '../ReferenceImage.js';
+import { CanvasSelect } from '../CanvasSelect.js';
 import { ImageHistory } from '../ImageHistory.js';
 
 interface Props {
@@ -75,11 +76,8 @@ export function ImageGenerationNode({ data, models, modelMessage, reloadModels, 
     <ReferenceImage image={config.reference} linked={linked} upload={upload} choose={choose}
       preview={preview} remove={clearReference} />
     <div className="mov-canvas-settings nodrag nopan">
-      <label>模型 <select aria-label="图片模型" disabled={!models.length} value={config.model} onChange={event => update({model:event.target.value})}>
-        <option value="">选择图片模型</option>
-        {models.map(model => <option key={model} value={model}>{imageModelLabel(model)}</option>)}
-        {config.model && !models.includes(config.model) && <option value={config.model}>所选模型不可用</option>}
-      </select></label>
+      <CanvasSelect label="图片模型" value={config.model} options={models.map(value=>({value,label:imageModelLabel(value)}))}
+        placeholder={config.model ? '所选模型不可用' : '选择图片模型'} onChange={model=>update({model})} />
       <span className="mov-canvas-muted">1:1 · 2048 × 2048 · 1 张</span>
       <details className="mov-canvas-parameters"><summary>模型详情</summary><div>{config.model || '未选择模型'}</div></details>
     </div>
@@ -88,7 +86,7 @@ export function ImageGenerationNode({ data, models, modelMessage, reloadModels, 
       {modelMessage && <button onClick={reloadModels}>重新检查模型</button>}
     </footer>}
     {shown && <ImageHistory versions={data.results!} shown={shown} select={displayVersion => patch({displayVersion})} restore={restore} />}
-    <footer className="nodrag nopan">
+    <footer className="mov-canvas-generation-footer nodrag nopan">
       <span role="status">{waiting ? '等待费用确认' : run?.state === 'running' ? '正在生成…' : run?.message ||
         (pending ? '正在核对任务…' : image ? '生成完成' : '未生成')}</span>
       {run?.state === 'unknown' && <button onClick={resume}>查询原任务</button>}
