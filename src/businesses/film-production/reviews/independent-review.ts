@@ -1,9 +1,10 @@
 import { GLOBAL_INSTRUCTIONS, globalReviewInput, applyGlobalReview } from './global-review.js';
+import { hasCurrentVerification } from './issue.service.js';
 import { validateArtifact } from '../artifacts/artifact.service.js';
 import { normalizeIndependentReviewDecision } from './review.rules.js';
 import { reportDigest } from './review.provenance.js';
 import { createHash } from 'node:crypto';
-import { sourceRevisions, projectContext, modelProfile, revisionsEqual } from '../contracts/index.js';
+import { sourceRevisions, projectContext, modelProfile } from '../contracts/index.js';
 import { roleInstructions } from '../roles/index.js';
 import { promptMetrics, assertReviewBudget } from '../roles/context.composer.js';
 import { STORY_CRITERIA } from '../evaluation/story-evaluation.js';
@@ -36,11 +37,14 @@ export function independentReviewInput(state:any) {
  }
 
  const registry=state.issue_registry||{};
+ const reviewed_revisions=sourceRevisions(state,'review');
+ const verified_issues=Object.values(registry).filter(issue=>hasCurrentVerification(issue,reviewed_revisions))
+  .map((issue:any)=>({issue_id:issue.issue_id,location:issue.location,description:issue.description,evidence:issue.verification.evidence}));
  const open_issues=Object.values(registry).filter((issue:any)=>
   ['CRITICAL','MAJOR'].includes(issue.severity)&&
-  (issue.status!=='VERIFIED'||!revisionsEqual(issue.verification?.source_revisions,sourceRevisions(state,'review')))
+  !hasCurrentVerification(issue,reviewed_revisions)
  ).map((issue:any)=>({issue_id:issue.issue_id,severity:issue.severity,status:issue.status,location:issue.location,description:issue.description,evidence:issue.evidence,responsible_agent:issue.responsible_agent,recheck_criteria:issue.recheck_criteria}));
- const input={...projectContext(state),model_profile:modelProfile(state),reviewed_revisions:sourceRevisions(state,'review'),inputs,...(open_issues.length?{open_issues}:{})};
+ const input={...projectContext(state),model_profile:modelProfile(state),reviewed_revisions,inputs,...(open_issues.length?{open_issues}:{}),...(verified_issues.length?{verified_issues}:{})};
  return {input,digest:createHash('sha256').update(JSON.stringify(input)).digest('hex')};
 }
 /** 章节审核保留完整本章内容；总览保留全片结构和边界连续性，不静默截断。 */
@@ -52,6 +56,7 @@ export function reviewBatches(state:any, budget=80000) {
  const batches=script.chapters.map(chapter=>{
   const input:any=structuredClone(snapshot.input);
   // GLOBAL_* 问题只由全片结构复审处理，避免每个章节重复创建或改写同一问题。
+  if(input.verified_issues)input.verified_issues=input.verified_issues.filter(issue=>!issue.issue_id.startsWith('GLOBAL_'));
   input.open_issues=(input.open_issues||[]).filter((issue:any)=>!String(issue.issue_id).startsWith('GLOBAL_'));
   const scenes=script.scenes.filter(s=>s.chapter_id===chapter.chapter_id),ids=new Set(scenes.map(s=>s.scene_id));
   input.chapter_scope=chapter.chapter_id;
@@ -235,7 +240,8 @@ function normalizeReviewFields(report:any, input:any, issueRegistry:any={}) {
  for (const issue of report.issues) {
   if(typeof issue?.severity==='string')issue.severity=issue.severity.toUpperCase();
   if(typeof issue?.status==='string')issue.status=issue.status.toUpperCase();
-  const previous=issueRegistry?.[issue?.issue_id];
+  const previous=Object.hasOwn(issueRegistry,issue?.issue_id)?issueRegistry[issue.issue_id]:undefined;
+  if(issue?.status==='RESOLVED'&&hasCurrentVerification(previous,input.reviewed_revisions))issue.status='VERIFIED';
   if(previous) {
    // 问题负责人和严重度属于项目登记的治理信息，审核模型不能通过重报问题来改派或降级。
    if(previous.responsible_agent)issue.responsible_agent=previous.responsible_agent;
@@ -274,9 +280,10 @@ function normalizeReviewFields(report:any, input:any, issueRegistry:any={}) {
 
 async function requestReview(config:any,batch:any,instructions:string,options:any) {
  // Preserve the stored request identity so old responses and uncertain attempts remain recoverable.
- const contract = instructions === GLOBAL_INSTRUCTIONS ? instructions
+ let contract = instructions === GLOBAL_INSTRUCTIONS ? instructions
   : instructions + '\n字段类型：review_scope 必须是字符串数组，仅列实际审核过的范围，合法值为 ' + STAGES.join(', ')
     + '。issues[].responsible_agent 必须是以下 ID 之一：' + ISSUE_OWNERS.join(', ') + '。不要填写角色显示名。每个问题的description和location须明确对应产物ID，便于准确归属；无法判断责任角色时不要输出该问题，改列入unverified_items。';
+ if(instructions!==GLOBAL_INSTRUCTIONS&&batch.input.verified_issues?.length)contract+='\nverified_issues 是工具登记的当前版本复核证据；已修复项可省略，确有新证据表明问题仍存在时沿用原 ID 并标 OPEN 或 IN_PROGRESS。';
  assertReviewBudget(contract,batch.input,reviewInputBudget(options));
  const complete=()=> (options.complete||writeScript)(config,{segments:4},{...options,timeoutMs:REVIEW_TIMEOUT_MS,idleTimeoutMs:REVIEW_IDLE_TIMEOUT_MS,taskMessages:[{role:'system',content:contract},{role:'user',content:JSON.stringify(batch.input)}],taskMaxTokens:16000});
  return options.request ? options.request(reviewCacheKey(config,batch,instructions),complete) : complete();
