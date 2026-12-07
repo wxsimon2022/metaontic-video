@@ -139,7 +139,7 @@ async function requestReview(config:any,batch:any,instructions:string,options:an
   : instructions + '\n字段类型：review_scope 必须是字符串数组，仅列实际审核过的范围，合法值为 ' + STAGES.join(', ')
     + '。issues[].responsible_agent 必须是以下 ID 之一：' + ISSUE_OWNERS.join(', ') + '。不要填写角色显示名。每个问题的description和location须明确对应产物ID，便于准确归属；无法判断责任角色时不要输出该问题，改列入unverified_items。';
  assertReviewBudget(contract,batch.input,reviewInputBudget(options));
- const complete=()=> (options.complete||writeScript)(config,{segments:4},{timeoutMs:REVIEW_TIMEOUT_MS,idleTimeoutMs:REVIEW_IDLE_TIMEOUT_MS,...options,taskMessages:[{role:'system',content:contract},{role:'user',content:JSON.stringify(batch.input)}],taskMaxTokens:16000});
+ const complete=()=> (options.complete||writeScript)(config,{segments:4},{...options,timeoutMs:REVIEW_TIMEOUT_MS,idleTimeoutMs:REVIEW_IDLE_TIMEOUT_MS,taskMessages:[{role:'system',content:contract},{role:'user',content:JSON.stringify(batch.input)}],taskMaxTokens:16000});
  return options.request ? options.request(reviewCacheKey(config,batch,instructions),complete) : complete();
 }
 export async function runIndependentReview(config:any,state:any,options:any={}) {

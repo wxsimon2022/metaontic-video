@@ -33,7 +33,10 @@ export function validateReferences(stage: string, value: any, state: any) {
     if(item.location_id!==undefined && (!locations||!locations.has(item.location_id))) throw Error('INVALID_REFERENCE:location');
     if(item.scene_state_id!==undefined) {
       const current=states?.get(item.scene_state_id);
-      if(!current || (item.location_id!==undefined && current.location_id!==item.location_id)) throw Error('INVALID_REFERENCE:scene_state');
+      if(!current || (item.location_id!==undefined && current.location_id!==item.location_id)) {
+        if(stage==='shots') throw Error(`INVALID_REFERENCE:scene_state:镜头 ${item.shot_id||'未知'} 引用的地点状态 ${item.scene_state_id} 不存在或对应地点 ${current?.location_id||'未登记'} 与镜头地点 ${item.location_id||'未填写'} 不一致；请为该镜头选择地点匹配的已登记状态。`);
+        throw Error('INVALID_REFERENCE:scene_state');
+      }
     }
     if(item.prop_ids!==undefined) refs(item.prop_ids,props || new Map(),'prop');
     if(item.costume_ids!==undefined) refs(item.costume_ids,costumes,'costume');

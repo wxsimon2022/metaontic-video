@@ -107,7 +107,7 @@ test('独立审核只修正含义明确的字段，保留审核范围和阻断�
   assert.match(options.taskMessages[0].content,/review_scope 必须是字符串数组/);
   return {script:JSON.stringify(r),model:'mock'};
  };
- const result=await api.runIndependentReview({},s,{complete});
+ const result=await api.runIndependentReview({},s,{complete,timeoutMs:900000,idleTimeoutMs:300000});
  assert.deepEqual(result.review_scope,['creative','script','assets','shots','prompts']);
  assert.equal(result.issues[0].responsible_agent,'prompt-engineer');
  assert.equal(requests,1);

@@ -14,7 +14,7 @@ test('同场次已登记的不同地点状态可用于镜头，原主地点保�
 test('不同场次、未绑定及地点状态冲突仍拒绝，错误指出镜头与场次',()=>{
  const s=state();
  assert.throws(()=>validateReferences('shots',shot('temple','other'),s),/SHOT_SCENE_STATE_MISMATCH.*k1.*s1/);
- assert.throws(()=>validateReferences('shots',shot('wall','primary'),s),/INVALID_REFERENCE:scene_state/);
+ assert.throws(()=>validateReferences('shots',shot('wall','primary'),s),/INVALID_REFERENCE:scene_state:镜头 k1.*地点状态 primary.*地点 grass.*镜头地点 wall/);
  delete s.artifacts.assets.data.scene_states[1].scene_id;
  assert.throws(()=>validateReferences('shots',shot('wall','wallState'),s),/SHOT_LOCATION_MISMATCH.*k1.*wall.*s1/);
  s.artifacts.assets.data.scene_states[0].scene_id='missing';
