@@ -41,7 +41,7 @@ export function validateDimensionReview(value:any,spec:any) {
  const r=assertDimensions(spec);const selected=Object.entries(r.profiles);
  if(!selected.length)return;
  const review=value.dimension_review;
- if(!review||review.profile_revision!=='1'||!Array.isArray(review.checks))throw Error('DIMENSION_REVIEW_REQUIRED');
+ if(!review||String(review.profile_revision)!=='1'||!Array.isArray(review.checks))throw Error(`DIMENSION_REVIEW_REQUIRED:expected=1 actual=${String(review?.profile_revision)}`);
  if(review.checks.length!==selected.length)throw Error('DIMENSION_REVIEW_COVERAGE');
  for(const [dim,p] of selected as [string,any][]) {
   const checks=review.checks.filter(c=>c.dimension===dim&&c.profile_id===p.id);
