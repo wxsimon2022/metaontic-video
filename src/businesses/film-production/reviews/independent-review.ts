@@ -144,6 +144,17 @@ async function completeMissingDimensionReview(config:any,batch:any,options:any,r
 export function reviewCacheKey(config:any,batch:any,instructions=reviewInstructions({duration_ms:batch.input.target_duration_ms,project_spec:batch.input.project_spec})) {
  return createHash('sha256').update(JSON.stringify({input:batch.digest,model:resolveTextModel(config),endpoint:resolveBaseUrl(textConfig(config)),instructions,protocol:'isolated_v1.5',maxOutputTokens:16000,...textGenerationPolicy(resolveTextModel(textConfig(config)))})).digest('hex');
 }
+/** 仅供授权的审核请求重试核对当前输入指纹，避免过期授权放行新版本审核。 */
+export function currentReviewRequestKeys(config:any,state:any,options:any={}) {
+ const batches=reviewBatches(state,reviewInputBudget(options));
+ const instructions=reviewInstructions(state);
+ const keys=batches.map(batch=>reviewCacheKey(config,batch,instructions));
+ if(batches.length>1) {
+  const batch=globalReviewInput(state,[],independentReviewInput(state).input);
+  keys.push(reviewCacheKey(config,batch,GLOBAL_INSTRUCTIONS));
+ }
+ return keys;
+}
 /** Only explicit text-model limits are used; the video model profile is not a text context limit. */
 export function reviewInputBudget(options:any={}) {
  return resolveTokenBudget(options.modelProfile||{},{defaultOutputReserveTokens:16000}).maxInputCharacters;

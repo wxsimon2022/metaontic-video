@@ -8,7 +8,7 @@ import { capabilityChannel,readCapabilityObservations } from '../video-generatio
 import { reportDigest } from './reviews/review.provenance.js';
 import { sourceRevisions } from './contracts/index.js';
 import { defineChapters, submitChapter } from './chapters/chapter.service.js';
-import { independentReviewInput, runIndependentReview } from './reviews/independent-review.js';
+import { currentReviewRequestKeys, independentReviewInput, runIndependentReview } from './reviews/independent-review.js';
 import { presentChineseToolCall } from '../../shared/utils/tool-presentation.js';
 import { channelCapabilities } from '../video-generation/providers/capabilities.js';
 import { withFilmDiagnostics } from './validation/budget.validator.js';
@@ -157,8 +157,13 @@ export const filmDirectorBusiness: BusinessModule = {
           if(['independent_review','compile'].includes(args.action)&&channelChanged)throw Error('CHANNEL_CHANGED_RECONFIGURE_PROFILE:渠道地址已变化，调用configure_profile确认当前target_model并重新审核资产与分镜');
           if(args.action==='independent_review') {
             const currentTask=taskFor();
-            if(currentTask.action!=='independent_review')return respond(state,currentTask,'compact',{blocked_action:'independent_review',message:'当前项目材料或审批尚未达到独立审核条件；请按返回的 nextTask 继续，不要手动重提终审。'});
             const checkpointFile=path.join(dir,'review-checkpoints.json');
+            if(currentTask.action!=='independent_review') {
+              const retryKeys=new Set(currentReviewRequestKeys(runtime.config,state));
+              const requests=await reviewRequestSummary(path.join(dir,'review-requests.json'));
+              const retryAuthorized=requests.some(item=>item.status==='retry_authorized'&&retryKeys.has(item.key));
+              if(!retryAuthorized)return respond(state,currentTask,'compact',{blocked_action:'independent_review',message:'当前项目材料或审批尚未达到独立审核条件；请按返回的 nextTask 继续，不要手动重提终审。'});
+            }
             let cache:any={};
             try{cache=JSON.parse(await readFile(checkpointFile,'utf8'));}catch(error:any){if(error.code!=='ENOENT')throw Error('REVIEW_CHECKPOINT_UNREADABLE');}
             const report=await runIndependentReview(runtime.config,state,{signal:exec.signal,cache,request: (key, complete) => journaledReview(requestFile,key,complete),onCheckpoint:async(key,report)=>{
