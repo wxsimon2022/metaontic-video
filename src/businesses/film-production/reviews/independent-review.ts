@@ -73,7 +73,23 @@ export function reviewBatches(state:any, budget=80000) {
 function combineReports(reports:any[],state:any) {
  if(reports.length===1)return structuredClone(reports[0]);
  const scores=Object.fromEntries(Object.keys(reports[0].scores||{}).map(k=>[k,reports.every(r=>r.scores?.[k]===null)?null:Math.min(...reports.map(r=>r.scores?.[k]).filter(v=>typeof v==='number'))]));
- const issues=reports.flatMap((r,i)=>(r.issues||[]).map(issue=>({...issue,issue_id:`CH${i+1}_${issue.issue_id}`})));
+ const issueGroups=new Map<string,any>();
+ for(const [i,report] of reports.entries()) for(const issue of report.issues||[]) {
+  const prefix=`CH${i+1}_`;
+  const registered=state.issue_registry?.[issue.issue_id];
+  const issueId=registered||issue.issue_id.startsWith(prefix)?issue.issue_id:`${prefix}${issue.issue_id}`;
+  const candidate={...issue,issue_id:issueId,
+   ...(registered?.responsible_agent?{responsible_agent:registered.responsible_agent}:{})};
+  const previous=issueGroups.get(issueId);
+  if(!previous) { issueGroups.set(issueId,candidate); continue; }
+  const statuses=[previous.status,candidate.status];
+  const status=['OPEN','IN_PROGRESS','RESOLVED','VERIFIED','WONT_FIX'].find(value=>statuses.includes(value));
+  const severity=['CRITICAL','MAJOR','MINOR','INFO'].find(value=>[previous.severity,candidate.severity].includes(value));
+  issueGroups.set(issueId,{...previous,severity,status,
+   evidence:[...new Set([previous.evidence,candidate.evidence].filter(Boolean))].join('\n'),
+   location:[...new Set([previous.location,candidate.location].filter(Boolean))].join(',')});
+ }
+ const issues=[...issueGroups.values()];
  const blocking=issues.filter(i=>['CRITICAL','MAJOR'].includes(i.severity)&&i.status!=='VERIFIED').length;
  const revise=blocking||reports.some(r=>!['PASS','PASS_WITH_WARNINGS'].includes(r.review_status))||Object.values(scores).some(v=>typeof v==='number'&&v<80);
  const score_evidence=Object.fromEntries(Object.keys(scores).map(k=>[k,reports.map((r,i)=>`章节${i+1}：${r.score_evidence?.[k]||'未评估'}`).join('\n')]));
@@ -161,19 +177,26 @@ function normalizeReviewFields(report:any, input:any, issueRegistry:any={}) {
  // The request always supplies all five current artifact categories; this is request metadata, not a model claim.
  if(report.review_scope===undefined)report.review_scope=STAGES;
  for (const issue of report.issues) {
+  if(typeof issue?.severity==='string')issue.severity=issue.severity.toUpperCase();
+  if(typeof issue?.status==='string')issue.status=issue.status.toUpperCase();
   const previous=issueRegistry?.[issue?.issue_id];
-  // 负责人属于项目问题登记的治理信息，审核模型不能通过重报问题来改派。
-  if(previous?.responsible_agent) {
-   issue.responsible_agent=previous.responsible_agent;
-   continue;
+  if(previous) {
+   // 问题负责人和严重度属于项目登记的治理信息，审核模型不能通过重报问题来改派或降级。
+   if(previous.responsible_agent)issue.responsible_agent=previous.responsible_agent;
+   if(['CRITICAL','MAJOR'].includes(previous.severity)&&!['CRITICAL','MAJOR'].includes(issue.severity))issue.severity=previous.severity;
   }
-  if (typeof issue?.responsible_agent !== 'string' || !issue.responsible_agent.trim()) {
+  if (!previous?.responsible_agent && (typeof issue?.responsible_agent !== 'string' || !issue.responsible_agent.trim())) {
    const inferred=inferIssueOwner(issue,input);
    if(inferred)issue.responsible_agent=inferred;
-   continue;
+  } else if(!previous?.responsible_agent) {
+   const owner=issue.responsible_agent.trim().toLowerCase().replaceAll('_','-');
+   if (ISSUE_OWNERS.includes(owner)) issue.responsible_agent=owner;
+   else {
+    const inferred=inferIssueOwner(issue,input);
+    if(inferred)issue.responsible_agent=inferred;
+   }
   }
-  const owner=issue.responsible_agent.trim().toLowerCase().replaceAll('_','-');
-  if (ISSUE_OWNERS.includes(owner)) issue.responsible_agent=owner;
+  if(!previous&&['RESOLVED','VERIFIED','WONT_FIX'].includes(issue.status))issue.status='OPEN';
  }
  const oldIssues=(input.open_issues||[]).filter((item:any)=>['CRITICAL','MAJOR'].includes(item.severity));
  const normalizedLocation=(value:any)=>typeof value==='string'?value.trim().replace(/\s+/g,' ').toLowerCase():'';
@@ -185,6 +208,7 @@ function normalizeReviewFields(report:any, input:any, issueRegistry:any={}) {
   if(matches.length===1) {
    matches[0].issue_id=previous.issue_id;
    matches[0].responsible_agent=previous.responsible_agent;
+   if(['CRITICAL','MAJOR'].includes(previous.severity))matches[0].severity=previous.severity;
    used.add(previous.issue_id);
   }
  }
