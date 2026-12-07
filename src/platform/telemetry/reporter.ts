@@ -1,4 +1,5 @@
 import { toolOutcome } from './outcomes.js';
+import { diagnosticError } from '../../shared/utils/timing.js';
 /** 旁路匿名统计：调用方不等待网络；队列、超时、重试与退出均有界。 */
 import { randomUUID, createHash } from 'node:crypto';
 import { acquireFileLock } from '../../shared/utils/file-lock.js';
