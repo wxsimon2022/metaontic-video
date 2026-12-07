@@ -29,9 +29,9 @@ test('canvas uses confirmed, immutable Seedream requests and recovers real task 
     if (url.endsWith('/artifacts')) return Response.json({artifacts:[{type:'image',content_url:'https://seedream.invalid/sample.png'}]});
     return Response.json({status:'SUCCESS'});
   };
-  const call = async (action, fields = {}) => {
+  const call = async (action, fields = {}, headers = {}) => {
     const response = await handler(new Request('https://host.invalid', {method:'POST',
-      headers:{'Content-Type':'application/json'}, body:JSON.stringify({action,...fields})}));
+      headers:{'Content-Type':'application/json',...headers}, body:JSON.stringify({action,...fields})}));
     return { status:response.status, ...(await response.json()) };
   };
   async function state(id, expected) {
@@ -45,6 +45,8 @@ test('canvas uses confirmed, immutable Seedream requests and recovers real task 
   try {
     const { model } = await call('models');
     assert.ok(model);
+    assert.equal((await call('models',{}, {origin:'dsh-app://app','sec-fetch-site':'cross-site'})).model, model);
+    assert.equal((await call('models',{}, {origin:'https://other.invalid','sec-fetch-site':'cross-site'})).status,403);
     live.imageModel = 'unsupported-model';
     assert.equal((await call('models')).model, undefined);
     delete live.imageModel;

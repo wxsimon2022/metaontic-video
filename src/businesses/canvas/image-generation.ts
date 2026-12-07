@@ -70,8 +70,13 @@ export function registerCanvasImages(ctx, liveConfig) {
     async fetch(request: Request) {
       const reply = (data, status = 200) => Response.json(data, { status, headers:{ 'Cache-Control':'no-store' } });
       try {
-        if (!request.headers.get('content-type')?.startsWith('application/json') ||
-          request.headers.get('sec-fetch-site') === 'cross-site') return reply({}, 403);
+        const origin = request.headers.get('origin');
+        const desktop = origin === 'dsh-app://app';
+        if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json' ||
+          !desktop && (request.headers.get('sec-fetch-site') === 'cross-site' ||
+            origin && origin !== new URL(request.url).origin)) {
+          return reply({ message:'Harness 拒绝了图片服务请求，请从工作台重新打开创作画布。' }, 403);
+        }
         const raw = await request.text();
         if (raw.length > 20000) return reply({}, 413);
         const input = JSON.parse(raw);

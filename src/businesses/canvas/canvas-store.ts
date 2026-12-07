@@ -29,7 +29,7 @@ export function saveCanvas(project: CanvasProject) {
 }
 
 export async function imageRequest(action: string, fields = {}) {
-  const response = await fetch('/metaontic-video/canvas-image', {
+  const response = await fetch(new URL('/metaontic-video/canvas-image', document.baseURI), {
     method:'POST', headers:{ 'Content-Type':'application/json' },
     body:JSON.stringify({ action, ...fields }),
   });

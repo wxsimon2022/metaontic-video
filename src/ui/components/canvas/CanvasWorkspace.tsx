@@ -13,6 +13,7 @@ import { ImageGenerationNode } from './nodes/ImageGenerationNode.js';
 interface CanvasActions {
   model:string;
   modelMessage:string;
+  reloadModels:()=>void;
   focus:string;
   patch:(id:string, data:Partial<CanvasNodeData>)=>void;
   preview:(image:ImageRef)=>void;
@@ -40,7 +41,7 @@ function CanvasCard({ id, type, data }: NodeProps<CanvasNode>) {
       </details></header>
     {type === 'image-asset' && data.asset ? <ImageAssetNode image={data.asset} preview={actions.preview}
       useImage={() => useImage(data.asset!)} /> : <ImageGenerationNode data={data} patch={patch}
-        model={actions.model} modelMessage={actions.modelMessage} focus={actions.focus === id && measured}
+        model={actions.model} modelMessage={actions.modelMessage} reloadModels={actions.reloadModels} focus={actions.focus === id && measured}
         generate={() => actions.prepare(id)} resume={() => actions.resume(id)}
         upload={files => actions.upload(files.slice(0,1), undefined, id)} choose={() => actions.choose(id)}
         preview={actions.preview} useImage={useImage} />}
@@ -62,6 +63,7 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
   const [error, setError] = useState('');
   const [model, setModel] = useState('');
   const [modelMessage, setModelMessage] = useState('');
+  const [modelRevision, setModelRevision] = useState(0);
   const [preview, setPreview] = useState<ImageRef>();
   const [picker, setPicker] = useState<{ id:string; images:ImageRef[] }>();
   const [confirmation, setConfirmation] = useState<{ node:string; id:string; config:ImageConfig }>();
@@ -87,11 +89,12 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
 
   useEffect(() => {
     let open = true;
+    setModelMessage('');
     request('models').then(value => {
       if (open) { setModel(value.model || ''); setModelMessage(value.message || ''); }
-    }).catch(() => { if (open) setModelMessage('图片服务不可用，请检查插件设置后重新进入画布。'); });
+    }).catch(error => { if (open) setModelMessage(error.message || '图片服务不可用，请检查插件设置。'); });
     return () => { open = false; };
-  }, [request]);
+  }, [request, modelRevision]);
 
   function applyRun(nodeId: string, run: CanvasRun) {
     const node = current.current.nodes.find(item => item.id === nodeId);
@@ -260,7 +263,7 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
         const point = flow.screenToFlowPosition({x:event.clientX,y:event.clientY});
         void upload(Array.from(event.dataTransfer.files),point);
       }}>
-      <Actions.Provider value={{ model,modelMessage,focus,patch,preview:setPreview,prepare,resume,upload,choose,copy,locked,
+      <Actions.Provider value={{ model,modelMessage,reloadModels:() => setModelRevision(value => value+1),focus,patch,preview:setPreview,prepare,resume,upload,choose,copy,locked,
         remove:(id:string) => change(old => ({...old,nodes:old.nodes.filter(node => node.id !== id)})),
         fromImage:(id:string,image:ImageRef) => {
           const source = current.current.nodes.find(node => node.id === id);
