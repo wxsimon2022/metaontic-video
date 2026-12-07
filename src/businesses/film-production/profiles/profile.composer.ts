@@ -22,7 +22,7 @@ export function dimensionInstructions(spec:any,role:string) {
 /** Shared by the professional role and quick-script paths. */
 export function visualStyleInstructions(id: string | undefined, role: string) {
  if (id === undefined) return '';
- if (!Object.hasOwn(REGISTRY.style_profile, id)) throw Error('UNKNOWN_PROFILE_DIMENSION:style_profile');
+ if (!Object.hasOwn(REGISTRY.style_profile, id)) throw Error(`UNKNOWN_PROFILE_DIMENSION:style_profile:收到无效选项 ${JSON.stringify(id)}；可用 ID：${Object.keys(REGISTRY.style_profile).join(', ')}`);
  const style = REGISTRY.style_profile[id];
  const rule = style.rules[role] || (role === 'quick' ? style.rules.storyboard : undefined);
  if (!rule && !['creative', 'director', 'screenwriter'].includes(role)) return '';

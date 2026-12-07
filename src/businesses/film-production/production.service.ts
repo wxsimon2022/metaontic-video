@@ -12,7 +12,7 @@ import { independentReviewInput, runIndependentReview } from './reviews/independ
 import { presentChineseToolCall } from '../../shared/utils/tool-presentation.js';
 import { channelCapabilities } from '../video-generation/providers/capabilities.js';
 import { withFilmDiagnostics } from './validation/budget.validator.js';
-import { hasContentProfile } from './profiles/profile.resolver.js';
+import { availableDimensions, hasContentProfile } from './profiles/profile.resolver.js';
 import { approvalPreview, approvalPage } from './approvals/approval.presenter.js';
 import { checkSubmission } from './contracts/submission.js';
 import { deriveCreativeInteraction, projectResponse } from './production.responses.js';
@@ -39,7 +39,8 @@ import type { BusinessModule } from '../../app/bootstrap.js';
 const locks = new Set<string>();
 export const filmDirectorBusiness: BusinessModule = {
   id: 'film-director',
-  prompt: (_config, scope) => FILM_WORKFLOW_GUIDANCE + INTENT_GUIDANCE + (scope === 'creation' ? '' : ORCHESTRATION_GUIDANCE + PRODUCTION_STRATEGY_GUIDANCE),
+  prompt: (_config, scope) => FILM_WORKFLOW_GUIDANCE + INTENT_GUIDANCE + (scope === 'creation' ? '' : ORCHESTRATION_GUIDANCE + PRODUCTION_STRATEGY_GUIDANCE)
+    + `\n创建或修改项目配置时只能使用这些注册 ID，不要自行翻译或发明选项：${JSON.stringify({creative_profile:CREATIVE_PROFILE_OPTIONS,dimension_profiles:availableDimensions()})}`,
   apply(runtime) {
     const presentation = createFilmPresentationGuard();
     const dispose = runtime.ctx.on?.('session/event', presentation.observe);
@@ -155,6 +156,8 @@ export const filmDirectorBusiness: BusinessModule = {
           if(args.action==='chapter_submit')state=submitChapter(state,args.stage,args.chapterId,args.payload,JSON.parse(args.continuity||'null'),args.expectedRevision);
           if(['independent_review','compile'].includes(args.action)&&channelChanged)throw Error('CHANNEL_CHANGED_RECONFIGURE_PROFILE:渠道地址已变化，调用configure_profile确认当前target_model并重新审核资产与分镜');
           if(args.action==='independent_review') {
+            const currentTask=taskFor();
+            if(currentTask.action!=='independent_review')return respond(state,currentTask,'compact',{blocked_action:'independent_review',message:'当前项目材料或审批尚未达到独立审核条件；请按返回的 nextTask 继续，不要手动重提终审。'});
             const checkpointFile=path.join(dir,'review-checkpoints.json');
             let cache:any={};
             try{cache=JSON.parse(await readFile(checkpointFile,'utf8'));}catch(error:any){if(error.code!=='ENOENT')throw Error('REVIEW_CHECKPOINT_UNREADABLE');}

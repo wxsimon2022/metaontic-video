@@ -15,7 +15,7 @@ export function resolveDimensions(spec:any={}) {
   if(!Object.hasOwn(REGISTRY[dim],id)) {
    // 历史 genre 是自由文本，保留其元数据，不冒充已解析策略。
    if(dim==='genre'&&!spec.dimension_profile_revision){warnings.push('LEGACY_GENRE_UNRESOLVED');continue;}
-   throw Error(`UNKNOWN_PROFILE_DIMENSION:${dim}`);
+   throw Error(`UNKNOWN_PROFILE_DIMENSION:${dim}:收到无效选项 ${JSON.stringify(id)}；可用 ID：${Object.keys(REGISTRY[dim]).join(', ')}`);
   }
   const selected=REGISTRY[dim][id];
   profiles[dim]={id,revision:'1',label:selected.label,criterion:selected.criterion};

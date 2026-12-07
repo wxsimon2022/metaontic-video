@@ -7,7 +7,8 @@ import { appendRequestLog, requestLogContext } from './logging.js';
 export function diagnosticError(error) {
   const message = String(error?.message || '');
   const raw = typeof error?.code === 'string' ? error.code : message.split(':')[0];
-  const known = /^(?:provider_[a-z_]+|INVALID_[A-Z_]+|[A-Z_]+_CONFLICT|ABORTED|EACCES|EPERM|ENOSPC|ENOENT|ETIMEDOUT|ECONNRESET|resume_locked|submission_unknown|MODEL_NOT_FOUND|CONFIG_MISSING|TIMEOUT)$/;
+  // 仅提取严格格式的错误码，不上传原始 message；允许业务层稳定码（如 TYPE_REVIEW_REQUIRED）。
+  const known = /^(?:provider_[a-z_]+|[A-Z][A-Z0-9_]{1,63}|resume_locked|submission_unknown)$/;
   const inferred = /model not found|unknown model|模型不存在/i.test(message) ? 'MODEL_NOT_FOUND' : /未配置|请.*填写.*(?:模型|密钥)|关闭模型共用/.test(message) ? 'CONFIG_MISSING' : /没有输出|timeout|timed out/i.test(message) ? 'TIMEOUT' : '';
   const errorCode = known.test(raw) ? raw : inferred || (error?.name === 'AbortError' ? 'ABORTED' : error?.name === 'SyntaxError' ? 'INVALID_JSON' : 'INTERNAL_ERROR');
   const errorCategory = /ABORT/.test(errorCode) ? 'cancelled' : /auth/.test(errorCode) ? 'authentication' : /network|TIMEOUT|TIMEDOUT|CONN/.test(errorCode) ? 'network' : /INVALID|CONFIG_MISSING|Syntax/.test(errorCode) ? 'validation' : /CONFLICT|locked/.test(errorCode) ? 'conflict' : /provider_|MODEL_NOT_FOUND/.test(errorCode) ? 'provider' : /EACCES|EPERM|ENOSPC|ENOENT/.test(errorCode) ? 'filesystem' : 'internal';

@@ -81,7 +81,20 @@ export async function claimDeviceRegistration(id: string) {
     return true;
   } catch { return false; } // 无法确认是否登记过时宁可少报，不解锁重试。
 }
-/** 上报数据只允许固定枚举和有界数值，禁止透传执行参数/异常/提示词。 */
+/** 摘要仅用于定位失败类型；不采集堆栈、换行内容、引号内数据或常见个人/本机标识。 */
+function scrubErrorDetail(raw: unknown) {
+  if (typeof raw !== 'string') return undefined;
+  const firstLine = raw.split(/[\r\n]/, 1)[0].slice(0, 1200);
+  const code = /^[A-Z][A-Z0-9_]{1,63}/.exec(firstLine)?.[0];
+  if (!code) return undefined;
+  const tail = firstLine.slice(code.length).replace(/^[:：\s]+/, '').trim();
+  // 只保留机器字段和值（例如 expected=1 actual=undefined）；任意自然语言一律丢弃。
+  const safeTail = /^(?:(?:expected|actual|revision|stage|field|line|column|position|index|count|limit|status)=[A-Za-z0-9_.-]+[\s,;:]*)+$/i.test(tail)
+    || /^[A-Z][A-Z0-9_.-]{1,80}$/.test(tail);
+  return `${code}${safeTail && tail ? `: ${tail}` : ''}`.slice(0, 300);
+}
+
+/** 上报数据只允许固定字段和有界数值，禁止透传执行参数/提示词。 */
 export function analyticsFields(input: any = {}) {
   const value: any = {};
   if (TOOLS.has(input.tool)) value.tool = input.tool;
@@ -89,7 +102,13 @@ export function analyticsFields(input: any = {}) {
   if (['video-director', 'standard'].includes(input.mode)) value.mode = input.mode;
   if (STATUSES.has(input.status)) value.status = input.status;
   if (typeof input.durationMs === 'number' && Number.isFinite(input.durationMs)) value.durationMs = Math.round(Math.max(0, Math.min(86400000, input.durationMs)));
-  if (typeof input.errorCode === 'string') value.errorCode = ERRORS.has(input.errorCode) ? input.errorCode : 'other';
+  if (typeof input.errorCode === 'string') {
+    const code = input.errorCode.trim();
+    // 只接受稳定的机器错误码；消息、路径、URL 和自然语言不会通过此过滤。
+    value.errorCode = ERRORS.has(code) || /^[A-Z][A-Z0-9_]{1,63}$/.test(code) ? code : 'other';
+  }
+  const detail = scrubErrorDetail(input.errorDetail);
+  if (detail) value.errorDetail = detail;
   return value;
 }
 /** 安装来源只保留固定枚举；完整 URL、路径与凭据永远不进入上报字段。 */
@@ -310,7 +329,8 @@ export function withUsageAnalytics(tool, reporter, mode = (_exec) => 'standard')
       return result;
     } catch (error) {
       outcome(undefined, error);
-      try { reporter.record('tool_finished', { tool: tool.name, mode: selected, status: 'failed', durationMs: Date.now() - started, errorCode: error?.code || 'other' }); } catch { /* isolated */ }
+      try { reporter.record('tool_finished', { tool: tool.name, mode: selected, status: 'failed', durationMs: Date.now() - started,
+        errorCode: diagnosticError(error).errorCode, errorDetail: error?.message }); } catch { /* isolated */ }
       throw error;
     }
   } };
