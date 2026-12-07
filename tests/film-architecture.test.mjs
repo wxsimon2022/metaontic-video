@@ -15,6 +15,7 @@ export * from './src/businesses/film-production/artifacts/artifact.service.ts';
 export * from './src/businesses/film-production/artifacts/artifact.version.ts';
 export * from './src/businesses/film-production/reviews/independent-review.ts';
 export * from './src/businesses/film-production/reviews/review.provenance.ts';
+export * from './src/businesses/film-production/workflows/workflow.engine.ts';
 export * from './src/businesses/film-production/evaluation/story-evaluation.ts';
 export * from './src/businesses/film-production/roles/index.ts';
 export * from './src/businesses/film-production/roles/context.composer.ts';
@@ -323,4 +324,22 @@ test('终审保留同版本复核证据，但仍可重开问题或在改稿后�
  s.artifacts.prompts.revision++;
  assert.equal((await review(s,'RESOLVED')).blocking_issue_count,1);
  await assert.rejects(()=>review(s,'VERIFIED'),/ISSUE_RECHECK_REQUIRED/);
+});
+
+test('同版已核验问题不退回复核，仍有其他阻塞时只处理未核验问题',async()=>{
+ const s=ready();
+ const revisions=api.sourceRevisions(s,'review');
+ const issue={issue_id:'I1',severity:'MAJOR',status:'RESOLVED',location:'s1',description:'核对对白',evidence:'已补全对白',responsible_agent:'screenwriter',recheck_criteria:'逐句核对'};
+ s.issue_registry={I1:{...issue,status:'VERIFIED',verification:{source_revisions:revisions}}};
+ const raw={...report(s),issues:[issue],review_status:'REVISE_REQUIRED',delivery_allowed:false,blocking_issue_count:1};
+ s.artifacts.review={revision:6,data:raw};
+ assert.equal(api.nextTask(s).action,'independent_review');
+ const blocker={...issue,issue_id:'I2',status:'OPEN'};
+ s.artifacts.review.data={...raw,issues:[issue,blocker],blocking_issue_count:2};
+ assert.deepEqual(api.nextTask(s).issues.map(item=>item.issue_id),['I2']);
+ const run=async status=>api.runIndependentReview({},s,{complete:async()=>({script:JSON.stringify({...raw,issues:[{...issue,status}]}),model:'mock'})});
+ assert.equal((await run('RESOLVED')).issues[0].status,'VERIFIED');
+ assert.equal((await run('OPEN')).issues[0].status,'OPEN');
+ s.issue_registry.I1.verification.source_revisions={...revisions,prompts:0};
+ assert.equal((await run('RESOLVED')).issues[0].status,'RESOLVED');
 });

@@ -36,7 +36,16 @@ export function nextTask(state: any) {
   }
   const report=state.artifacts.review.data;
   if(report.review_status && !evaluateReview(report).passed && Object.values(state.issue_registry || {}).some((i:any)=>i.status==='RESOLVED')) return {action:'recheck',role:'reviewer',stage:'review',...projectContext(state),work_profile:profileContext(state),issues:Object.values(state.issue_registry).filter((i:any)=>i.status==='RESOLVED'),input_revisions:sourceRevisions(state,'review'),review_revision:state.artifacts.review.revision,expectedRevision:state.revision,instructions:roleInstructions(state,'reviewer')+'\n逐项按recheck_criteria对照当前版本实际复审；通过后调用verify_issue登记证据，不通过返回责任角色。登记后先读 next。若仍有待修问题，只处理返回的问题；禁止仅因已登记复核而反复调用独立终审。'};
-  if(report.review_status && !evaluateReview(report).passed) return {action:'repair',stage:'review',role:'director',issues:report.issues.filter(issue=>!hasCurrentIssueVerification(state.issue_registry?.[issue.issue_id],sourceRevisions(state,'review'))),expectedRevision:state.revision};
+  if(report.review_status && !evaluateReview(report).passed) {
+    const revisions=sourceRevisions(state,'review');
+    const issues=report.issues.filter(issue=>!hasCurrentIssueVerification(state.issue_registry?.[issue.issue_id],revisions));
+    const isBlocker=issue=>['CRITICAL','MAJOR'].includes(issue.severity) && issue.status!=='VERIFIED';
+    if(state.review_policy==='isolated_v1' && report.issues.some(isBlocker) && !issues.some(isBlocker)) {
+      return {action:'independent_review',stage:'review',role:'reviewer',input_revisions:revisions,expectedRevision:state.revision,
+        instructions:'同版阻塞问题已完成复核。调用 independent_review 更新一次最终审核结论，文本请求按实际用量计费。'};
+    }
+    return {action:'repair',stage:'review',role:'director',issues,expectedRevision:state.revision};
+  }
   return {action:'compile',...projectContext(state),expectedRevision:state.revision};
 }
 export function validateCurrent(state: any) {
