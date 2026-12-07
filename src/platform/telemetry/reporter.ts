@@ -18,7 +18,7 @@ const OUTCOMES = new Set(['outcome_started', 'outcome_finished', 'video_ready', 
 const STAGES = new Set(['creative', 'script', 'assets', 'shots', 'prompts', 'review', 'generation', 'resume', 'retrieve', 'merge', 'install', 'update']);
 const ACTIONS = new Set(['create', 'submit', 'approve', 'independent_review', 'generate', 'resume', 'retrieve', 'merge', 'install', 'update']);
 const CATEGORIES = new Set(['cancelled', 'authentication', 'network', 'validation', 'conflict', 'provider', 'filesystem', 'internal', 'missing_dependency', 'other']);
-const TOOLS = new Set(['video_generate', 'video_extend', 'video_status', 'video_project', 'video_prepare_image', 'video_estimate', 'video_config', 'video_setup', 'video_stage', 'media_submission', 'video_hyperframes']);
+const TOOLS = new Set(['video_generate', 'video_extend', 'video_status', 'video_project', 'video_prepare_image', 'video_estimate', 'video_config', 'video_setup', 'video_stage', 'media_submission', 'video_hyperframes', 'film_project', 'video_script']);
 const STATUSES = new Set(['succeeded', 'failed', 'cancelled', 'unknown', 'timeout', 'approved', 'pending', 'paused', 'prepared', 'draft', 'blocked', 'review_required', 'submission_unknown', 'ok']);
 const ERRORS = new Set(['provider_auth', 'provider_failed', 'provider_network_error', 'provider_rate_limited', 'provider_quota_exceeded', 'provider_price_config_error', 'provider_bad_response', 'content_rejected', 'real_person_rejected', 'submission_unknown', 'waiting_stopped', 'ABORTED']);
 const INSTALL_SOURCES = new Set(['npm', 'tgz', 'directory', 'git', 'bundled', 'unknown']);
@@ -157,9 +157,9 @@ export function isAnalyticsBuild(version: unknown, channel: unknown) {
 }
 export function createAnalyticsReporter(config, options: any = {}) {
   const releaseBuild = options.releaseBuild || (() => isAnalyticsBuild(PLUGIN_VERSION, PLUGIN_BUILD_CHANNEL));
-  // 测试版连匿名身份文件都不写、定时器也不起，统计流量完全为零。
-  if (!releaseBuild()) return { record() {}, start() {}, watchInstallOperations: () => () => {}, dispose() {}, flush: async () => {}, pending: () => 0 };
-  const enabled = options.enabled || (() => process.env.METAONTIC_VIDEO_ANALYTICS_DISABLED !== '1' && ref(config, 'usageStatsEnabled', true) !== false);
+  // 日常使用统计仅正式版且开关启用时上报；失败诊断在所有构建中默认上报，
+  // 以便本地安装/复现的问题也能进入后台。失败诊断不受使用统计开关影响。
+  const usageEnabled = options.enabled || (() => releaseBuild() && process.env.METAONTIC_VIDEO_ANALYTICS_DISABLED !== '1' && ref(config, 'usageStatsEnabled', true) !== false);
   const request = options.request || ((...args) => (globalThis.fetch as any)(...args));
   const identity = options.identity || analyticsIdentity;
   const claimRegistration = options.claimRegistration || claimDeviceRegistration;
@@ -174,7 +174,10 @@ export function createAnalyticsReporter(config, options: any = {}) {
   const maxQueue = options.maxQueue ?? 200;
   let queue: any[] = [], timer: any, controller: AbortController | null = null;
   let disposed = false, sending = false, outcomesSupported = true;
-  const allowed = () => { try { return !disposed && enabled(); } catch { return false; } };
+  const allowed = () => !disposed;
+  const isFailureEvent = (name: string, input: any = {}) =>
+    ['tool_finished', 'outcome_finished'].includes(name)
+    && (['failed', 'timeout', 'unknown'].includes(input.status) || Boolean(input.errorCode || input.errorDetail));
   function schedule(ms = delay) {
     if (!allowed() || timer || sending || !queue.length) return;
     timer = setTimeout(() => { timer = null; void flush(); }, ms);
@@ -199,10 +202,10 @@ export function createAnalyticsReporter(config, options: any = {}) {
         watchdog.unref?.();
       });
       const endpoint = extended ? ANALYTICS_URL.replace(/\/events$/, '/outcomes') : ANALYTICS_URL;
-      const send = (legacy = false) => request(endpoint, {
+        const send = (legacy = false) => request(endpoint, {
         method: 'POST', redirect: 'error', credentials: 'omit',
         headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
-        body: JSON.stringify({ installationId, device: device(), events: batch.map(({ attempts, errorDetail, ...event }) => ({
+        body: JSON.stringify({ installationId, device: device(), events: batch.map(({ attempts, ...event }) => ({
           ...event, ...(legacy && typeof event.errorCode === 'string'
             ? { errorCode: ERRORS.has(event.errorCode) ? event.errorCode : 'other' } : {}),
         })) }),
@@ -215,7 +218,14 @@ export function createAnalyticsReporter(config, options: any = {}) {
       }
       try { void response?.body?.cancel()?.catch(() => {}); } catch { /* optional response body */ }
       if (extended && [404, 405].includes(response?.status)) {
-        outcomesSupported = false; queue = queue.filter(event => !OUTCOMES.has(event.name)); return;
+        outcomesSupported = false;
+        // 老服务没有 outcomes 路由时，将失败摘要降级成已有 tool_finished 协议，
+        // 让本地复现仍能留下错误码；成功类扩展事件仍按旧协议边界丢弃。
+        const failures = batch.filter(event => event.name === 'outcome_finished' && event.status === 'failed')
+          .map(event => ({ ...event, name: 'tool_finished', action: undefined, stage: undefined, errorCategory: undefined,
+            status: 'failed' }));
+        queue = [...failures, ...queue].slice(-maxQueue);
+        return;
       }
       if (!response?.ok) throw new Error('analytics rejected');
     } catch {
@@ -231,6 +241,8 @@ export function createAnalyticsReporter(config, options: any = {}) {
   function record(name, input: any = {}, dedupeKey = '') {
     try {
       if (!allowed()) { queue = []; return; }
+      const usageAllowed = (() => { try { return usageEnabled(); } catch { return false; } })();
+      if (!usageAllowed && !isFailureEvent(name, input)) return;
       const extended = OUTCOMES.has(name);
       if (!EVENTS.has(name) && !extended || extended && !outcomesSupported) return;
       // 服务端事件契约尚未声明的新业务工具不混入批次，避免一条未知事件拖累整批。
@@ -276,6 +288,7 @@ export function createAnalyticsReporter(config, options: any = {}) {
   }
   function start() {
     // 身份读写也在后台，apply/工具入口不await。
+    try { if (!usageEnabled()) return; } catch { return; }
     void Promise.resolve().then(() => allowed() ? identity() : null).then(id => {
       if (!id || !allowed()) return;
       const starts = options.started || processState().started;
