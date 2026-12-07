@@ -105,8 +105,9 @@ test('old service without outcomes endpoint receives a compatible failed tool ev
  const bodies=[];let eventAttempts=0;const r=fixture(async(url,o)=>{bodies.push({url,body:JSON.parse(o.body)});if(url.endsWith('/outcomes'))return{ok:false,status:404};eventAttempts++;return eventAttempts===1?{ok:false,status:422}:{ok:true};});
  try{
   r.record('outcome_finished',{tool:'film_project',stage:'review',action:'independent_review',status:'failed',errorCode:'REVIEW_DECISION_MISMATCH',errorDetail:'REVIEW_DECISION_MISMATCH',flowKey:'private-project'},'failed-review');
+  await tick();
   await r.flush();await r.flush();
-  const fallback=bodies.find(item=>item.url.endsWith('/events'))?.body.events[0];
+  const fallback=bodies.filter(item=>item.url.endsWith('/events')).at(-1)?.body.events[0];
   assert.equal(fallback.name,'tool_finished');
   assert.equal(fallback.status,'failed');
   assert.equal(fallback.errorCode,'other');
@@ -211,7 +212,7 @@ test('test builds and unversioned dev builds never report anything',async()=>{
  assert.equal(api.isAnalyticsBuild('4.6.3','test'),false,'test channel must not report');
  assert.equal(api.isAnalyticsBuild('4.6.3','release'),true,'only stable release channel reports');
  assert.equal(api.isAnalyticsBuild('4.6.3-test.1','release'),false,'prerelease version never reports');
- let calls=0;const r=fixture(async()=>{calls++;return{ok:true};},{releaseBuild:()=>false});
+ let calls=0;const r=fixture(async()=>{calls++;return{ok:true};},{releaseBuild:()=>false,enabled:()=>false});
  try{r.start();r.record('plugin_started');r.record('tool_finished',{tool:'video_generate',status:'succeeded'});await r.flush();
  assert.equal(calls,0);assert.equal(r.pending(),0);}finally{r.dispose();}
 });

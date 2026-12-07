@@ -70,11 +70,11 @@ test('超预算任务返回缩小范围指引，不把巨大正文塞回输出',
 const checks=()=>api.GLOBAL_CHECKS.map(id=>({id,status:'PASS',evidence:[{scene_id:'s1',reason:'前章铺垫'},{scene_id:'s2',reason:'后章回收'}]}));
 const globalState={artifacts:{script:{revision:2,data:{scenes:[{scene_id:'s1',chapter_id:'c1'},{scene_id:'s2',chapter_id:'c2'}]}}},issue_registry:{}};
 test('全片审核要求跨章证据，各章通过也不能绕过全片问题',()=>{
- const combined={issues:[],review_status:'PASS',delivery_allowed:true};
+ const combined={issues:[],review_status:'PASS',delivery_allowed:true,passed:true,scores:Object.fromEntries(['requirement_fidelity','narrative_quality','character_consistency','scene_consistency','cinematic_quality','temporal_consistency','prompt_executability','structural_completeness'].map(key=>[key,90]))};
  const global={status:'PASS',checks:checks()};
  assert.equal(api.applyGlobalReview(combined,global,globalState).delivery_allowed,true);
- global.checks[0].status='CONCERN';global.status='REVISE_REQUIRED';
- const blocked=api.applyGlobalReview(combined,global,globalState);assert.equal(blocked.delivery_allowed,false);assert.equal(blocked.blocking_issue_count,1);assert.equal(blocked.issues[0].severity,'MAJOR');
+ global.checks[0].status='CONCERN';
+ const blocked=api.applyGlobalReview(combined,global,globalState);assert.equal(blocked.delivery_allowed,false);assert.equal(blocked.passed,false);assert.equal(blocked.global_review.status,'REVISE_REQUIRED');assert.equal(blocked.blocking_issue_count,1);assert.equal(blocked.issues[0].severity,'MAJOR');
  global.checks[0].evidence=[{scene_id:'s1',reason:'只看前章'}];assert.throws(()=>api.applyGlobalReview(combined,global,globalState),/GLOBAL_REVIEW_CROSS_CHAPTER_REQUIRED/);
  assert.deepEqual(combined.issues,[]);
 });

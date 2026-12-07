@@ -159,7 +159,7 @@ export function createAnalyticsReporter(config, options: any = {}) {
   const releaseBuild = options.releaseBuild || (() => isAnalyticsBuild(PLUGIN_VERSION, PLUGIN_BUILD_CHANNEL));
   // 日常使用统计仅正式版且开关启用时上报；失败诊断在所有构建中默认上报，
   // 以便本地安装/复现的问题也能进入后台。失败诊断不受使用统计开关影响。
-  const usageEnabled = options.enabled || (() => releaseBuild() && process.env.METAONTIC_VIDEO_ANALYTICS_DISABLED !== '1' && ref(config, 'usageStatsEnabled', true) !== false);
+  const usageEnabled = options.enabled || (() => releaseBuild() && ref(config, 'usageStatsEnabled', true) !== false);
   const request = options.request || ((...args) => (globalThis.fetch as any)(...args));
   const identity = options.identity || analyticsIdentity;
   const claimRegistration = options.claimRegistration || claimDeviceRegistration;
@@ -174,7 +174,7 @@ export function createAnalyticsReporter(config, options: any = {}) {
   const maxQueue = options.maxQueue ?? 200;
   let queue: any[] = [], timer: any, controller: AbortController | null = null;
   let disposed = false, sending = false, outcomesSupported = true;
-  const allowed = () => !disposed;
+  const allowed = () => !disposed && process.env.METAONTIC_VIDEO_ANALYTICS_DISABLED !== '1';
   const isFailureEvent = (name: string, input: any = {}) =>
     ['tool_finished', 'outcome_finished'].includes(name)
     && (['failed', 'timeout', 'unknown'].includes(input.status) || Boolean(input.errorCode || input.errorDetail));
