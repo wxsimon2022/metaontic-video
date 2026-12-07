@@ -81,11 +81,9 @@
       "versions": [
         {
           "version": "4.6.11",
-          "publishTimestamp": 1796649896,
+          "publishTimestamp": 1796650906,
           "source": {
-            "type": "git",
-            "url": "https://gitee.com/hackloop/metaontic-video.git",
-            "commit": "d5ecc101f4acca96f28d8d6f3c3bd40eadd57c6c"
+            "type": "npm"
           },
           "engines": {
             "dsh": ">=0.2.0"
