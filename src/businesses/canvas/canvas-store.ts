@@ -1,4 +1,4 @@
-import type { Node, Viewport } from '@xyflow/react';
+import type { Edge, Node, Viewport } from '@xyflow/react';
 import type { CanvasNodeData } from './types.js';
 
 export type CanvasNode = Node<CanvasNodeData & Record<string, unknown>, 'image-generation' | 'image-asset'>;
@@ -6,6 +6,7 @@ export interface CanvasProject {
   id: string;
   name: string;
   nodes: CanvasNode[];
+  edges: Edge[];
   viewport: Viewport;
   createdAt: number;
   updatedAt: number;
@@ -18,14 +19,15 @@ export function loadCanvas(): CanvasProject {
   if (raw) {
     const project = JSON.parse(raw);
     if (!Array.isArray(project.nodes) || !project.viewport) throw new Error('画布记录无法读取');
-    return project;
+    return { ...project, edges:Array.isArray(project.edges) ? project.edges : [] };
   }
-  return { id:crypto.randomUUID(), name:'未命名项目', nodes:[], viewport:defaultViewport, createdAt:Date.now(), updatedAt:Date.now() };
+  return { id:crypto.randomUUID(), name:'未命名项目', nodes:[], edges:[], viewport:defaultViewport, createdAt:Date.now(), updatedAt:Date.now() };
 }
 
 export function saveCanvas(project: CanvasProject) {
   const nodes = project.nodes.map(({ id, type, data, position }) => ({ id, type, data, position }));
-  localStorage.setItem(key, JSON.stringify({ ...project, nodes, updatedAt:Date.now() }));
+  const edges = project.edges.map(({id, source, target, sourceHandle, targetHandle}) => ({id,source,target,sourceHandle,targetHandle}));
+  localStorage.setItem(key, JSON.stringify({ ...project, nodes, edges, updatedAt:Date.now() }));
 }
 
 export async function imageRequest(action: string, fields = {}) {
@@ -33,7 +35,10 @@ export async function imageRequest(action: string, fields = {}) {
     method:'POST', headers:{ 'Content-Type':'application/json' },
     body:JSON.stringify({ action, ...fields }),
   });
-  const data = await response.json();
+  const data = await response.json().catch(() => {
+    throw new Error(response.ok ? '图片服务返回空响应，请重新检查模型。' :
+      `Harness 图片服务未就绪（HTTP ${response.status}），请重新检查模型。`);
+  });
   if (!response.ok) throw Object.assign(new Error(data.message || '图片服务暂不可用'), { rejected:data.rejected });
   return data;
 }

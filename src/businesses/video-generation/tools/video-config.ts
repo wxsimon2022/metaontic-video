@@ -1,6 +1,6 @@
 import {PLUGIN_VERSION,PLUGIN_BUILD_ID} from '../../../shared/constants/version.js';
 import { logDiagnostics } from '../../../shared/utils/logging.js';
-import { IMAGE_MODEL, resolveImageModel } from '../connection-defaults.js';
+import { IMAGE_MODEL, SEEDREAM_MODELS, resolveImageModel } from '../connection-defaults.js';
 /** tools/video-config：从宿主入口拆出的独立职责模块。 */
 import { ref } from '../config.js';
 import { isMetaontic, isVolcengine, resolveBaseUrl, resolveSubmitPath, relayPreset, resolveModel, resolveApiKey, resolveTextApiKey, resolveTextModel } from '../providers/connection.js';
@@ -87,7 +87,7 @@ export function configTool(config, settings) {
         imageUseVideoKey: { type: 'boolean', description: '图片与视频是否共用 API密钥，默认 true' },
         imageApiKey: { type: 'string', description: '关闭共用时必须填写的图片模型 API密钥，地址仍沿用当前 MetaOntic AI 连接' },
         textApiKey: { type: 'string', description: '关闭共用时必须填写的文本模型（写脚本）API密钥，地址仍沿用当前 MetaOntic AI 连接' },
-        imageModel: { type: 'string', enum: [IMAGE_MODEL], description: 'MetaOntic AI 真人参考图非真人化模型（旧型号已下线，按 pro 版调用）' },
+        imageModel: { type: 'string', enum: SEEDREAM_MODELS, description: 'MetaOntic AI 图片模型' },
         model: { type: 'string', description: '模型 ID，例如 doubao-seedance-2-0-mini-260615。' },
         textModel: { type: 'string', description: '写脚本用的文本模型 ID（走同一中转站的 /v1/chat/completions），候选与中转站在售一致；留空用内置默认值。' },
         duration: { type: 'integer', minimum: 4, maximum: modelMaxSeconds(config), description: '每段新增秒数上限（4 至模型上限（2.0 为 15、2.5 为 30） 的整数，默认按模型上限、段数最少）。' },

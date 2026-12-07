@@ -10,16 +10,34 @@ export interface ImageConfig {
   model: string;
   reference?: ImageRef;
 }
+export interface ImageVersion {
+  image: ImageRef;
+  config: ImageConfig;
+  id?: string;
+  taskId?: string;
+  completedAt?: string;
+  billing?: 'channel';
+}
 export interface CanvasRun {
   id: string;
   state: 'running' | 'complete' | 'failed' | 'unknown';
   taskId?: string;
   message?: string;
   image?: ImageRef;
+  completedAt?: string;
 }
 export interface CanvasNodeData {
   config?: ImageConfig;
   asset?: ImageRef;
-  results?: { image: ImageRef; config: ImageConfig }[];
+  results?: ImageVersion[];
+  displayVersion?: string;
   pending?: { id: string; config: ImageConfig; run?: CanvasRun };
+}
+
+export function versionKey(version: ImageVersion) {
+  return version.id || version.image.runId || version.image.url;
+}
+
+export function displayedVersion(data: CanvasNodeData) {
+  return data.results?.find(version => versionKey(version) === data.displayVersion) || data.results?.[0];
 }

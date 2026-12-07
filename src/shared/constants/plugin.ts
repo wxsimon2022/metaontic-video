@@ -76,6 +76,7 @@ export const VIDEO_MODEL_OPTIONS = [
   'doubao-seedance-2-0-fast-260128',
 ];
 export const IMAGE_MODEL = 'doubao-seedream-5-0-pro-260628';
+export const SEEDREAM_MODELS = [IMAGE_MODEL, 'doubao-seedream-5-5-261028'];
 export const RETIRED_IMAGE_MODELS = ['doubao-seedream-5-0-260128'];
 // MetaOntic AI 当前公开的文本候选；验证连接后再合并 API Key 实际可用的完整清单。
 export const TEXT_MODELS = ['deepseek v4.1 flash', 'deepseekv4pro', 'GLM5.3flash', 'GLMv5.2', 'GLM-5.3'];

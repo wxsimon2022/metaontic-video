@@ -6,6 +6,7 @@ const source = sourceOf('businesses/video-generation/tools/video-config');
 function harness() {
   const c = vm.createContext({
     SERVICE_MODE_AVAILABLE: true, VOLCENGINE_MODE_AVAILABLE: false,
+    SEEDREAM_MODELS:['doubao-seedream-5-0-pro-260628','doubao-seedream-5-5-261028'],
     IMAGE_MODEL: 'doubao-seedream-5-0-pro-260628',
     CONFIG_FIELDS: ['connectionMode', 'apiKey', 'baseUrl'],
     ref: (config, key, fallback) => config[key] ?? fallback,

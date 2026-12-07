@@ -1,6 +1,7 @@
 /** 保存端与运行端共用的非敏感连接默认值：具体写死值统一放在 src/shared/constants/plugin.ts。 */
 import {
   IMAGE_MODEL,
+  SEEDREAM_MODELS,
   RELAY,
   RETIRED_IMAGE_MODELS,
   RETIRED_TEXT_MODELS,
@@ -10,7 +11,7 @@ import {
   VOLCENGINE,
 } from '../../shared/constants/plugin.js';
 
-export { IMAGE_MODEL, RETIRED_IMAGE_MODELS, RETIRED_TEXT_MODELS, TEXT_MODEL, TEXT_MODELS };
+export { IMAGE_MODEL, SEEDREAM_MODELS, RETIRED_IMAGE_MODELS, RETIRED_TEXT_MODELS, TEXT_MODEL, TEXT_MODELS };
 
 export const METAONTIC_BASE_URL = RELAY.baseUrl;
 
@@ -24,7 +25,7 @@ export const METAONTIC_BASE_URL = RELAY.baseUrl;
 export const VOLCENGINE_MODE_AVAILABLE = VOLCENGINE.modeAvailable;
 
 /**
- * 图片（Seedream）模型：5.0 的旧型号已下线，当前只在售 pro 版（见 hardcoded-config）。
+ * 图片（Seedream）模型：5.0 的旧型号已下线，读入旧配置时迁移到 5.0 Pro。
  *
  * 旧配置里存着下线型号时，读取（保存端与运行端）就归一到在售型号：下线型号上游不再接受，
  * 保持原值只会让图片任务直接失败。归一只改生效值，不写回磁盘，用户不动它也不会丢配置。

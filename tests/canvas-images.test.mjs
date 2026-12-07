@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { build } from 'esbuild';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -15,12 +16,24 @@ test('canvas uses confirmed, immutable Seedream requests and recovers real task 
   const { registerCanvasImages } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
   const live = { connectionMode:'metaontic', baseUrl:'https://seedream.invalid', metaonticApiKey:'mock-key' };
   let handler;
-  const ctx = { get:() => ({ fetch:{ register:route => { handler=route.fetch; return () => {}; } } }) };
+  const ctx = { inject: (services, activate) => {
+    assert.deepEqual(services, ['webServer']);
+    return activate({ webServer:{ register:route => {
+      assert.equal(route.path, '/metaontic-video/canvas-image');
+      handler=route.handler;
+      return () => {};
+    } } });
+  } };
   const dispose = registerCanvasImages(ctx,live);
   const posts = [];
   let providerFailure = false;
+  let allowNewModel = true;
   globalThis.fetch = async (url, options) => {
     assert.ok(url.startsWith('https://seedream.invalid/'));
+    if (url.endsWith('/models')) return Response.json({data:[
+      {id:'doubao-seedream-5-0-pro-260628'},
+      ...(allowNewModel ? [{id:'doubao-seedream-5-5-261028'}] : []),
+    ]});
     if (url.endsWith('/doubao')) {
       posts.push({body:JSON.parse(options.body), key:options.headers.Authorization});
       if (providerFailure) throw new Error('mock disconnect after submission');
@@ -30,9 +43,13 @@ test('canvas uses confirmed, immutable Seedream requests and recovers real task 
     return Response.json({status:'SUCCESS'});
   };
   const call = async (action, fields = {}, headers = {}) => {
-    const response = await handler(new Request('https://host.invalid', {method:'POST',
-      headers:{'Content-Type':'application/json',...headers}, body:JSON.stringify({action,...fields})}));
-    return { status:response.status, ...(await response.json()) };
+    const req = Readable.from([Buffer.from(JSON.stringify({action,...fields}))]);
+    req.method = 'POST';
+    req.headers = {host:'host.invalid','content-type':'application/json',...headers};
+    let data;
+    const res = { setHeader() {}, end(body) { data = JSON.parse(body); } };
+    await handler(req,res);
+    return {status:res.statusCode,...data};
   };
   async function state(id, expected) {
     for (let count=0; count<150; count++) {
@@ -43,7 +60,9 @@ test('canvas uses confirmed, immutable Seedream requests and recovers real task 
     assert.fail('Expected task state: ' + expected);
   }
   try {
-    const { model } = await call('models');
+    const { model, models } = await call('models');
+    const newer = 'doubao-seedream-5-5-261028';
+    assert.deepEqual(models,[model,newer]);
     assert.ok(model);
     assert.equal((await call('models',{}, {origin:'dsh-app://app','sec-fetch-site':'cross-site'})).model, model);
     assert.equal((await call('models',{}, {origin:'https://other.invalid','sec-fetch-site':'cross-site'})).status,403);
@@ -62,14 +81,20 @@ test('canvas uses confirmed, immutable Seedream requests and recovers real task 
     assert.equal(posts.length,1);
     assert.equal(posts[0].key,'Bearer mock-key');
     assert.deepEqual(posts[0].body,{model,prompt:'A square forest scene',size:'2048x2048',n:1,response_format:'url',watermark:false});
-    const next = await call('prepare',{config:{model,prompt:'Add soft light',reference:complete.image}});
+    const next = await call('prepare',{config:{model:newer,prompt:'Add soft light',reference:complete.image}});
     providerFailure = true;
     await call('submit',{id:next.id,confirmed:true});
     assert.match((await state(next.id,'unknown')).message,/media_submission/);
+    assert.equal(posts[1].body.model,newer);
     assert.deepEqual(posts[1].body.image,[complete.image.url]);
     assert.equal((await call('resume',{id:next.id})).state,'unknown');
     assert.equal(posts.length,2);
     assert.equal((await call('status',{id:offer.id})).state,'complete');
+    allowNewModel = false;
+    assert.deepEqual((await call('models',{refresh:true})).models,[model]);
+    const forbidden = await call('prepare',{config:{model:newer,prompt:'Unavailable'}});
+    assert.equal(forbidden.status,403);
+    assert.equal(posts.length,2);
   } finally {
     dispose(); globalThis.fetch = originalFetch;
     if (oldHome === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = oldHome;

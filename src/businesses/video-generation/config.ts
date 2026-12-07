@@ -1,3 +1,4 @@
+import { IMAGE_MODEL, RETIRED_IMAGE_MODELS, SEEDREAM_MODELS } from '../../shared/constants/plugin.js';
 export { ref } from '../../platform/settings/value.js';
 export { PLUGIN_VERSION } from '../../shared/constants/version.js';
 import { METAONTIC_BASE_URL } from './connection-defaults.js';
@@ -37,7 +38,7 @@ export const videoConfigFields = {
   textApiKey: z.string().default('').description('不共用时填写的文本模型 API密钥').volatile(),
   // 图片模型：doubao-seedream-5-0-260128 已下线，默认改用在售的 pro 版；旧型号仍允许写入校验，
   // 读取时由 connection-defaults 的 resolveImageModel 归一到在售型号。
-  imageModel: z.union(['doubao-seedream-5-0-pro-260628', 'doubao-seedream-5-0-260128']).default('doubao-seedream-5-0-pro-260628').description('A/B 真人参考图非真人化使用的图片模型（旧型号已下线，按 pro 版调用）').volatile(),
+  imageModel: z.union([...SEEDREAM_MODELS, ...RETIRED_IMAGE_MODELS]).default(IMAGE_MODEL).description('MetaOntic AI 图片模型').volatile(),
   // 文本模型：候选与中转站在售一致（deepseek v4.1 flash / deepseekv4pro），旧默认值已下线，
   // 读取时由 connection-defaults 的 normalizeTextModel 归一到当前默认。
   textModel: z.string()

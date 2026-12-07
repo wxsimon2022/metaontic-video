@@ -4,9 +4,7 @@ import { ref } from '../config.js';
 import { assertConfigured, resolveApiKey, isVolcengine, imageConfig } from '../providers/connection.js';
 import { resolveImageInput } from '../media/references.js';
 import { generateSeedreamImage } from '../providers/seedream.js';
-import { IMAGE_MODEL } from '../connection-defaults.js';
-
-const IMAGE_MODELS = [IMAGE_MODEL];
+import { IMAGE_MODEL, SEEDREAM_MODELS } from '../connection-defaults.js';
 
 export function prepareImageTool(liveConfig, progress: Parameters<typeof generateSeedreamImage>[4] = {}) {
   return {
@@ -36,8 +34,8 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
       const taskProgress=progress;
       if (isVolcengine(config)) throw new Error('角色图生成与参考图处理目前支持MetaOntic AI接入；火山直连暂不提供此图片通道，可使用已准备好的角色参考图。');
       assertConfigured(config, resolveApiKey(config));
-      const model = String(ref(config, 'imageModel', IMAGE_MODELS[0]));
-      if (!IMAGE_MODELS.includes(model)) throw new Error('请选择受支持的 Seedream 图片模型。');
+      const model = String(ref(config, 'imageModel', IMAGE_MODEL));
+      if (!SEEDREAM_MODELS.includes(model)) throw new Error('请选择受支持的 Seedream 图片模型。');
       if (args?.taskId !== undefined && !String(args.taskId).trim()) throw new Error('图片 taskId 不能为空白。');
       if (args?.taskId) {
         const result = await generateSeedreamImage(config, undefined, exec?.signal, String(args.taskId).trim(), taskProgress);

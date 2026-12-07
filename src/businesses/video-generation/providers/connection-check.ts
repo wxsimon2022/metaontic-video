@@ -1,5 +1,5 @@
 import { imageConfig, textConfig, snapshotConfig, resolveApiKey, resolveBaseUrl, resolveModel, resolveTextModel, resolveQueryPath, isVolcengine } from './connection.js';
-import { isTextModelCandidate } from '../connection-defaults.js';
+import { SEEDREAM_MODELS, isTextModelCandidate } from '../connection-defaults.js';
 export const CONNECTION_CHECK_TIMEOUT_MS=12000;
 /** 只读诊断。仅读取已保存配置，绝不提交模型任务或返回上游错误/密钥。 */
 export async function checkConnections(liveConfig:any,options:any={}) {
@@ -49,7 +49,7 @@ export async function checkConnections(liveConfig:any,options:any={}) {
     })());
     return cache.get(identity)!;
   };
-  const targets=isVolcengine(config)?['video']:['video','image','text'];
+  const targets=options.imageOnly ? ['image'] : isVolcengine(config)?['video']:['video','image','text'];
   const checks=await Promise.all(targets.map(async target=>{
     let cfg:any;
     try{cfg=target==='image'?imageConfig(config):target==='text'?textConfig(config):config;}
@@ -58,7 +58,8 @@ export async function checkConnections(liveConfig:any,options:any={}) {
     const result=await probe(cfg);
     const {ids,...safe}=result;
     const currentModelAvailable=Boolean(ids&&ids.has(model)&&(target!=='text'||isTextModelCandidate(model)));
-    const availableModels=target==='text'&&ids?[...ids].filter(isTextModelCandidate).sort():undefined;
+    const availableModels=ids && target==='text' ? [...ids].filter(isTextModelCandidate).sort()
+      : ids && target==='image' ? SEEDREAM_MODELS.filter(id=>ids.has(id)) : undefined;
     return {target,model,...safe,...(ids&&!currentModelAvailable?{code:'model_not_listed',level:'warning'}:{}),
       ...(availableModels?{availableModels}: {})};
   }));

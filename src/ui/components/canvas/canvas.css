@@ -75,3 +75,47 @@
 .mov-canvas-overlay .mov-canvas-large { display:block; max-width:min(80vw,100%); max-height:65vh; object-fit:contain; }
 .mov-canvas-overlay footer { margin-top:12px; justify-content:flex-end; }
 .mov-canvas-picker { display:grid; grid-template-columns:repeat(3,minmax(70px,125px)); gap:6px; margin-bottom:10px; }
+.mov-canvas-picker button { min-width:0; text-align:left; }
+.mov-canvas-picker img { display:block; width:100%; height:76px; object-fit:contain; }
+.mov-canvas-picker span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+.mov-canvas input:not([type=file]),.mov-canvas textarea { -webkit-user-select:text; user-select:text; }
+.mov-canvas-media { width:100%; min-height:42px; display:grid; place-items:center; position:relative; }
+.mov-canvas-media > [role=status] { padding:8px; color:var(--canvas-muted); }
+.mov-canvas-media img { display:block; width:100%; height:auto; max-height:300px; object-fit:contain; }
+.mov-canvas-media:has([role=status]) img { position:absolute; visibility:hidden; }
+.mov-canvas-media-dialog { border:1px solid var(--canvas-border); background:var(--canvas-node); color:var(--canvas-text);
+  border-radius:12px; padding:12px; width:min(86vw,950px); max-height:87vh; }
+.mov-canvas-media-dialog::backdrop { background:var(--canvas-overlay); }
+.mov-canvas-media-dialog[data-expanded=true] { width:100vw; height:100vh; max-width:none; max-height:none; margin:0; border-radius:0; }
+.mov-canvas-media-dialog footer { justify-content:flex-end; padding-top:8px; }
+.mov-canvas-media-dialog .mov-canvas-media img { max-height:72vh; }
+.mov-canvas-media-dialog[data-expanded=true] .mov-canvas-media img { max-height:calc(100vh - 70px); }
+.mov-canvas-references { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.mov-canvas-ref { flex-basis:100%; min-width:0; }
+.mov-canvas-ref > div { flex:1; min-width:0; }
+.mov-canvas-ref strong,.mov-canvas-ref small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mov-canvas-ref small { color:var(--canvas-muted); }
+.mov-canvas-ref .mov-canvas-media { width:40px; min-height:30px; }
+.mov-canvas-ref .mov-canvas-media > [role=status] { font-size:9px; padding:0; }
+.mov-canvas-history,.mov-canvas-parameters { border:1px solid var(--canvas-border); border-radius:7px; padding:5px 8px; }
+.mov-canvas-history select { width:100%; margin-top:6px; }
+.mov-canvas-history dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 8px; }
+.mov-canvas-history dt { color:var(--canvas-muted); }
+.mov-canvas-history dd { margin:0; overflow-wrap:anywhere; white-space:pre-wrap; }
+.mov-canvas-card:hover,.mov-canvas-card:focus-within { border-color:var(--wb-line-strong); }
+.mov-canvas .react-flow__handle { background:var(--canvas-node); border:2px solid var(--canvas-brand); width:11px; height:11px; }
+.mov-canvas .react-flow__handle:where(.valid,.connectingto) { background:var(--canvas-brand); }
+.mov-canvas .react-flow__edge-path { stroke:var(--wb-faint); stroke-width:1.5; }
+.mov-canvas .react-flow__edge.selected .react-flow__edge-path,
+.mov-canvas .react-flow__connection-path { stroke:var(--canvas-brand); stroke-width:2; }
+.mov-canvas .react-flow__node.dragging .mov-canvas-card { box-shadow:var(--wb-card-shadow); }
+
+.mov-canvas-card .mov-canvas-preview { height:188px; }
+.mov-canvas-card .mov-canvas-preview img { max-height:186px; }
+.mov-canvas-history { position:relative; }
+.mov-canvas-history-body { position:absolute; z-index:2; inset:auto -1px 100%; background:var(--canvas-node);
+  border:1px solid var(--canvas-border); border-radius:8px; padding:8px; max-height:245px; overflow:auto; box-shadow:var(--wb-card-shadow); }
+.mov-canvas-parameters { position:relative; }
+.mov-canvas-parameters > div { position:absolute; bottom:100%; right:0; padding:8px;
+  background:var(--canvas-node); border:1px solid var(--canvas-border); border-radius:8px; white-space:nowrap; }

@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { dshHome } from '../../shared/paths/index.js';
-import { DATA_DIR } from '../../shared/constants/plugin.js';
-import { IMAGE_MODEL } from '../video-generation/connection-defaults.js';
+import { DATA_DIR, SEEDREAM_MODELS } from '../../shared/constants/plugin.js';
 import { assertConfigured, imageConfig, isVolcengine, resolveApiKey, resolveBaseUrl } from '../video-generation/providers/connection.js';
+import { checkConnections } from '../video-generation/providers/connection-check.js';
 import { generateSeedreamImage } from '../video-generation/providers/seedream.js';
 import { submissionIdentity, submissionRecordId, readSubmission } from '../video-generation/providers/submissions.js';
 import { findLibraryUpload, resolveAssetWorkspace } from '../video-generation/assets/storage.js';
@@ -16,8 +16,48 @@ const route = '/metaontic-video/canvas-image';
 const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
 
 export function registerCanvasImages(ctx, liveConfig) {
-  const router = ctx.get?.('connection')?.fetch;
-  if (!router?.register) return;
+  return ctx.inject(['webServer'], scope => {
+    if (typeof scope.webServer?.register !== 'function') return;
+    const service = createCanvasImageService(scope, liveConfig);
+    const dispose = scope.webServer.register({
+      kind:'exact', path:route,
+      async handler(req, res) {
+        let response: Response;
+        try {
+          if (req.method !== 'POST') {
+            response = Response.json({ message:'图片服务需要 POST 请求。' }, { status:405 });
+          } else {
+            const chunks: Buffer[] = [];
+            let size = 0;
+            for await (const chunk of req) {
+              const bytes = Buffer.from(chunk);
+              size += bytes.length;
+              if (size > 60000) break;
+              chunks.push(bytes);
+            }
+            if (size > 60000) {
+              response = Response.json({ message:'图片请求内容过长。' }, { status:413 });
+            } else {
+              const protocol = req.socket?.encrypted ? 'https:' : 'http:';
+              response = await service.fetch(new Request(new URL(route, protocol + '//' + req.headers.host), {
+                method:'POST', headers:req.headers, body:Buffer.concat(chunks).toString('utf8'),
+              }));
+            }
+          }
+        } catch {
+          response = Response.json({ message:'Harness 图片服务请求无法读取。' }, { status:400 });
+        }
+        res.statusCode = response.status;
+        res.setHeader('content-type', 'application/json; charset=utf-8');
+        res.setHeader('cache-control', 'no-store');
+        res.end(await response.text());
+      },
+    });
+    return () => { service.dispose(); dispose?.(); };
+  });
+}
+
+function createCanvasImageService(ctx, liveConfig) {
   const root = path.join(dshHome(), 'state', DATA_DIR, 'canvas-images');
   const file = (id: string) => path.join(root, id + '.json');
   const load = async (id: string): Promise<Record> => JSON.parse(await readFile(file(id), 'utf8'));
@@ -28,8 +68,19 @@ export function registerCanvasImages(ctx, liveConfig) {
     const config = imageConfig(liveConfig);
     if (isVolcengine(config)) throw new Error('请在插件设置中切换到 MetaOntic AI 图片接入。');
     assertConfigured(config, resolveApiKey(config));
-    if (config.imageModel !== IMAGE_MODEL) throw new Error('请在插件设置中选择 Seedream 5.0 Pro 图片模型。');
+    if (!SEEDREAM_MODELS.includes(config.imageModel)) throw new Error('请在插件设置中选择 Seedream 5.0 Pro 图片模型。');
     return config;
+  }
+
+  let permission: { identity:string; expires:number; models:Promise<string[] | undefined> } | undefined;
+  function availableModels(config) {
+    const identity = submissionIdentity(config);
+    if (permission?.identity === identity && permission.expires > Date.now()) return permission.models;
+    // Keep verification tied to the resolved image key. The probe never creates a generation task.
+    const probe = {...config,imageUseVideoKey:true};
+    const models = checkConnections(probe,{imageOnly:true}).then(result=>result.checks[0]?.availableModels);
+    permission = {identity,expires:Date.now()+90000,models};
+    return models;
   }
 
   async function process(run: Record, config, body?) {
@@ -46,6 +97,7 @@ export function registerCanvasImages(ctx, liveConfig) {
         async onCompleted(result) {
           run.image = { name:'生成图片', url:result.imageUrl, runId:run.id };
           run.state = 'complete';
+          run.completedAt = new Date().toISOString();
           await save();
         },
       });
@@ -53,9 +105,15 @@ export function registerCanvasImages(ctx, liveConfig) {
       if (run.state !== 'complete') {
         run.submissionId = error.submissionId || run.submissionId;
         run.state = error.terminal || (error.status >= 400 && error.status < 500 && error.status !== 408 && !run.taskId) ? 'failed' : 'unknown';
-        run.message = run.state === 'failed' ? '图片生成失败，请检查模型配置、余额或素材。' :
-          !run.taskId && run.submissionId ? '提交状态未知。请用 media_submission 核对记录 ' + run.submissionId :
-            '任务尚未取回，请核对原任务状态。';
+        if (error.code === 'provider_auth') permission = undefined;
+        run.message = run.state === 'failed'
+          ? error.code === 'provider_auth'
+            ? `中转站拒绝本次图片请求（HTTP ${error.status}）。请在插件设置检查图片 API 密钥及所选模型权限。`
+            : error.code === 'provider_quota_exceeded' ? '图片 API 密钥的渠道额度不足。'
+              : error.code === 'provider_rate_limited' ? '图片渠道限流，请稍后重新确认费用。'
+                : '图片生成失败，请检查模型参数或参考素材。'
+          : !run.taskId && run.submissionId ? '提交状态未知。请用 media_submission 核对记录 ' + run.submissionId
+            : '任务尚未取回，请核对原任务状态。';
         await save();
       }
     } finally { active.delete(run.id); }
@@ -65,8 +123,8 @@ export function registerCanvasImages(ctx, liveConfig) {
     for (const [id, offer] of offers) if (offer.expires <= Date.now()) offers.delete(id);
   }, 30000);
   expiry.unref();
-  const dispose = router.register({
-    path:route, methods:['POST'], requestBody:'buffered',
+  return {
+    dispose() { clearInterval(expiry); offers.clear(); },
     async fetch(request: Request) {
       const reply = (data, status = 200) => Response.json(data, { status, headers:{ 'Cache-Control':'no-store' } });
       try {
@@ -81,15 +139,29 @@ export function registerCanvasImages(ctx, liveConfig) {
         if (raw.length > 20000) return reply({}, 413);
         const input = JSON.parse(raw);
         if (input.action === 'models') {
-          try { connection(); return reply({ model:IMAGE_MODEL }); }
+          try {
+            const config = connection();
+            if (input.refresh === true) permission = undefined;
+            const verified = await availableModels(config);
+            const models = verified ?? SEEDREAM_MODELS;
+            return reply({model:config.imageModel,models,
+              message:verified && verified.length < SEEDREAM_MODELS.length
+                ? models.length ? '仅显示当前图片 API 密钥已授权的模型。'
+                  : '当前图片 API 密钥没有可用的 Seedream 模型权限。请检查插件设置。'
+                : undefined});
+          }
           catch (error) { return reply({ message:error.message }); }
         }
         if (input.action === 'prepare') {
           const config = input.config as ImageConfig;
-          if (config?.model !== IMAGE_MODEL || typeof config.prompt !== 'string' || !config.prompt.trim() || config.prompt.length > 5000) {
+          if (!SEEDREAM_MODELS.includes(config?.model) || typeof config.prompt !== 'string' || !config.prompt.trim() || config.prompt.length > 5000) {
             return reply({ message:'请选择已配置的图片模型，并填写 1–5000 字图片描述。' }, 400);
           }
           const snapshot = connection();
+          const verified = await availableModels(snapshot);
+          if (verified && !verified.includes(config.model)) {
+            return reply({message:'当前图片 API 密钥未授权所选模型。请选择可用型号或在插件设置更换密钥。'},403);
+          }
           let image: string | undefined;
           try {
             if (config.reference?.assetId) {
@@ -128,11 +200,13 @@ export function registerCanvasImages(ctx, liveConfig) {
           return reply({ state:run.state });
         }
         if (input.action === 'status' || input.action === 'resume') {
-          const run = await load(input.id).catch(error => {
+          let run = await load(input.id).catch(error => {
             if (error.code === 'ENOENT') return null;
             throw error;
           });
           if (!run) return reply({ id:input.id, state:'unknown', message:'找不到任务记录。请先核对渠道提交状态。' });
+          // A poll may read the old checkpoint just as a worker writes its final state.
+          if (run.state === 'running' && !active.has(run.id)) run = await load(run.id);
           if (input.action === 'resume' && !active.has(run.id) && ['unknown','running'].includes(run.state)) {
             if (!run.taskId && run.submissionId) {
               const record = await readSubmission(run.submissionId).catch(error => {
@@ -150,13 +224,12 @@ export function registerCanvasImages(ctx, liveConfig) {
             run.message = undefined;
             void process(run, snapshot).catch(() => {});
           }
-          const { id, taskId, image } = run;
-          return reply({ id, taskId, image, state:active.has(id) ? 'running' : run.state === 'running' ? 'unknown' : run.state,
+          const { id, taskId, image, completedAt } = run;
+          return reply({ id, taskId, image, completedAt, state:active.has(id) ? 'running' : run.state === 'running' ? 'unknown' : run.state,
             message:run.message || (!active.has(id) && run.state === 'running' ? '等待中断，请查询原任务。' : undefined) });
         }
         return reply({}, 400);
       } catch { return reply({ message:'图片服务操作失败，请检查插件配置或核对任务状态。' }, 500); }
     },
-  });
-  return () => { clearInterval(expiry); offers.clear(); dispose?.(); };
+  };
 }

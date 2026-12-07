@@ -1,20 +1,27 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Background, ReactFlow, applyNodeChanges, useReactFlow, useInternalNode, type NodeProps, type XYPosition } from '@xyflow/react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Background, ReactFlow, Handle, Position, applyEdgeChanges, applyNodeChanges, useReactFlow, useStore, type NodeProps, type XYPosition, type Connection } from '@xyflow/react';
 import { imageRequest, saveCanvas, type CanvasNode, type CanvasProject } from '../../../businesses/canvas/canvas-store.js';
-import type { CanvasNodeData, CanvasRun, ImageConfig, ImageRef } from '../../../businesses/canvas/types.js';
+import { displayedVersion, type CanvasNodeData, type CanvasRun, type ImageConfig, type ImageRef } from '../../../businesses/canvas/types.js';
+import { connectionError, outputImage, removeImageLinks, replaceImageReference } from '../../../businesses/canvas/image-connections.js';
+import { restoreGraph, type GraphEdit } from '../../../businesses/canvas/graph-history.js';
+import { MediaDialog } from './MediaPreview.js';
 import { CanvasHeader } from './CanvasHeader.js';
 import { CanvasSidebar } from './CanvasSidebar.js';
 import { CanvasControls } from './CanvasControls.js';
 import { CanvasEmptyState } from './CanvasEmptyState.js';
 import { NodeMenu } from './NodeMenu.js';
-import { ImageAssetNode, ImagePreview } from './nodes/ImageAssetNode.js';
-import { ImageGenerationNode } from './nodes/ImageGenerationNode.js';
+import { ImageAssetNode } from './nodes/ImageAssetNode.js';
+import { ImageGenerationNode, imageModelLabel } from './nodes/ImageGenerationNode.js';
 
 interface CanvasActions {
-  model:string;
+  models:string[];
   modelMessage:string;
   reloadModels:()=>void;
   focus:string;
+  waiting?:string;
+  linked: Set<string>;
+  restore:(id:string,config:ImageConfig)=>void;
+  clearReference:(id:string)=>void;
   patch:(id:string, data:Partial<CanvasNodeData>)=>void;
   preview:(image:ImageRef)=>void;
   prepare:(id:string)=>void;
@@ -30,10 +37,14 @@ const Actions = createContext<CanvasActions>(null);
 
 function CanvasCard({ id, type, data }: NodeProps<CanvasNode>) {
   const actions = useContext(Actions);
-  const measured = Boolean(useInternalNode(id)?.measured.width);
+  const measured = useStore(state => Boolean(state.nodeLookup.get(id)?.measured.width));
   const patch = (fields: Partial<CanvasNodeData>) => actions.patch(id, fields);
   const useImage = (image: ImageRef) => actions.fromImage(id, image);
+  const output = data.asset || displayedVersion(data)?.image;
+  const accepts = Boolean(data.config && actions.models.includes(data.config.model));
   return <article className="mov-canvas-card">
+    {data.config && <Handle type="target" id="reference" position={Position.Left} isConnectable={accepts} title={accepts ? "参考图输入" : "先选择可用图片模型"} />}
+    {output && <Handle type="source" id="image" position={Position.Right} title="图片输出" />}
     <header><strong>{data.asset?.name || '图片生成'}</strong>
       <details className="nodrag nopan"><summary aria-label="节点操作">···</summary>
         <button onClick={() => actions.copy(id)}>复制节点</button>
@@ -41,7 +52,9 @@ function CanvasCard({ id, type, data }: NodeProps<CanvasNode>) {
       </details></header>
     {type === 'image-asset' && data.asset ? <ImageAssetNode image={data.asset} preview={actions.preview}
       useImage={() => useImage(data.asset!)} /> : <ImageGenerationNode data={data} patch={patch}
-        model={actions.model} modelMessage={actions.modelMessage} reloadModels={actions.reloadModels} focus={actions.focus === id && measured}
+        linked={actions.linked.has(id)} waiting={actions.waiting === id}
+        restore={config => actions.restore(id,config)} clearReference={() => actions.clearReference(id)}
+        models={actions.models} modelMessage={actions.modelMessage} reloadModels={actions.reloadModels} focus={actions.focus === id && measured}
         generate={() => actions.prepare(id)} resume={() => actions.resume(id)}
         upload={files => actions.upload(files.slice(0,1), undefined, id)} choose={() => actions.choose(id)}
         preview={actions.preview} useImage={useImage} />}
@@ -58,18 +71,51 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
   const surface = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const uploadPosition = useRef<XYPosition | undefined>(undefined);
-  const [menu, setMenu] = useState<{ x:number; y:number; point:XYPosition }>();
+  const [menu, setMenu] = useState<{ x:number; y:number; point:XYPosition; source?:string; node?:string }>();
   const [focus, setFocus] = useState('');
   const [error, setError] = useState('');
   const [model, setModel] = useState('');
+  const [models, setModels] = useState<string[]>([]);
   const [modelMessage, setModelMessage] = useState('');
   const [modelRevision, setModelRevision] = useState(0);
   const [preview, setPreview] = useState<ImageRef>();
-  const [picker, setPicker] = useState<{ id:string; images:ImageRef[] }>();
+  const [picker, setPicker] = useState<{ id:string; images:ImageRef[]; loading:boolean; cursor?:string; message?:string }>();
   const [confirmation, setConfirmation] = useState<{ node:string; id:string; config:ImageConfig }>();
   const [busy, setBusy] = useState(false);
   const confirming = useRef(false);
   const updating = useRef(new Set<string>());
+  const undo = useRef<GraphEdit[]>([]);
+  const redo = useRef<GraphEdit[]>([]);
+  const dragStart = useRef<CanvasProject>(undefined);
+  const [, refreshHistory] = useState(0);
+
+  function remember(before: CanvasProject, after: CanvasProject) {
+    undo.current = [...undo.current.slice(-39), {before,after}];
+    redo.current = [];
+    refreshHistory(value => value + 1);
+  }
+
+  function edit(update: (project:CanvasProject)=>CanvasProject) {
+    const before = current.current;
+    if (change(update)) remember(before,current.current);
+  }
+
+  function travel(backwards: boolean) {
+    const from = backwards ? undo.current : redo.current;
+    const to = backwards ? redo.current : undo.current;
+    const item = from.at(-1);
+    if (!item) return;
+    const next = restoreGraph(current.current, backwards ? item.after : item.before, backwards ? item.before : item.after);
+    if (!next) { setError('请先核对仍在运行的图片任务，再撤销或重做。'); return; }
+    const live = current.current;
+    if (!change(() => next)) return;
+    const removed = new Map(live.nodes.filter(node => !next.nodes.some(item=>item.id===node.id)).map(node=>[node.id,node]));
+    const snapshot = backwards ? item.after : item.before;
+    snapshot.nodes = snapshot.nodes.map(node => removed.get(node.id) || node);
+    from.pop();
+    to.push(item);
+    refreshHistory(value => value + 1);
+  }
 
   function change(update: (old:CanvasProject)=>CanvasProject, persist = true) {
     const next = update(current.current);
@@ -90,8 +136,8 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
   useEffect(() => {
     let open = true;
     setModelMessage('');
-    request('models').then(value => {
-      if (open) { setModel(value.model || ''); setModelMessage(value.message || ''); }
+    request('models', {refresh:modelRevision>0}).then(value => {
+      if (open) { setModel(value.model || ''); setModels(value.models || (value.model ? [value.model] : [])); setModelMessage(value.message || ''); }
     }).catch(error => { if (open) setModelMessage(error.message || '图片服务不可用，请检查插件设置。'); });
     return () => { open = false; };
   }, [request, modelRevision]);
@@ -101,7 +147,9 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
     const pending = node?.data.pending;
     if (!pending || pending.id !== run.id) return;
     if (run.state === 'complete' && run.image) {
-      patch(nodeId, { pending:undefined, results:[{image:run.image, config:pending.config}, ...(node.data.results || [])].slice(0,2) }, run.id);
+      patch(nodeId, { pending:undefined, displayVersion:undefined,
+        results:[{id:run.id,image:run.image,config:pending.config,taskId:run.taskId,completedAt:run.completedAt,billing:'channel'},
+          ...(node.data.results || []).filter(version => version.id !== run.id)] }, run.id);
     } else if (JSON.stringify(pending.run) !== JSON.stringify(run)) {
       patch(nodeId, { pending:{ ...pending, run } }, run.id);
     }
@@ -131,25 +179,57 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
     return flow.screenToFlowPosition({x:rect.left + rect.width / 2, y:rect.top + rect.height / 2});
   };
 
-  function create(type: CanvasNode['type'], position: XYPosition, data: CanvasNodeData) {
+  function create(type: CanvasNode['type'], position: XYPosition, data: CanvasNodeData, source?:string) {
     const id = crypto.randomUUID();
-    if (change(old => ({ ...old, nodes:[...old.nodes.map(node => ({...node, selected:false})),
-      { id, type, position, data:{...data}, selected:true, dragHandle:'.mov-canvas-card > header' }] }))) {
+    const before = current.current;
+    const edge = source ? {id:crypto.randomUUID(),source,target:id,sourceHandle:'image',targetHandle:'reference'} : undefined;
+    if (change(old => ({ ...old, edges:edge ? [...old.edges,edge] : old.edges,
+      nodes:[...old.nodes.map(node => node.selected ? {...node,selected:false} : node),
+        { id, type, position, data:{...data}, selected:true, dragHandle:'.mov-canvas-card > header' }] }))) {
+      remember(before,current.current);
       if (type === 'image-generation') setFocus(id);
     }
     setMenu(undefined);
   }
-  const newImage = (position: XYPosition, reference?:ImageRef) => create('image-generation', position,
-    { config:{prompt:'', model, reference} });
+
+  function newImage(position:XYPosition, source?:string) {
+    if (!source) { create('image-generation',position,{config:{prompt:'',model}}); return; }
+    const project = current.current;
+    const node = project.nodes.find(item => item.id === source);
+    const version = node && displayedVersion(node.data);
+    const reference = outputImage(project,source);
+    const inherited = version?.config.model || node?.data.config?.model;
+    const compatible = models.includes(inherited) ? inherited : model;
+    if (!reference || !compatible) { setError('需要可引用的图片和支持参考图的图片模型。'); return; }
+    create('image-generation',position,{config:{prompt:'',model:compatible,reference}},source);
+  }
+
+  function connect(link:Connection) {
+    const project = current.current;
+    const error = connectionError(project, link, models);
+    if (error) { setError(error); return; }
+    const image = outputImage(project,link.source);
+    edit(old => replaceImageReference(old,link.target,image,{...link,id:crypto.randomUUID()}));
+  }
+
+  function remove(ids: string[]) {
+    const selected = new Set(ids.filter(id=>!locked(id)));
+    if (!selected.size) return;
+    edit(old => {
+      const next = removeImageLinks(old,old.edges.filter(edge => selected.has(edge.source) || selected.has(edge.target)));
+      return {...next,nodes:next.nodes.filter(node=>!selected.has(node.id))};
+    });
+  }
+
   const initialNode = () => { const point = center(); newImage({x:point.x-180,y:point.y-180}); };
   const locked = (id: string) => {
     const pending = current.current.nodes.find(node => node.id === id)?.data.pending;
     return Boolean(pending && pending.run?.state !== 'failed');
   };
 
-  function showMenu(x: number, y: number, point:XYPosition) {
+  function showMenu(x: number, y: number, point:XYPosition, context: { source?:string; node?:string } = {}) {
     const rect = surface.current!.getBoundingClientRect();
-    setMenu({ x:Math.max(4,Math.min(x-rect.left,rect.width-145)), y:Math.max(4,Math.min(y-rect.top,rect.height-90)), point });
+    setMenu({ x:Math.max(4,Math.min(x-rect.left,rect.width-145)), y:Math.max(4,Math.min(y-rect.top,rect.height-90)), point, ...context });
   }
   function openFiles(position?:XYPosition) {
     setMenu(undefined);
@@ -166,7 +246,7 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
     if (!files.length) return;
     setError('');
     try {
-      if (!workspace) throw new Error('请先在已登记的工作区打开一个视频创作会话，再导入图片。');
+      if (!workspace) throw new Error('请先打开已登记工作区中的会话，再导入图片。');
       const start = position || center();
       for (const [index, file] of files.slice(0,20).entries()) {
         if (file.size > 20 * 1024 * 1024 || !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
@@ -184,22 +264,41 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
     } catch (err) { setError(err.message); }
   }
 
-  function setReference(id: string, image: ImageRef) {
-    const config = current.current.nodes.find(node => node.id === id)?.data.config;
-    if (config) patch(id, { config:{ ...config, reference:image } });
+  function setReference(id: string, image?: ImageRef) {
+    if (current.current.nodes.some(node => node.id === id && node.data.config)) {
+      edit(old => replaceImageReference(old,id,image));
+    }
   }
 
-  async function choose(id: string) {
+  function restore(id: string, config:ImageConfig) {
+    edit(old => {
+      const next = replaceImageReference(old,id,config.reference);
+      return {...next,nodes:next.nodes.map(node => node.id === id ? {...node,data:{...node.data,config:{...config}}} : node)};
+    });
+  }
+
+  function choose(id: string) {
     const images = current.current.nodes.flatMap(node => [node.data.asset, ...(node.data.results || []).map(item => item.image)]).filter(Boolean);
+    setPicker({ id, images:[...new Map(images.map(image => [image.url,image])).values()], loading:Boolean(workspace),
+      message:workspace ? undefined : '打开有工作区的会话后，可浏览该工作区的素材库。' });
+    if (workspace) void loadAssets(id);
+  }
+
+  async function loadAssets(id: string, cursor = '') {
+    setPicker(old => old?.id === id ? { ...old, loading:true, message:undefined } : old);
     try {
-      if (workspace) {
-        const response = await fetch('/metaontic-video/assets?' + new URLSearchParams({project:workspace}));
-        if (!response.ok) throw new Error();
-        const data = await response.json();
-        images.push(...(data.assets || []).filter(item => item.kind === 'image' && item.localPath).map(assetRef));
-      }
-    } catch { setError('无法读取工作区素材，仍可选择画布中的图片。'); }
-    setPicker({id,images:[...new Map(images.map(image => [image.url,image])).values()]});
+      const url = new URL('/metaontic-video/assets',document.baseURI);
+      url.search = new URLSearchParams({project:workspace,cursor}).toString();
+      const response = await fetch(url);
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (!Array.isArray(data.assets)) throw new Error();
+      const images = data.assets.filter(item => item.kind === 'image' && item.localPath).map(assetRef);
+      setPicker(old => old?.id === id ? { ...old, loading:false, cursor:data.nextCursor,
+        images:[...new Map([...old.images,...images].map(image => [image.url,image])).values()] } : old);
+    } catch {
+      setPicker(old => old?.id === id ? { ...old, loading:false, message:'无法读取工作区素材。', cursor } : old);
+    }
   }
 
   async function prepare(id: string) {
@@ -238,13 +337,36 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
     catch (err) { setError(err.message); }
   }
 
-  function copy(id: string) {
-    const node = current.current.nodes.find(node => node.id === id);
-    if (node) create(node.type, {x:node.position.x+32,y:node.position.y+32}, {config:node.data.config,asset:node.data.asset});
+  function adjacent(source: CanvasNode) {
+    const x = source.position.x+420;
+    const occupants = current.current.nodes.filter(node => Math.abs(node.position.x-x)<280 &&
+      node.position.y >= source.position.y);
+    return {x,y:Math.max(source.position.y,...occupants.map(node => node.position.y+(node.measured?.height || 440)+36))};
   }
+
+  function copy(id: string) {
+    const node = current.current.nodes.find(item => item.id === id);
+    if (node) create(node.type, adjacent(node), {config:node.data.config,asset:node.data.asset});
+  }
+
+  const linked = useMemo(() => new Set(project.edges.map(edge => edge.target)),[project.edges]);
+  const actions = useMemo<CanvasActions>(() => ({ models,modelMessage,reloadModels:() => setModelRevision(value => value+1),focus,patch,
+        preview:setPreview,prepare,resume,upload,choose,copy,locked,restore,waiting:confirmation?.node,
+        linked,clearReference:(id:string)=>setReference(id),
+        remove:(id:string)=>remove([id]),
+        fromImage:(id:string) => {
+          const source = current.current.nodes.find(node => node.id === id);
+          if (source) newImage(adjacent(source),id);
+        },
+      }), [models,model,modelMessage,focus,confirmation?.node,linked,workspace,request]);
 
   return <div className="mov-canvas mov-wb-theme" onKeyDown={event => {
     if (event.nativeEvent.isComposing || (event.target as HTMLElement).closest('input,textarea,select,button,[contenteditable]')) return;
+    if ((event.ctrlKey || event.metaKey) && ['z','y'].includes(event.key.toLowerCase())) {
+      event.preventDefault();
+      event.stopPropagation();
+      travel(event.key.toLowerCase() === 'z' && !event.shiftKey);
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') {
       const node = current.current.nodes.find(item => item.selected);
       if (node) { event.preventDefault(); copy(node.id); }
@@ -263,30 +385,74 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
         const point = flow.screenToFlowPosition({x:event.clientX,y:event.clientY});
         void upload(Array.from(event.dataTransfer.files),point);
       }}>
-      <Actions.Provider value={{ model,modelMessage,reloadModels:() => setModelRevision(value => value+1),focus,patch,preview:setPreview,prepare,resume,upload,choose,copy,locked,
-        remove:(id:string) => change(old => ({...old,nodes:old.nodes.filter(node => node.id !== id)})),
-        fromImage:(id:string,image:ImageRef) => {
-          const source = current.current.nodes.find(node => node.id === id);
-          if (source) newImage({x:source.position.x+400,y:source.position.y},image);
-        },
-      }}>
-        <ReactFlow nodes={project.nodes.map(node => ({...node,dragHandle:'.mov-canvas-card > header',deletable:!locked(node.id)}))}
-          nodeTypes={nodeTypes} nodesConnectable={false} edges={[]} minZoom={.2} maxZoom={2.5}
+      <Actions.Provider value={actions}>
+        <ReactFlow nodes={project.nodes} edges={project.edges} nodeTypes={nodeTypes}
+          defaultEdgeOptions={{type:'default'}} edgesReconnectable={false} minZoom={.2} maxZoom={2.5}
+          selectionOnDrag={false} selectionKeyCode="Shift" multiSelectionKeyCode={['Meta','Control','Shift']}
+          isValidConnection={link => !connectionError(current.current, link, models)}
+          onConnect={connect}
+          onConnectEnd={(event,state) => {
+            if (state.isValid || state.fromHandle?.type !== 'source' || !state.fromNode) return;
+            const source = state.fromNode.id;
+            const target = (event.target as Element)?.closest?.('.react-flow__node');
+            if (target) {
+              setError(connectionError(current.current,{source,target:target.getAttribute('data-id') || ''},models) || '请连接到目标节点的参考图端口。');
+              return;
+            }
+            if (state.toNode) { setError('请选择支持参考图的图片节点。'); return; }
+            const point = 'changedTouches' in event ? event.changedTouches[0] : event;
+            if (point && surface.current?.contains(event.target as Node)) {
+              const position = {x:point.clientX,y:point.clientY};
+              showMenu(position.x,position.y,flow.screenToFlowPosition(position),{source});
+            }
+          }}
+          onNodeContextMenu={(event,node) => {
+            event.preventDefault();
+            showMenu(event.clientX,event.clientY,node.position,{node:node.id});
+          }}
+          onNodeDragStart={() => { dragStart.current = current.current; }}
+          onNodeDragStop={() => {
+            const before = dragStart.current;
+            dragStart.current = undefined;
+            if (before) remember(before,current.current);
+          }}
+          onEdgesChange={changes => {
+            const removed = changes.filter(item=>item.type==='remove');
+            if (removed.length) edit(old => removeImageLinks(old,old.edges.filter(edge=>removed.some(item=>item.id===edge.id))));
+            else change(old => ({...old,edges:applyEdgeChanges(changes,old.edges)}),false);
+          }}
           defaultViewport={initial.viewport} zoomOnDoubleClick={false} panOnDrag={[0,1,2]} panActivationKeyCode="Space"
           deleteKeyCode={['Backspace','Delete']} onPaneClick={event => {
             if (event.detail === 2) {
               showMenu(event.clientX,event.clientY,flow.screenToFlowPosition({x:event.clientX,y:event.clientY}));
             } else setMenu(undefined);
           }}
-          onNodesChange={changes => change(old => ({...old,nodes:applyNodeChanges(changes,old.nodes)}),
-            changes.some(item => item.type === 'remove' || item.type === 'position' && item.dragging === false))}
+          onNodesChange={changes => {
+            const removed = changes.filter(item=>item.type==='remove');
+            if (removed.length) remove(removed.map(item=>item.id));
+            else change(old => ({...old,nodes:applyNodeChanges(changes,old.nodes).map(node => node.dragHandle
+              ? node : {...node,dragHandle:'.mov-canvas-card > header'})}),
+              changes.some(item=>item.type==='position' && item.dragging===false));
+          }}
+          onBeforeDelete={async ({nodes,edges}) => {
+            const selected = new Set(nodes.filter(node=>!locked(node.id)).map(node=>node.id));
+            const explicit = new Set(edges.filter(edge=>edge.selected).map(edge=>edge.id));
+            if (selected.size || explicit.size) edit(old => {
+              const next = removeImageLinks(old,old.edges.filter(edge=>explicit.has(edge.id) ||
+                selected.has(edge.source) || selected.has(edge.target)));
+              return {...next,nodes:next.nodes.filter(node=>!selected.has(node.id))};
+            });
+            return false;
+          }}
           onMoveEnd={(_,viewport) => change(old => ({...old,viewport}))}>
           <Background gap={24} size={1.2} color="var(--canvas-dot)" />
         </ReactFlow>
       </Actions.Provider>
       {!project.nodes.length && <CanvasEmptyState create={initialNode} />}
-      <CanvasControls />
-      {menu && <NodeMenu {...menu} generate={() => newImage(menu.point)} upload={() => openFiles(menu.point)} />}
+      <CanvasControls undo={() => travel(true)} redo={() => travel(false)} canUndo={Boolean(undo.current.length)} canRedo={Boolean(redo.current.length)} />
+      {menu && <NodeMenu {...menu} generate={() => newImage(menu.point,menu.source)} upload={() => openFiles(menu.point)}
+        copy={() => {copy(menu.node);setMenu(undefined);}} remove={() => {remove([menu.node]);setMenu(undefined);}}
+        locked={Boolean(menu.node && locked(menu.node))} />}
       {error && <div className="mov-canvas-error" role="alert">{error}<button onClick={() => setError('')}>关闭</button></div>}
     </div>
     <input hidden ref={input} type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" onChange={event => {
@@ -294,22 +460,26 @@ export function CanvasWorkspace({ initial, back, workspace, request = imageReque
       event.target.value='';
     }} />
     {confirmation && <div className="mov-canvas-overlay"><section role="dialog" aria-modal="true" aria-label="确认图片生成费用">
-      <h2>确认图片生成费用</h2><p>Seedream 5.0 Pro · 2048 × 2048 · 1 张</p>
+      <h2>确认图片生成费用</h2><p>{imageModelLabel(confirmation.config.model)} · 2048 × 2048 · 1 张</p>
       <p>本次图片生成单独按渠道实际用量计费。</p><blockquote>{confirmation.config.prompt}</blockquote>
       {confirmation.config.reference && <p>参考图 · {confirmation.config.reference.name}</p>}
       <footer><button autoFocus disabled={busy} onClick={() => setConfirmation(undefined)}>取消</button>
         <button className="mov-canvas-primary" disabled={busy} onClick={() => void submit()}>确认并生成</button></footer>
     </section></div>}
-    {preview && <div className="mov-canvas-overlay"><section role="dialog" aria-modal="true" aria-label="图片预览">
-      <img className="mov-canvas-large" src={preview.url} alt={preview.name} />
-      <footer><a href={preview.url} download={preview.name} target="_blank" rel="noreferrer">下载／打开原图</a>
-        <button autoFocus onClick={() => setPreview(undefined)}>关闭</button></footer>
-    </section></div>}
+    {preview && <MediaDialog image={preview} close={() => setPreview(undefined)} />}
     {picker && <div className="mov-canvas-overlay"><section role="dialog" aria-modal="true" aria-label="选择素材">
       <h2>选择图片素材</h2>
-      {picker.images.length ? <div className="mov-canvas-picker">{picker.images.map(image =>
-        <ImagePreview key={image.url} image={image} preview={() => {setReference(picker.id,image);setPicker(undefined);}} />)}</div> : <p>还没有图片素材。</p>}
-      <button autoFocus onClick={() => setPicker(undefined)}>关闭</button>
+      {picker.images.length > 0 && <div className="mov-canvas-picker">{picker.images.map(image =>
+        <button key={image.url} title={image.name} onClick={() => {setReference(picker.id,image);setPicker(undefined);}}>
+          <img src={image.url} alt="" /><span>{image.name}</span>
+        </button>)}</div>}
+      {picker.loading ? <p role="status">正在读取素材…</p> : picker.message ? <p role="status">{picker.message}</p> :
+        !picker.images.length && <p>这一页没有图片素材。</p>}
+      <footer>
+        {workspace && picker.message && <button onClick={() => void loadAssets(picker.id,picker.cursor)}>重新读取</button>}
+        {picker.cursor && !picker.loading && !picker.message && <button onClick={() => void loadAssets(picker.id,picker.cursor)}>加载更多</button>}
+        <button autoFocus onClick={() => setPicker(undefined)}>关闭</button>
+      </footer>
     </section></div>}
   </div>;
 }

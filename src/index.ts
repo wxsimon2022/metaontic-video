@@ -11,13 +11,12 @@ export { Config } from './app/config/config-composer.js';
 export const inject = ['tools'];
 const mount = createPluginRuntime({
   agents, businesses: [videoBusiness, filmDirectorBusiness],
-  setup: ({ ctx, config }) => {
+  setup: ({ ctx, config, defer }) => {
+    defer(registerCanvasImages(ctx, config));
     return ctx.inject(['connection'], host => {
-      const disposeCanvas = registerCanvasImages(host, config);
       const disposeUpdates = registerUpdateRegistry(host);
       const disposeWorkbench = registerWorkbenchReader(host, config);
       return () => {
-        if (typeof disposeCanvas === 'function') disposeCanvas();
         if (typeof disposeUpdates === 'function') disposeUpdates();
         if (typeof disposeWorkbench === 'function') disposeWorkbench();
       };

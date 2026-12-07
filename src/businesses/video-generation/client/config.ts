@@ -1,5 +1,5 @@
 /** 浏览器端 config：由入口注入宿主 React 与共享依赖。 */
-import { VOLCENGINE_MODE_AVAILABLE, IMAGE_MODEL, TEXT_MODELS } from '../connection-defaults.js';
+import { VOLCENGINE_MODE_AVAILABLE, SEEDREAM_MODELS, TEXT_MODELS } from '../connection-defaults.js';
 import { PLUGIN_NAMESPACE, VIDEO_MODEL_OPTIONS } from '../../../shared/constants/plugin.js';
 
 export function createClientConfig() {
@@ -21,8 +21,7 @@ export function createClientConfig() {
         ? ['metaontic', 'volcengine']
         : ['metaontic'],
       model: MODEL_OPTIONS,
-      // 图片模型只提供在售的 pro 版；旧型号已下线，存量配置由 resolveImageModel 归一到这一项。
-      imageModel: [IMAGE_MODEL],
+      imageModel: SEEDREAM_MODELS,
       // 文本模型提供离线默认候选；验证连接后会把中转站返回的型号并入下拉。
       textModel: TEXT_MODELS,
       ratio: ['16:9', '9:16', '4:3', '3:4', '1:1', 'adaptive'],

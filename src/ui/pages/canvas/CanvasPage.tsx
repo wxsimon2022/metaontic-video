@@ -21,11 +21,18 @@ ${canvasCss}`}</style>
 export function createCanvasPage(React) {
   return function HostCanvasPage(props) {
     const element = React.useRef(null);
+    const renderer = React.useRef(null);
     React.useEffect(() => {
       const root = createRoot(element.current);
-      root.render(<CanvasPage {...props} />);
-      return () => queueMicrotask(() => root.unmount());
-    }, [props.workspace]);
+      renderer.current = root;
+      return () => {
+        renderer.current = null;
+        queueMicrotask(() => root.unmount());
+      };
+    }, []);
+    React.useEffect(() => {
+      renderer.current?.render(<CanvasPage {...props} />);
+    }, [props.back, props.workspace, props.request]);
     return React.createElement('div', { ref:element, style:{ height:'100%', minHeight:0, position:'relative' } });
   };
 }
