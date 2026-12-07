@@ -2,6 +2,11 @@ import { sourceRevisions, revisionsEqual } from '../contracts/index.js';
 export function hasCurrentVerification(issue:any,revisions:any) {
   return issue?.status==='VERIFIED' && revisionsEqual(issue.verification?.source_revisions,revisions);
 }
+export function hasCurrentIssueVerification(issue:any,current:any) {
+  return issue?.status==='VERIFIED' && !!issue.verification
+    && revisionsEqual(issue.verification.source_revisions,current);
+}
+
 /** 问题生命周期保存在运行时，报告不能通过删除问题或自标VERIFIED放行。 */
 export function validateIssueLifecycle(report:any,state:any) {
   if(state.schema_version!=='3.1.0')return;
@@ -38,7 +43,7 @@ export function verifyIssue(state:any,id:string,evidence:any) {
   const issue=state.issue_registry?.[id];
   const review=state.artifacts.review;
   if(!issue||issue.status!=='RESOLVED'||!review||review.stale)throw Error('ISSUE_NOT_RESOLVED');
-  if(!evidence || typeof evidence.evidence!=='string'||!evidence.evidence.trim()||evidence.review_revision!==review.revision||!revisionsEqual(evidence.source_revisions,sourceRevisions(state,'review')))throw Error('INVALID_RECHECK_EVIDENCE');
+  if(!evidence || typeof evidence.evidence!=='string'||!evidence.evidence.trim()||evidence.review_revision!==review.revision||!revisionsEqual(evidence.source_revisions,sourceRevisions(state,'review')))throw Error('INVALID_RECHECK_EVIDENCE:content 必须包含非空 evidence，并原样使用 next 返回的 review_revision 与 input_revisions（填入 source_revisions）。');
   issue.status='VERIFIED';
   issue.verification={evidence:evidence.evidence,review_revision:review.revision,source_revisions:sourceRevisions(state,'review'),verified_at:new Date().toISOString()};
   state.revision++;

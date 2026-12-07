@@ -164,7 +164,7 @@ export const filmDirectorBusiness: BusinessModule = {
               const retryKeys=new Set(currentReviewRequestKeys(runtime.config,state,{cache}));
               const requests=await reviewRequestSummary(path.join(dir,'review-requests.json'));
               const retryAuthorized=requests.some(item=>item.status==='retry_authorized'&&retryKeys.has(item.key));
-              if(!retryAuthorized)return respond(state,currentTask,'compact',{blocked_action:'independent_review',message:'当前项目材料或审批尚未达到独立审核条件；请按返回的 nextTask 继续，不要手动重提终审。'});
+              if(!retryAuthorized)return respond(state,currentTask,'compact',{blocked_action:'independent_review',message:'请按 nextTask 处理当前待修或待复核事项；同版已核验的问题无需重复处理。只有 nextTask 要求独立终审时才再次调用。'});
             }
             const report=await runIndependentReview(runtime.config,state,{signal:exec.signal,cache,request: (key, complete) => journaledReview(requestFile,key,complete),onCheckpoint:async(key,report)=>{
               cache[key]=report;

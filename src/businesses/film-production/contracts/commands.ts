@@ -44,7 +44,7 @@ export function parseFilmCommand(raw: any): FilmCommand & Record<string, any> {
   if (jsonField) {
     if (typeof args[jsonField] !== 'string') throw Error('JSON_CONTENT_REQUIRED');
     try { args.payload = JSON.parse(args[jsonField]); } catch (error:any) {
-      if(args.action!=='submit')throw Error('INVALID_COMMAND_JSON');
+      if(args.action!=='submit')throw Error(`INVALID_COMMAND_JSON:${args.action} 的 ${jsonField} 无法解析。保留原项目与内容，检查字符串转义及括号配对。`);
       const match=String(error?.message||'').match(/(?:position|at)\s+(\d+)/i);
       const position=match?Math.min(Number(match[1]),args[jsonField].length):args[jsonField].length;
       const before=args[jsonField].slice(0,position),line=before.split('\n').length,column=position-(before.lastIndexOf('\n')+1)+1;

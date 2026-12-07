@@ -2,6 +2,7 @@ import { GLOBAL_INSTRUCTIONS, globalReviewInput, applyGlobalReview } from './glo
 import { hasCurrentVerification } from './issue.service.js';
 import { validateArtifact } from '../artifacts/artifact.service.js';
 import { normalizeIndependentReviewDecision } from './review.rules.js';
+import { hasCurrentIssueVerification } from './issue.service.js';
 import { reportDigest } from './review.provenance.js';
 import { createHash } from 'node:crypto';
 import { sourceRevisions, projectContext, modelProfile } from '../contracts/index.js';
@@ -314,6 +315,11 @@ export async function runIndependentReview(config:any,state:any,options:any={}) 
   if(dimensionRepair)requests++;
   normalizeDimensionReviewMetadata(report,input);
   normalizeDimensionIssueReferences(report);
+  for(const issue of report.issues) {
+   if(issue.status==='RESOLVED' && hasCurrentIssueVerification(state.issue_registry?.[issue.issue_id],input.reviewed_revisions)) {
+    issue.status='VERIFIED';
+   }
+  }
   normalizeIndependentReviewDecision(report);
   const scopedRegistry=batches.length>1?Object.fromEntries(Object.entries(state.issue_registry||{}).filter(([id])=>!id.startsWith('GLOBAL_'))):state.issue_registry;
   const scopeState={...state,issue_registry:scopedRegistry,artifacts:{...state.artifacts,script:{...state.artifacts.script,data:input.inputs.script.data}},independent_review_receipt:{input_revisions:sourceRevisions(state,'review'),report_digest:reportDigest(report)}};
