@@ -159,7 +159,11 @@ export async function main(argv) {
         const response=await fetch(`https://gitee.com/api/v5/repos/${gitee.slug}/releases?access_token=${encodeURIComponent(token)}&per_page=50`,{signal:AbortSignal.timeout(20000)});
         if(response.ok) {
           const tags=(await response.json()).filter(r=>!r.prerelease&&/^v\d+\.\d+\.\d+$/.test(r.tag_name||'')).map(r=>r.tag_name);
-          if(tags.length)return tags.reduce((a,b)=>newer(b.slice(1),a.slice(1))?b:a);
+          // Release API can lag behind pushed formal tags. Use the newest value
+          // across both sources so a stale API response cannot block the next version.
+          const localTags=git('tag','-l','v*').split('\n').filter(t=>/^v\d+\.\d+\.\d+$/.test(t));
+          const candidates=[...tags,...localTags];
+          if(candidates.length)return candidates.reduce((a,b)=>newer(b.slice(1),a.slice(1))?b:a);
         }
       } catch(error) { console.log(`读取 Gitee 正式版列表失败：${error.message}`); }
     }
