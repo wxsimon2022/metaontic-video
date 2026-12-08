@@ -43,7 +43,10 @@ export function verifyIssue(state:any,id:string,evidence:any) {
   const issue=state.issue_registry?.[id];
   const review=state.artifacts.review;
   if(!issue||issue.status!=='RESOLVED'||!review||review.stale)throw Error('ISSUE_NOT_RESOLVED');
-  if(!evidence || typeof evidence.evidence!=='string'||!evidence.evidence.trim()||evidence.review_revision!==review.revision||!revisionsEqual(evidence.source_revisions,sourceRevisions(state,'review')))throw Error('INVALID_RECHECK_EVIDENCE:content 必须包含非空 evidence，并原样使用 next 返回的 review_revision 与 input_revisions（填入 source_revisions）。');
+  const suppliedRevisions=evidence?.source_revisions ?? evidence?.input_revisions;
+  if(!evidence || typeof evidence.evidence!=='string'||!evidence.evidence.trim())throw Error('RECHECK_EVIDENCE_REQUIRED:content.evidence 必须写明对照当前责任材料与复核标准后的结论。');
+  if(evidence.review_revision!==review.revision)throw Error(`RECHECK_REVISION_MISMATCH:使用 next 返回的 review_revision=${review.revision}。`);
+  if(!revisionsEqual(suppliedRevisions,sourceRevisions(state,'review')))throw Error('RECHECK_INPUT_REVISIONS_MISMATCH:将 next.input_revisions 原样传入 content.input_revisions 或 content.source_revisions，不改键和值。');
   issue.status='VERIFIED';
   issue.verification={evidence:evidence.evidence,review_revision:review.revision,source_revisions:sourceRevisions(state,'review'),verified_at:new Date().toISOString()};
   state.revision++;

@@ -4,7 +4,7 @@ import { validateArtifact, commitArtifact, STAGES } from './artifact.service.js'
 export function reviseEntities(state: any, stage: string, replacements: any[], expected: number) {
   const fields={script:['scenes','dialogue','characters','chapters'],assets:['characters','scenes','locations','scene_states','props'],shots:['shots'],prompts:['prompts']};
   const keys={dialogue:'dialogue_id',chapters:'chapter_id',characters:'character_id',scenes:'scene_id',locations:'location_id',scene_states:'scene_state_id',props:'prop_id',shots:'shot_id',prompts:'shot_id'};
-  if (!fields[stage] || !Array.isArray(replacements) || !replacements.length) throw Error('INVALID_REVISION_SCOPE');
+  if (!fields[stage] || !Array.isArray(replacements) || !replacements.length) throw Error('INVALID_REVISION_SCOPE:局部 revise 必须提供至少一项 {collection,entity}；整段分镜重排请用 submit(stage:"shots")，不要改写 script。');
   const artifact=state.artifacts[stage];
   if (!artifact || artifact.stale) throw Error('UPSTREAM_REQUIRED');
   const data=structuredClone(artifact.data);

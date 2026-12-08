@@ -26,6 +26,17 @@ export function renderScript(data:ScriptData,title='影视剧本') {
 }
 
 export function normalizeScript(state:any,stage:string,value:any) {
+ if(state.schema_version==='3.1.0'&&stage==='shots'&&Array.isArray(value?.shots)) {
+  const shots=value.shots.map((shot:any)=>shot?.duration_ms===undefined&&Number.isSafeInteger(shot?.start_ms)&&Number.isSafeInteger(shot?.end_ms)&&shot.end_ms>shot.start_ms
+   ? {...shot,duration_ms:shot.end_ms-shot.start_ms} : shot);
+  return {...value,shots};
+ }
+ if(state.schema_version==='3.1.0'&&stage==='prompts'&&Array.isArray(value?.prompts)) {
+  const shots=new Map((state.artifacts?.shots?.data?.shots||[]).map((shot:any)=>[shot.shot_id,shot]));
+  const prompts=value.prompts.map((prompt:any)=>prompt?.duration_ms===undefined&&Number.isSafeInteger(shots.get(prompt?.shot_id)?.duration_ms)
+   ? {...prompt,duration_ms:shots.get(prompt.shot_id).duration_ms} : prompt);
+  return {...value,prompts};
+ }
  if(stage!=='script'||state.script_policy!=='canonical_v1')return value;
  if(!value||!Array.isArray(value.characters)||!Array.isArray(value.chapters)||!Array.isArray(value.scenes)||!Array.isArray(value.dialogue))return value;
  const next:ScriptData&{document_source?:string}=structuredClone(value);

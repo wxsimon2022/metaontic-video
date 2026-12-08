@@ -4,7 +4,7 @@ export function validateV31(stage: string, value: any, state: any) {
   if(state.schema_version!=='3.1.0') return;
   const array=(object:any,key:string)=>{if(!Array.isArray(object[key])) throw Error(`SCHEMA_REQUIRED_ARRAY:${key}`);};
   const text=(object:any,key:string)=>{if(typeof object[key]!=='string'||!object[key].trim())throw Error(`SCHEMA_REQUIRED_TEXT:${key}`);};
-  const positive=(object:any,key:string)=>{if(!Number.isSafeInteger(object[key])||object[key]<=0)throw Error(`SCHEMA_REQUIRED_DURATION:${key}`);};
+  const positive=(object:any,key:string,path:string)=>{if(!Number.isSafeInteger(object[key])||object[key]<=0)throw Error(`SCHEMA_REQUIRED_DURATION:${path}.${key}`);};
   if(stage==='creative') {array(value,'structure');array(value,'must_preserve');array(value,'assumptions');}
   if(stage==='script') {
     array(value,'scenes');array(value,'characters');array(value,'dialogue');
@@ -15,14 +15,14 @@ export function validateV31(stage: string, value: any, state: any) {
     for(const scene of value.scenes){text(scene,'location_id');text(scene,'scene_state_id');}
     for(const current of value.scene_states)text(current,'location_id');
   }
-  if(stage==='shots') for(const shot of value.shots || []) {
+  if(stage==='shots') for(const [index,shot] of (value.shots || []).entries()) {
     for(const key of ['chapter_id','scene_id','location_id','scene_state_id','narrative_purpose'])text(shot,key);
-    positive(shot,'duration_ms');
+    positive(shot,'duration_ms',`shots[${index}] shot_id=${String(shot?.shot_id||'missing')}`);
     for(const key of ITEM_ARRAYS.shots.shots)array(shot,key);
   }
-  if(stage==='prompts') for(const prompt of value.prompts || []) {
+  if(stage==='prompts') for(const [index,prompt] of (value.prompts || []).entries()) {
     for(const key of ['location_id','scene_state_id','generation_mode'])text(prompt,key);
-    positive(prompt,'duration_ms');for(const key of ITEM_ARRAYS.prompts.prompts)array(prompt,key);
+    positive(prompt,'duration_ms',`prompts[${index}] shot_id=${String(prompt?.shot_id||'missing')}`);for(const key of ITEM_ARRAYS.prompts.prompts)array(prompt,key);
   }
   if(stage==='review') {
     const fragment=(issue:any)=>JSON.stringify({issue_id:issue?.issue_id,description:issue?.description,evidence:issue?.evidence,location:issue?.location,responsible_agent:issue?.responsible_agent,recheck_criteria:issue?.recheck_criteria}).slice(0,360);
