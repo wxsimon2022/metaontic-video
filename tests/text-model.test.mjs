@@ -137,7 +137,7 @@ test('文本模型写脚本：连接假死按增量上限提前报错，不必�
     },
   }), { headers: { 'content-type': 'text/event-stream' } });
   const started = Date.now();
-  await assert.rejects(() => api.writeScript(config, { idea: 'x' }, { fetcher: stalled, idleTimeoutMs: 80 }), /没有输出/);
+  await assert.rejects(() => api.writeScript(config, { idea: 'x' }, { fetcher: stalled, idleTimeoutMs: 80 }), {code:'TIMEOUT',message:/没有输出/});
   assert.ok(Date.now() - started < 5000, '卡住时按增量上限立刻报错');
 });
 

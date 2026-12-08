@@ -52,7 +52,7 @@ test('审核未知结果不会自动重放；确认重试后仅重试该请求',
  const file=path.join(folder,'uncertain.json'),key='a'.repeat(64);let calls=0;
  const complete=async()=>{calls++;throw Error('socket closed');};
  await assert.rejects(()=>api.journaledReview(file,key,complete),/socket closed/);
- await assert.rejects(()=>api.journaledReview(file,key,complete),/REVIEW_REQUEST_UNCERTAIN/);assert.equal(calls,1);
+ await assert.rejects(()=>api.journaledReview(file,key,complete),{message:/REVIEW_REQUEST_UNCERTAIN/,requestKey:key});assert.equal(calls,1);
  await api.authorizeReviewRetry(file,key);
  const result=await api.journaledReview(file,key,async()=>{calls++;return {script:'private response'};});
  assert.equal(result.script,'private response');assert.equal(calls,2);

@@ -203,6 +203,14 @@ export async function writeScript(config: any, brief: any, options: any = {}) {
   const relay = () => { try { controller.abort(outer.reason); } catch { /* 外层已经中止，保持原样 */ } };
   if (outer.aborted) relay(); else outer.addEventListener?.('abort', relay, { once: true });
   const stop = () => { if (timer) clearTimeout(timer); outer.removeEventListener?.('abort', relay); };
+  const recovery = options.taskMessages
+    ? '请核对原审核请求状态，结果不明时不会自动重试。'
+    : '可以重试，或在设置页换一个文本模型。';
+  const interruption = () => {
+    if (idleAborted) return Object.assign(new Error(`文本模型 ${idleSeconds} 秒没有输出，已中止本次请求。${recovery}`), {code:'TIMEOUT'});
+    if (options.signal?.aborted) return Object.assign(new Error('文本模型调用已取消。'), {code:'ABORTED'});
+    if (timeout.aborted) return Object.assign(new Error(`文本模型 ${timeoutSeconds} 秒内没有完成，已中止本次请求。${recovery}`), {code:'TIMEOUT'});
+  };
   const stream = options.stream !== false;
   const requestStartedAt = performance.now();
   bump();
@@ -221,9 +229,8 @@ export async function writeScript(config: any, brief: any, options: any = {}) {
     });
   } catch (error: any) {
     stop();
-    if (idleAborted) throw new Error(`文本模型 ${idleSeconds} 秒没有输出，已中止本次写脚本：可以重试，或在设置页换一个文本模型。`);
-    if (options.signal?.aborted) throw new Error('文本模型调用已取消。');
-    if (timeout.aborted) throw new Error(`文本模型 ${timeoutSeconds} 秒内没有完成，已中止本次请求：可以重试，或在设置页换一个文本模型。`);
+    const stopped=interruption();
+    if (stopped) throw stopped;
     throw new Error(`文本模型没有返回结果：${String(error?.message || '请求失败').slice(0, 120)}`);
   }
   const type = String(response.headers?.get?.('content-type') || '');
@@ -245,12 +252,13 @@ export async function writeScript(config: any, brief: any, options: any = {}) {
       reasoningOnly = !!(body?.choices?.[0]?.message?.reasoning_content || body?.choices?.[0]?.message?.reasoning);
     }
   } catch (error: any) {
-    if (idleAborted) throw new Error(`文本模型 ${idleSeconds} 秒没有输出，已中止本次写脚本：可以重试，或在设置页换一个文本模型。`);
-    if (options.signal?.aborted) throw new Error('文本模型调用已取消。');
-    if (timeout.aborted) throw new Error(`文本模型 ${timeoutSeconds} 秒内没有完成，已中止本次请求：可以重试，或在设置页换一个文本模型。`);
+    const stopped=interruption();
+    if (stopped) throw stopped;
     const message = String(error?.message || '请求失败');
     throw new Error(message.startsWith('文本模型') ? message : `文本模型写脚本失败：${message.slice(0, 160)}`);
   } finally { stop(); }
+  const stopped=interruption();
+  if (stopped) throw stopped;
   const script = options.taskMessages ? stripFence(content) : normalizeScriptContract(stripFence(content));
   if (!script) {
     const reason = finishReason === 'content_filter' ? '正文被上游内容策略拦截'

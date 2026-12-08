@@ -28,13 +28,18 @@ export async function atomicJson(file: string, value: unknown) {
 
 export interface ReviewAttempt { status: 'in_flight' | 'response_saved' | 'retry_authorized'; at: string; response?: any }
 export type ReviewJournal = Record<string, ReviewAttempt[]>;
+export class ReviewRequestUncertainError extends Error {
+ constructor(readonly requestKey: string) {
+  super('REVIEW_REQUEST_UNCERTAIN:上次文本审核结果不明，未重复调用。');
+ }
+}
 /** 调用前先持久化；不确定的付费请求不自动重放。原始回包只留本地，先落盘再解析。 */
 export async function journaledReview(file: string, key: string, complete: () => Promise<any>) {
   const journal = await readJson<ReviewJournal>(file, {});
   const attempts = journal[key] || [];
   const previous = attempts.at(-1);
   if (previous?.status === 'response_saved') return previous.response;
-  if (previous?.status === 'in_flight') throw Error('REVIEW_REQUEST_UNCERTAIN:上次文本审核结果不明，未重复调用。先查看review_requests；核对后需要重试时调用retry_review后再执行independent_review，不弹额外确认窗。');
+  if (previous?.status === 'in_flight') throw new ReviewRequestUncertainError(key);
   const attempt: ReviewAttempt = { status: 'in_flight', at: new Date().toISOString() };
   attempts.push(attempt); journal[key] = attempts;
   await atomicJson(file, journal);

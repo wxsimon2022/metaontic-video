@@ -1,7 +1,7 @@
 import { CREATIVE_PROFILE_OPTIONS, CREATIVE_PROFILE_SELECTION_GUIDANCE } from '../../agents/core/creative-profile.js';
 import { FILM_ACTIONS, READ_ACTIONS, parseFilmCommand } from './contracts/commands.js';
 import { createFilmPresentationGuard } from './approvals/presentation.guard.js';
-import { creationIdentity, readJson, atomicJson, journaledReview, reviewRequestSummary, authorizeReviewRetry } from './projects/operation.repository.js';
+import { creationIdentity, readJson, atomicJson, journaledReview, reviewRequestSummary, authorizeReviewRetry, ReviewRequestUncertainError } from './projects/operation.repository.js';
 import { bindCompiledProject } from './workflows/compile.handler.js';
 import { boundedTask, scopedInputs } from './roles/context.composer.js';
 import { capabilityChannel,readCapabilityObservations } from '../video-generation/providers/capability-observations.js';
@@ -262,6 +262,17 @@ export const filmDirectorBusiness: BusinessModule = {
           try {await writeFile(temp,body,{mode:0o600,flag:'wx'}); await rename(temp,file);}finally{await rm(temp,{force:true}).catch(()=>{});}
           await pruneProjectSnapshots(dir,state).catch(()=>{});
           return respond(state,taskFor(),args.responseMode||'compact',{sha256:createHash('sha256').update(body).digest('hex'),...(verifiedIssue?{verified_issue:{issue_id:verifiedIssue.issue_id,status:verifiedIssue.status,review_revision:verifiedIssue.verification.review_revision}}:{})});
+        } catch (error) {
+          if (!(error instanceof ReviewRequestUncertainError)) throw error;
+          return {
+            status:'blocked',
+            errorCode:'REVIEW_REQUEST_UNCERTAIN',
+            project_id:id,
+            expectedRevision:args.expectedRevision,
+            requestKey:error.requestKey,
+            next_action:'review_requests',
+            reason:'上次文本审核没有保存回包，本次未向模型发起请求。先核对请求状态；用户明确要求重试后，使用返回的 requestKey 和 expectedRevision 调用 retry_review，再执行一次 independent_review。已有回包时沿用原结果。',
+          };
         } finally {try{if(release)await release();}finally{if(!readonly)locks.delete(id);}}
       },
     }));
