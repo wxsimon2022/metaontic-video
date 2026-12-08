@@ -41,6 +41,7 @@ function makePage({ form, t, manager }) {
         const versionPolicy = useVersionPolicy();
         const updateLatest = versionPolicy.required && (!checkedLatest || isNewerVersion(versionPolicy.minimum, checkedLatest)) ? versionPolicy.minimum : checkedLatest;
         const updateRequest = React.useRef(0);
+        const [autoUpdateTarget, setAutoUpdateTarget] = React.useState('');
         // 更新说明固定使用本机包内内容，不受远端版本和检查缓存影响。
         const releaseNotes = packageInfo.releaseNotes;
         const [updateAt, setUpdateAt] = React.useState('');
@@ -51,7 +52,7 @@ function makePage({ form, t, manager }) {
           catch { return ''; }
         });
 
-        const { readUpdateCache, checkForUpdate, runOnlineUpdate, deferUpdate } = createUpdateActions({
+        const { readUpdateCache, checkForUpdate, runOnlineUpdate, runAutomaticUpdate, deferUpdate } = createUpdateActions({
           get UPDATE_CACHE_KEY() { return UPDATE_CACHE_KEY; },
           get PLUGIN_VERSION() { return PLUGIN_VERSION; },
           get isNewerVersion() { return isNewerVersion; },
@@ -87,8 +88,14 @@ function makePage({ form, t, manager }) {
             if (cached.at) setUpdateAt(new Date(cached.at).toLocaleTimeString());
             setUpdateStatus('ok');
           }
-          checkForUpdate(true).catch(() => {});
+          checkForUpdate(true).then(latest => { if (latest) setAutoUpdateTarget(latest); }).catch(() => {});
         }, [props?.view]);
+
+        React.useEffect(() => {
+          if (props?.view === 'summary' || !autoUpdateTarget) return;
+          if (versionPolicy.required && isNewerVersion(versionPolicy.minimum, autoUpdateTarget)) return;
+          void runAutomaticUpdate(autoUpdateTarget).catch(() => {});
+        }, [props?.view, autoUpdateTarget, versionPolicy.required, versionPolicy.minimum]);
 
         if (props && props.view === 'summary') {
           const configured = Boolean(value.model) || Boolean(snapshot.secrets?.apiKey);

@@ -100,7 +100,7 @@ export function createUpdateHint({ version = '', isNewerVersion, fetchRecentVers
   return { snapshot, pending, subscribe, sync, refresh, defer, forget, readCache };
 }
 
-/** 与宿主 React 绑定的两块界面：左侧栏图标上的小圆点、面板顶部的更新入口（两步确认）。 */
+/** 与宿主 React 绑定的两块界面：左侧栏更新提示、面板顶部自动更新状态。 */
 export function createUpdateHintView({
   React, h, t, hint, version, isNewerVersion, manager, useVersionPolicy = () => ({ required: false, minimum: '' }),
   pluginPackage, updateSpec, updateAttempts, cacheKey, maxAge,
@@ -123,8 +123,7 @@ export function createUpdateHintView({
   }
 
   /**
-   * 面板顶部的更新入口。跟设置页同一条口径：只提供检查更新与二次确认更新到最新正式版，
-   * 第一下把按钮转成「确认更新到 vX」，第二下才真的重装；不提供版本选择与降级。
+   * 面板顶部的更新入口。新正式版由背景流程自动安装；保留失败后的手动更新入口，不提供版本选择与降级。
    */
   function UpdateHintBanner() {
     const rawState = useUpdateHint();
@@ -134,7 +133,7 @@ export function createUpdateHintView({
     const [status, setStatus] = React.useState('idle');
     const [message, setMessage] = React.useState('');
     const [confirm, setConfirm] = React.useState(false);
-    const { forgetUpdateCheck, runOnlineUpdate } = createUpdateActions({
+    const { forgetUpdateCheck, runOnlineUpdate, runAutomaticUpdate } = createUpdateActions({
       get UPDATE_CACHE_KEY() { return cacheKey; },
       get UPDATE_MAX_AGE_MS() { return maxAge; },
       get PLUGIN_VERSION() { return version; },
@@ -155,6 +154,10 @@ export function createUpdateHintView({
       setUpdateDeferred() { /* 「稍后」由 store 自己记 */ },
     });
     React.useEffect(() => { void hint.refresh(false); }, []);
+    React.useEffect(() => {
+      if (!state.latest || (policy.required && isNewerVersion(policy.minimum, state.latest))) return;
+      void runAutomaticUpdate(state.latest).then(() => hint.sync()).catch(() => {});
+    }, [state.latest, policy.required, policy.minimum]);
     if (!state.pending && status === 'idle') return null;
     const line = status === 'installing' ? t('versionUpdating') : message;
     return h('div', { key: 'update-hint', className: 'mov-panel-update', 'data-field': 'panel-update' }, [

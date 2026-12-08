@@ -39,7 +39,7 @@ export const CHANGELOG_URL = `${GITHUB.web}/blob/master/CHANGELOG.md`;
 export const UPDATE_SPEC = PLUGIN_PACKAGE;
 export const UPDATE_MIRROR = 'https://registry.npmmirror.com';
 export const updateMirrorUrl = (version = 'latest') => `${UPDATE_MIRROR}/${PLUGIN_PACKAGE}/${encodeURIComponent(version)}`;
-export const UPDATE_CACHE_KEY = `${PLUGIN_ID}.update-check-v5`;
+export const UPDATE_CACHE_KEY = `${PLUGIN_ID}.update-check-v6`;
 export const UPDATE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 export const UPDATE_ATTEMPTS = 3;
 /** 正式版成品包名与下载地址（安装框只填这个 tgz 地址）。 */

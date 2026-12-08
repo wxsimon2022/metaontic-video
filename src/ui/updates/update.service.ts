@@ -187,10 +187,11 @@ async function checkForUpdate(silent = false) {
 }
 
 /** 仅在用户二次确认后安装已发布标签，保留当前插件作为失败退路。 */
-async function runOnlineUpdate() {
-    if (context.updateConfirm !== true) return;
+async function runOnlineUpdate({ automatic = false, target: requestedTarget = '' } = {}) {
+    if (!automatic && context.updateConfirm !== true) return;
     context.setUpdateConfirm(false);
-    if (context.PLUGIN_VERSION && context.isNewerVersion?.(context.updateLatest, context.PLUGIN_VERSION) !== true) {
+    const target = requestedTarget || context.updateLatest;
+    if (context.PLUGIN_VERSION && context.isNewerVersion?.(target, context.PLUGIN_VERSION) !== true) {
         context.setUpdateStatus('ok');
         context.setUpdateMessage(context.t('versionLatest'));
         return;
@@ -198,7 +199,7 @@ async function runOnlineUpdate() {
     // 先把「更新中」摆上：重装会把本插件的客户端模块换掉，页面随时可能消失，
     // 用户至少要立刻看到按钮/文案变了，而不是以为点了没反应。
     context.setUpdateStatus('installing');
-    context.setUpdateMessage('');
+    context.setUpdateMessage(automatic ? context.t('versionAutoUpdating', { version: target }) : '');
     const probe = context.manager ? context.manager() : { manager: null, tried: ['未注入'] };
     const pluginManager = probe.manager;
     if (!pluginManager || typeof pluginManager.updateBundle !== 'function') {
@@ -231,7 +232,6 @@ async function runOnlineUpdate() {
         context.setUpdateMessage('无法核实插件安装来源或元信息，已停止更新，未执行替换。请保留现有配置和安装目录，核对安装状态后再处理；不要重置 API密钥或先卸载。');
         return;
     }
-    const target = context.updateLatest;
     if (!/^\d+\.\d+\.\d+$/.test(target || '')
         || (context.availableVersions && !context.availableVersions.includes(target))) {
         context.setUpdateStatus('failed');
@@ -310,12 +310,28 @@ async function runOnlineUpdate() {
         ? context.t('versionUpdateRestart', { version })
         : context.t(applied ? 'versionUpdateDone' : 'versionUpdatePending', { version }));
 }
+
+/**
+ * 在成功读取镜像正式版后自动升级一次。记录目标版本可防止通信结果不明时，
+ * 下次打开设置页就重放同一个 updateBundle 请求；失败时仍可手动检查和处理。
+ */
+async function runAutomaticUpdate(target) {
+    if (!/^\d+\.\d+\.\d+$/.test(target || '')
+        || context.isNewerVersion?.(target, context.PLUGIN_VERSION) !== true) return false;
+    const key = `${context.UPDATE_CACHE_KEY}.auto-attempted`;
+    try {
+        if (window.localStorage.getItem(key) === target) return false;
+        window.localStorage.setItem(key, target);
+    } catch { /* 持久化被禁用时仍可在本次运行中尝试 */ }
+    await runOnlineUpdate({ automatic: true, target });
+    return true;
+}
 function deferUpdate() {
     context.setUpdateConfirm(false);
     context.setUpdateDeferred(context.updateLatest);
     try { window.localStorage.setItem(`${context.UPDATE_CACHE_KEY}.deferred`, context.updateLatest); } catch {}
 }
-  return { deferUpdate, readUpdateCache, rememberUpdateCheck, forgetUpdateCheck, checkForUpdate, runOnlineUpdate };
+  return { deferUpdate, readUpdateCache, rememberUpdateCheck, forgetUpdateCheck, checkForUpdate, runOnlineUpdate, runAutomaticUpdate };
 }
 
 /** Ordinary updates are optional: checking and dismissing never install anything. */
