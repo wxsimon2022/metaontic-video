@@ -3,21 +3,22 @@ import { validateArtifact } from '../artifacts/artifact.service.js';
 import { STAGE_ARRAYS, ITEM_ARRAYS } from './fields.js';
 import { parseJsonContent } from './json-content.js';
 /** 仅检查候选，不写材料、不改变修订或批准，更不补造剧情道具。 */
-export function checkSubmission(state:any,stage:string,content:string) {
+export function checkSubmission(state:any,stage:string,content:unknown) {
+ const text=typeof content==='string'?content:'';
  let data:any;
- try {data=parseJsonContent(content);} catch(error:any) {
+ try {data=typeof content==='string'?parseJsonContent(content):content;} catch(error:any) {
   const match=String(error?.message||'').match(/(?:position|at)\s+(\d+)/i);
-  const position=match?Math.min(Number(match[1]),content.length):content.length;
-  const before=content.slice(0,position);
+  const position=match?Math.min(Number(match[1]),text.length):text.length;
+  const before=text.slice(0,position);
   const line=before.split('\n').length;
   const column=position-(before.lastIndexOf('\n')+1)+1;
-  const excerpt=content.slice(Math.max(0,position-32),Math.min(content.length,position+32)).replace(/[\r\n\t]+/g,' ');
+  const excerpt=text.slice(Math.max(0,position-32),Math.min(text.length,position+32)).replace(/[\r\n\t]+/g,' ');
   const detail=excerpt?` 错误附近：${JSON.stringify(excerpt)}。`:'';
   return {valid:false,error_code:'INVALID_ARTIFACT_JSON',issues:[{path:'content',message:`材料不是合法 JSON（第 ${line} 行，第 ${column} 列，字符位置 ${position}）。检查该位置附近的括号、逗号、引号或代码围栏；只修正 JSON 结构，保留原有创作内容。${detail}`}],expectedRevision:state.revision};
  }
  const arrays=STAGE_ARRAYS[stage]||[];
  if(!data||typeof data!=='object'||Array.isArray(data))return {valid:false,error_code:'INVALID_ARTIFACT',issues:[{path:'content',message:'材料顶层必须是 JSON 对象。'}],expectedRevision:state.revision};
- const issues=arrays.filter(k=>!Array.isArray(data[k])).map(k=>({path:k,message:`顶层 ${k} 必须是数组。无适用内容时显式提供 []；如有已批准内容，须完整保留，不得为通过校验清空。`}));
+ const issues=arrays.filter(k=>!Array.isArray(data[k])).map(k=>({path:k,message:`顶层 ${k} 必须是数组。${stage==='assets'&&k==='scenes'?'从已批准剧本 scenes 沿用原场次 scene_id，逐场补齐资产登记。':stage==='assets'&&k==='props'?'从已有资产和当前剧本补齐本片道具；确实没有道具才传 props:[]。':'无适用内容时显式提供 []。'}如有已批准内容，须完整保留，不得为通过校验清空。`}));
  for(const [collection,fields] of Object.entries(ITEM_ARRAYS[stage]||{})) {
   if(!Array.isArray(data[collection]))continue;
   data[collection].forEach((item,index)=>{

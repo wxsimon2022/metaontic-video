@@ -40,6 +40,14 @@ export function parseFilmCommand(raw: any): FilmCommand & Record<string, any> {
   if (args.materialPart !== undefined && (!Number.isSafeInteger(args.materialPart) || args.materialPart < 1)) throw Error('INVALID_MATERIAL_PART');
   if (args.action === 'retry_review' && !/^[a-f0-9]{64}$/.test(args.requestKey || '')) throw Error('INVALID_REVIEW_REQUEST_KEY');
   if (args.entityIds !== undefined && (!Array.isArray(args.entityIds) || args.entityIds.some(id => typeof id !== 'string' || !id))) throw Error('INVALID_ENTITY_IDS');
+  if (args.artifact !== undefined) {
+    if (!['submit', 'validate', 'chapter_submit'].includes(args.action) || args.content !== undefined
+      || !args.artifact || typeof args.artifact !== 'object' || Array.isArray(args.artifact)) {
+      throw Error('INVALID_ARTIFACT_ARGUMENT:submit、validate、chapter_submit 可传顶层 artifact 对象，与 content 二选一。');
+    }
+    args.payload = args.artifact;
+    return args;
+  }
   const jsonField = args.action === 'configure_profile' ? 'projectSpec'
     : ['submit', 'revise', 'chapter_plan', 'chapter_submit', 'verify_issue'].includes(args.action) ? 'content' : null;
   if (jsonField) {
