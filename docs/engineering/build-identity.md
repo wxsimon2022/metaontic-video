@@ -4,7 +4,7 @@
 
 npm pack 的 prepack 验证源码、版本、清单和实际文件；未构建或文件不符立即失败。正常打包不得使用 --ignore-scripts 跳过此检查。
 
-本地安装使用 npm run install:local -- desktop（默认 desktop）。先检查活动视频，再构建、校验、打包。成品路径包含完整构建摘要，避免同版本覆盖同路径 tgz 后 pnpm 继续使用旧缓存；安装后逐项核对托管文件。不修改版本号、不发布、不卸载、不改业务配置。Windows 使用 cmd.exe 调用 .cmd，拒绝 shell 元字符；macOS 用 spawn 参数数组。两平台都使用 node:path 和系统用户目录。
+本地安装使用 npm run install:local -- desktop（默认 desktop），macOS/Linux 也可直接执行 scripts/install-local.sh。先检查活动视频，再构建、校验、打包。每次安装使用唯一成品路径并强制 pnpm 重新解包，避免同版本包被当作已安装而留下旧文件；npm pack 缓存放在本次构建目录，避免受全局缓存权限影响。安装后逐项核对托管文件。不修改版本号、不发布、不卸载、不改业务配置。Windows 使用 cmd.exe 调用 .cmd，拒绝 shell 元字符；macOS 用 spawn 参数数组。两平台都使用 node:path 和系统用户目录。
 
 只读 /metaontic-video/runtime-version 报告当前执行模块的内嵌标识与磁盘清单，沿用宿主本地服务认证。在线更新只有宿主返回 applied 且实时查询的目标版本、运行摘要、安装摘要均一致才显示完成。查询和响应体均有超时；旧宿主/端点缺失/状态不明显示已安装待确认，不重复安装、不无证要求重启。video_config 的 runtime 提供实际执行模块标识，不能将磁盘安装成功当作热加载实测。
 

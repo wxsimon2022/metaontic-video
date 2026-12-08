@@ -8,11 +8,11 @@
 
 ## 运维操作
 
-策略随正式包写入 package.json 的 updatePolicy 字段，客户端只读取中国镜像 `registry.npmmirror.com` 的 `latest` 清单；浏览器经宿主同源接口读取，不请求 Gitee、GitHub 或 npm 官方源。`config/update-policy.json` 保留为仓库内可读副本，必须与 package.json 完全一致。4.6.14 成品的最低版本为 4.6.13，revision 为 4。
+策略随正式包写入 package.json 的 updatePolicy 字段，客户端只读取中国镜像 `registry.npmmirror.com` 的 `latest` 清单；浏览器经宿主同源接口读取，不请求 Gitee、GitHub 或 npm 官方源。`config/update-policy.json` 保留为仓库内可读副本，必须与 package.json 完全一致。4.6.14 成品的最低版本为 4.6.13，revision 为 4。提升策略时将新门槛与新正式版一同发布；镜像检查会拒绝 minimum_version 高于 latest 的清单。
 
-1. 先发布并核对要提升到的正式版成品。不能先提升门槛再发布。
-2. 同时修改 package.json 的 updatePolicy 与 config/update-policy.json：minimum_version 为已发布的正式版号，revision 在已有最大值上加一。
-3. 发布新的正式版。npm 同版本不可覆盖，策略变更必须随新版本进入镜像；只修改仓库文件不会影响用户。
+1. 选择本次正式版为最低支持版本，将 minimum_version 设为该版本，revision 在已有最大值上加一。
+2. 同时修改 package.json 的 updatePolicy 与 config/update-policy.json，确保两份内容完全一致。
+3. 发布并核对正式版成品及中国镜像 `latest`。策略随该版进入镜像；只修改仓库文件不会影响用户。
 4. 在线客户端界面及受限制的工具调用约每五分钟重新检查镜像 `latest`。单一来源，不再合并双仓策略。关闭界面后首次创作工具调用仍检查。
 5. 撤销一次限制时，用更大的 revision 将 minimum_version 降到已发布的支持版本；不能倒退 revision 或删除字段来撤销。
 
