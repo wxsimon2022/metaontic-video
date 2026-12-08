@@ -81,11 +81,9 @@
       "versions": [
         {
           "version": "4.6.22",
-          "publishTimestamp": 1796735738,
+          "publishTimestamp": 1796736011,
           "source": {
-            "type": "git",
-            "url": "https://gitee.com/hackloop/metaontic-video.git",
-            "commit": "1614c630b45d7dbc3849eee4ee8fe9c9b123a184"
+            "type": "npm"
           },
           "engines": {
             "dsh": ">=0.2.0"
@@ -93,11 +91,9 @@
         },
         {
           "version": "4.6.21",
-          "publishTimestamp": 1796735272,
+          "publishTimestamp": 1796735764,
           "source": {
-            "type": "git",
-            "url": "https://gitee.com/hackloop/metaontic-video.git",
-            "commit": "3c2c5871878b378caf437fe085c9fae6710369f2"
+            "type": "npm"
           },
           "engines": {
             "dsh": ">=0.2.0"
@@ -125,9 +121,11 @@
         },
         {
           "version": "4.6.18",
-          "publishTimestamp": 1796726064,
+          "publishTimestamp": 1796725522,
           "source": {
-            "type": "npm"
+            "type": "git",
+            "url": "https://gitee.com/hackloop/metaontic-video.git",
+            "commit": "4a748e91478e67fe09d4eacf335542c57c13ba25"
           },
           "engines": {
             "dsh": ">=0.2.0"
