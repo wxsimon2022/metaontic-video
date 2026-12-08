@@ -56,3 +56,19 @@ test('交互动作只依据持久化阶段与真实nextTask派生，不授予付
  const approval=deriveCreativeInteraction(state,{status:'needs_input',stage:'script',approval_required:['creative'],expectedRevision:9});
  assert.equal(approval.action,'CONTINUE_WORKFLOW');assert.deepEqual(approval.required_stages,['creative']);
 });
+
+test('精简终审响应明确区分复核成功和终审被拦截',()=>{
+ const state={revision:36,status:'REVISE_REQUIRED'};
+ const next={action:'independent_review',stage:'review',expectedRevision:36};
+ const verified={issue_id:'ISS-002',status:'VERIFIED',review_revision:34};
+ const response=projectResponse(state,next,'compact',{verified_issue:verified});
+ assert.deepEqual(response.verified_issue,verified);
+ assert.equal(response.nextTask.action,'independent_review');
+ assert.equal(response.status,'REVISE_REQUIRED');
+ const blocked=projectResponse(state,{action:'repair'},'compact',{blocked_action:'independent_review',message:'先修复待办问题'});
+ assert.equal(blocked.blocked_action,'independent_review');
+ assert.equal(blocked.message,'先修复待办问题');
+ const compiled=deriveCreativeInteraction(state,{action:'prepare_production'});
+ assert.equal(compiled.phase,'generation_preparation');
+ assert.equal(compiled.authorizes_paid_generation,false);
+});

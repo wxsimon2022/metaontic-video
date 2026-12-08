@@ -32,6 +32,7 @@ export function deriveCreativeInteraction(state:any,nextTask:any) {
    authorizes_paid_generation:false,
   };
  }
+ if(nextTask?.action==='prepare_production') return {phase:'generation_preparation',action:'CONTINUE_WORKFLOW',stage:null,project_revision:revision,authorizes_paid_generation:false};
  if(nextTask?.action==='compile') return {phase:'generation_plan',action:'PREPARE_GENERATION',stage:null,project_revision:revision,authorizes_paid_generation:false};
  if(['independent_review','repair','recheck'].includes(nextTask?.action)) return {phase:'quality_review',action:'CONTINUE_WORKFLOW',stage,project_revision:revision,authorizes_paid_generation:false};
  if(['submit','chapter_plan','chapter_submit','configure_profile'].includes(nextTask?.action)) return {phase:'creative_work',action:'CONTINUE_WORKFLOW',stage,project_revision:revision,authorizes_paid_generation:false};
@@ -60,6 +61,8 @@ export function projectResponse(state:any,nextTask:any,mode:string='full',extra:
   ...(state.production?{production:state.production,production_stale:state.production.source_revision!==state.revision}:{}),
   ...(continuation?{continuation}:{}),
   interaction,
+  ...(extra.blocked_action?{blocked_action:extra.blocked_action,message:extra.message}:{}),
+  ...(extra.verified_issue?{verified_issue:extra.verified_issue}:{}),
   ...(extra.sha256?{sha256:extra.sha256}:{}),...(extra.reused?{reused:true}:{}),nextTask,
   read_hint:'完整材料已保存。nextTask 含本阶段完整所需输入，可直接继续，不必再 next/read。补查单个产物用 read + stage；需要全部历史时用 read + responseMode:"full"。',
  };

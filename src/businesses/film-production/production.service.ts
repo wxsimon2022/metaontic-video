@@ -109,7 +109,16 @@ export const filmDirectorBusiness: BusinessModule = {
           const observations=await readCapabilityObservations();
           const channelChanged=!!state.capability_channel&&state.capability_channel!==channel;
           const currentCapabilities=()=>channelCapabilities(state.project_spec?.target_model||resolveModel(runtime.config),channel,observations);
-          const taskFor=()=>{const task:any=nextTask(state);return boundedTask({...task,...(task.model_profile?{model_profile:currentCapabilities()}:{}),execution_plan:executionContext(),channel_changed:channelChanged});};
+          const taskFor=()=>{
+            const task:any=nextTask(state);
+            const production=state.production;
+            if(task.action==='compile' && !channelChanged && production?.source_revision===state.revision
+              && production.videoProjectId && production.plan_digest && production.model_name===resolveModel(runtime.config)) {
+              return {action:'prepare_production',expectedRevision:state.revision,videoProjectId:production.videoProjectId,
+                instructions:'制作计划已经绑定。使用 video_project prepare 确认角色图路线；尚未取得明确答复时保留待确认，费用确认前不可提交视频。'};
+            }
+            return boundedTask({...task,...(task.model_profile?{model_profile:currentCapabilities()}:{}),execution_plan:executionContext(),channel_changed:channelChanged});
+          };
 
           if(args.action==='capabilities')return currentCapabilities();
           const requestFile = path.join(dir, 'review-requests.json');
@@ -181,7 +190,7 @@ export const filmDirectorBusiness: BusinessModule = {
           }
           if (args.action === 'revise') state=reviseEntities(state,args.stage,args.payload,args.expectedRevision);
           if (args.action === 'schedule') scheduleTask(state,taskFor());
-          if (args.action === 'verify_issue') verifyIssue(state,args.issueId,args.payload);
+          const verifiedIssue=args.action==='verify_issue'?verifyIssue(state,args.issueId,args.payload):null;
           if (args.action === 'task_result') taskResult(state,args.taskKey,args.taskStatus,args.errorCode);
           if (args.action === 'compile') {
             if (state.revision!==args.expectedRevision) throw Error('REVISION_CONFLICT');
@@ -229,7 +238,7 @@ export const filmDirectorBusiness: BusinessModule = {
           const temp=path.join(dir,`${randomUUID()}.tmp`);
           try {await writeFile(temp,body,{mode:0o600,flag:'wx'}); await rename(temp,file);}finally{await rm(temp,{force:true}).catch(()=>{});}
           await pruneProjectSnapshots(dir,state).catch(()=>{});
-          return respond(state,taskFor(),args.responseMode||'compact',{sha256:createHash('sha256').update(body).digest('hex')});
+          return respond(state,taskFor(),args.responseMode||'compact',{sha256:createHash('sha256').update(body).digest('hex'),...(verifiedIssue?{verified_issue:{issue_id:verifiedIssue.issue_id,status:verifiedIssue.status,review_revision:verifiedIssue.verification.review_revision}}:{})});
         } finally {try{if(release)await release();}finally{if(!readonly)locks.delete(id);}}
       },
     }));
