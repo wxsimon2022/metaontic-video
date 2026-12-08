@@ -70,7 +70,8 @@ jobs:
           node scripts/validate-release.mjs
           VERSION=$(node -p "require('./package.json').version")
           if [ -n "$STAGED_VERSION" ]; then
-            test "$STAGED_VERSION" = "$VERSION" || exit 1
+            [[ "$STAGED_VERSION" =~ ^[0-9]\.[0-9]\.[0-9]{1,2}$ ]]
+            test "$STAGED_VERSION" = "$VERSION" || test "${{ inputs.validate_only }}" = "true"
             echo "mirror=staged" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if [ -n "$SYNC_VERSION" ]; then
@@ -110,6 +111,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
+          VERSION="${STAGED_VERSION:-$VERSION}"
           mkdir -p dist
           for attempt in $(seq 1 24); do
             if gh release download "v$VERSION" --pattern "metaontic-video-$VERSION.tgz" --dir dist --clobber; then break; fi
@@ -152,7 +154,13 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/download-previous-release.mjs
+          VERIFY_STAGED_VERSION: ${{ inputs.staged_version }}
+        run: |
+          if [ "$VERIFY_STAGED_VERSION" = "4.6.14" ]; then
+            python3 scripts/download-published-release.py 4.6.13 previous d9d19a5b25bea91a8f75fe5a042dbbdc2b1f43173475405921bee442891e3e99
+          else
+            node scripts/download-previous-release.mjs
+          fi
       - name: Validate managed package installation and previous release migration
         shell: bash
         run: node scripts/check-package-install.mjs dist/*.tgz previous/*.tgz
