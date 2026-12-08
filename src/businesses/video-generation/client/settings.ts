@@ -77,7 +77,7 @@ function makePage({ form, t, manager }) {
         // 进入完整设置页先显示缓存，同时后台检查；摘要视图不触发检查。
         const updateTried = React.useRef(false);
         React.useEffect(() => {
-          if (props?.view === 'summary') { updateTried.current = false; return; }
+          if (props?.view === 'summary') { updateTried.current = false; setAutoUpdateTarget(''); return; }
           if (updateTried.current) return;
           updateTried.current = true;
           setUpdateLatest(''); setUpdateConfirm(false); setUpdateAt(''); setUpdateStatus('idle'); setUpdateMessage('');

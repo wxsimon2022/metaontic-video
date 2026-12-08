@@ -13,6 +13,7 @@ function setup() {
   vm.runInContext(sourceOf('ui/updates/update.service'), h);
   const context = {
     UPDATE_CACHE_KEY: 'test', UPDATE_MAX_AGE_MS: 1000, updateCommit: { current: '' },
+    PLUGIN_VERSION: '3.0.0', isNewerVersion: (a, b) => a.localeCompare(b, undefined, { numeric: true }) > 0,
     get updateLatest() { return state.latest; }, get updateConfirm() { return state.confirmed; },
     setUpdateDeferred: value => { state.deferred = value; }, setUpdateConfirm: value => { state.confirmed = value; },
     setUpdateLatest: value => { state.latest = value; }, setUpdateStatus() {}, setUpdateMessage() {}, setUpdateAt() {},
@@ -24,7 +25,7 @@ function setup() {
   return { h, state, saved, actions: h.createUpdateActions(context) };
 }
 
-test('automatic checks and deferral never install, and manual checks restore the reminder', async () => {
+test('a background version check alone does not install, and manual checks restore the reminder', async () => {
   const { actions, state, saved } = setup();
   await actions.checkForUpdate(true);
   assert.equal(state.installs, 0);
@@ -38,6 +39,16 @@ test('automatic checks and deferral never install, and manual checks restore the
   assert.equal(state.deferred, '');
   assert.equal(saved.has('test.deferred'), false);
   assert.equal(state.installs, 0);
+});
+
+test('a newer verified release installs automatically only once without confirmation', async () => {
+  const { actions, state, saved } = setup();
+  assert.equal(await actions.runAutomaticUpdate('3.5.0'), true);
+  assert.equal(state.installs, 1);
+  assert.equal(state.confirmed, false);
+  assert.equal(saved.get('test.auto-attempted'), '3.5.0');
+  assert.equal(await actions.runAutomaticUpdate('3.5.0'), false);
+  assert.equal(state.installs, 1);
 });
 
 test('install requires explicit confirmation even if runOnlineUpdate is called directly', async () => {

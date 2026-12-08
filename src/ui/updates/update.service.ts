@@ -7,6 +7,8 @@ import {
   UPDATE_REGISTRY_PATH,
   UPDATE_SPEC,
 } from '../../shared/constants/plugin.js';
+
+const automaticUpdateAttempts = new Set();
 export function createUpdates({ h, fetchSource }: any) {
     // 仓库地址、缓存键与重试次数统一写在 src/shared/constants/plugin.ts。
     /** 构建时由 esbuild --define 注入的版本号；从源码直接跑（没注入）时为空串。 */
@@ -318,11 +320,13 @@ async function runOnlineUpdate({ automatic = false, target: requestedTarget = ''
 async function runAutomaticUpdate(target) {
     if (!/^\d+\.\d+\.\d+$/.test(target || '')
         || context.isNewerVersion?.(target, context.PLUGIN_VERSION) !== true) return false;
+    if (automaticUpdateAttempts.has(target)) return false;
     const key = `${context.UPDATE_CACHE_KEY}.auto-attempted`;
     try {
-        if (window.localStorage.getItem(key) === target) return false;
+        if (window.localStorage.getItem(key) === target) { automaticUpdateAttempts.add(target); return false; }
         window.localStorage.setItem(key, target);
     } catch { /* 持久化被禁用时仍可在本次运行中尝试 */ }
+    automaticUpdateAttempts.add(target);
     await runOnlineUpdate({ automatic: true, target });
     return true;
 }
