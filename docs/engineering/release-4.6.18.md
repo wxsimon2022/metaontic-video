@@ -9,7 +9,9 @@ MetaOnticVideo v4.6.18
 
 验证
 - 本地构建及测试通过。
-- Windows/macOS成品安装及升级为CI上传前置条件。
+- 全量测试 979/979 通过。
+- GitHub Actions 运行 48039566752 成功；Windows 与 macOS 均通过同一 `.tgz` 的安装及从上一正式版升级检查。
+- Gitee、GitHub 正式发行版及附件已核对；npm 与 npmmirror 的 `latest` 均为 4.6.18，成品 SHA-512 一致。
 - 桌面GUI与付费调用未由发布脚本自动验证。
 
 指南核对：已核对本次 JSON 外围格式兼容修复不涉及用户操作说明；使用说明书 Markdown、PDF 与配图继续保持本地，不纳入源码仓库或插件包。
