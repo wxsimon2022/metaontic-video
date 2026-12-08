@@ -323,7 +323,7 @@ export function reconcileDeterministicReviewIssues(report:any,input:any,issueReg
    if(validOrder)resolve(issue,`确定性对白核验通过：${shotId} 的已提交提示词按镜头对白引用顺序逐字包含原台词，并在台词前标明对应说话人`);
   }
   if(issue.category==='SCENE_STATE_MAPPING') {
-   const sceneIds=[...new Set(String(issue.artifact_id||issue.location||'').match(/\bs[\w-]+\b/g)||[])];
+   const sceneIds=[...new Set([...String(issue.artifact_id||issue.location||'').matchAll(/assets\.scenes\.(s[\w-]+)/g)].map((match:any)=>match[1]))];
    if(!sceneIds.length)continue;
    let valid=sceneIds.every((sceneId:string)=>{
     const scene=scenes.get(sceneId),relevant=shots.filter((shot:any)=>shot.scene_id===sceneId);
