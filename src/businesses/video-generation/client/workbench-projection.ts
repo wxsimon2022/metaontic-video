@@ -143,7 +143,7 @@ export function projectFromRecords(saved: any, chat: any) {
   return {
     film: saved.film,
     production: saved.production,
-    video,
+    video: saved.production?.segmentProgress || video,
     previews: saved.previews || {},
     shots: (Array.isArray(saved.shots) ? workbenchShots(saved.shots) : [])
       .map(shot => ({ ...shot, prompt: prompts.get(shot.id) || '' })),

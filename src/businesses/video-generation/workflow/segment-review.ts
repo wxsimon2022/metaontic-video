@@ -3,7 +3,7 @@ import path from 'node:path';
 import { readFile, writeFile, rename, rm, stat } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { readPauseFile, resumeDirOf } from './resume.js';
-import { sessionOwner, lockProject } from './project.js';
+import { sessionOwner, lockProject, readProject, writeProject } from './project.js';
 import { appendRequestLog } from '../../../shared/utils/logging.js';
 
 async function segmentSnapshot(dir) {
@@ -21,6 +21,35 @@ async function accepted(dir, key, exec) {
     return data.version === 1 && data.owner === sessionOwner(exec) && data.key === key && data.approved === true;
   } catch { return false; }
 }
+export async function rememberSegmentProgress(exec:any,result:any) {
+  const dir=resumeDirOf(result?.resumeDir);
+  if(!dir||result?.paused!==true)return;
+  const saved=await readPauseFile(dir);
+  const id=saved.options?.projectId;
+  if(!id||!saved.done)return;
+  await lockProject(id,async()=>{
+    const project=await readProject(id,exec);
+    if(project.segmentResume===dir)return;
+    project.segmentResume=dir;
+    await writeProject(project);
+  });
+}
+
+export async function readSegmentProgress(project:any,exec:any) {
+  const dir=resumeDirOf(project.segmentResume);
+  if(!dir)return null;
+  try {
+    const snap=await segmentSnapshot(dir);
+    const {saved,done,last}=snap;
+    if(saved.options?.projectId!==project.id||saved.pendingTask||saved.deliveryPending||done>=saved.plan.length)return null;
+    const localPath=await stat(snap.file).then(info=>info.isFile()?snap.file:undefined,()=>undefined);
+    return {projectId:project.id,tool:saved.toolName==='video_extend'?'video_extend':'video_generate',
+      phase:await accepted(dir,snap.key,exec)?'segment_approved':'segment_review',
+      resume:dir,completed:done,remaining:saved.plan.slice(done).reduce((sum,step)=>sum+step.seconds,0),
+      media:[{kind:'video',localPath,url:last.videoUrl,taskId:last.taskId,label:`第 ${done} 段`}]};
+  } catch { return null; }
+}
+
 export async function assertSegmentReviewed(exec, args) {
   const dir = resumeDirOf(args?.resume);
   if (!dir || args.cumulativePreview === true) return;

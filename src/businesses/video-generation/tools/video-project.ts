@@ -63,6 +63,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
     parameters: { type: 'object', properties: {
       resume: { type: 'string', description: 'review_segment审核已完成分段，传原resumeDir；先正文展示视频，再调用本动作弹结果确认窗。' },
       action: { type: 'string', enum: ['prepare', 'review', 'storyboard', 'status', 'review_segment'] }, projectId: { type: 'string' },
+      useCompiledPlan: { type: 'boolean', description: '专业项目 review 可读取已绑定的编译参数。specification 仅需补充已确认的参考图或其他执行选项，不能覆盖编译内容。' },
       captureScript: { type: 'boolean', description: '传true时插件把本轮用户可见正文里的完整脚本落成script.md：脚本只需在正文生成一次，不要再用写文件工具写一遍。首次storyboard时使用；review复用已保存稿件，不重复捕获。改稿后重新storyboard并展示新版。' },
       duration: { type: 'integer', description: 'prepare时仅传用户已明确指定或回答确认的目标总秒数；普通短片4–60秒，更长内容走专业film_project。原始需求未写但已在完善创意中回答也必须传值；同项目沿用已保存值，只有从未确认才省略。续拍指本次新增的总秒数，不是每段时长。' },
       ratio: { type: 'string', enum: ['16:9', '9:16'], description: 'prepare时传用户已确认的画幅；普通项目会持久化为脚本、分镜、审核和生成的唯一画幅。' },
@@ -167,10 +168,12 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         }
         const planning = await resolveProjectPlanning(data);
         if (planning && !data.planning) data.planning = planning;
-        const spec = args.specification ? normalizeProductionSpec(config,args.toolName||'video_generate',args.specification) : null;
+        if(args.useCompiledPlan && (!data.filmSource || args.specification?.resume)) throw Error('只有专业项目首次制作审核支持 useCompiledPlan；续做沿用原 resume。');
+        const source=data.filmSource?JSON.parse(await readFile(data.filmSource.path,'utf8')):null;
+        const requested=args.useCompiledPlan?{...source?.production?.specification,...args.specification}:args.specification;
+        const spec = requested ? normalizeProductionSpec(config,args.toolName||'video_generate',requested) : null;
         if(data.filmSource) {
           if(args.toolName && args.toolName!=='video_generate')throw Error('COMPILED_TOOL_MISMATCH');
-          const source=JSON.parse(await readFile(data.filmSource.path,'utf8'));
           assertCompiledProduction(data,source,spec,resolveModel(config));
         }
         const allowed = new Set(Object.keys(args.toolName === 'video_extend' ? extensionProperties : generationProperties));
@@ -224,14 +227,15 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
           resolveSegmentPrompts(spec.segmentPrompts, planning.steps.length);
         }
         const fingerprint = productionFingerprint(config, name, spec);
-        const nextAction = `直接调用${name}并带projectId和本次specification；工具付费审批承担制作确认，不再另问一次。`;
+        const bound = data.filmSource && name==='video_generate' && !spec.resume;
+        const nextAction = bound ? '使用返回的 projectId 与 approvedPlan 调用 video_generate；制作费用仍需单独确认。' : `直接调用${name}并带projectId和本次specification；工具付费审批承担制作确认，不再另问一次。`;
         const approval = data.approved;
         const board = data.storyboard;
         if (approval?.scriptPath === scriptPath && approval.scriptHash === scriptHash && approval.name === name
           && resumeDirOf(approval.resumeDir) === resumeDirOf(spec.resume) && matchesProductionApproval(config, approval, name, spec)
           && board?.projectId === data.id && board.scriptPath === scriptPath && board.scriptHash === scriptHash && board.imageHash
           && await scriptDigest(board.path).catch(()=>'') === board.imageHash) {
-          return { projectId:data.id, status:'approved', reused:true, nextAction };
+          return { projectId:data.id, status:'approved', reused:true,...(bound?{approvedPlan:approval.fingerprint}:{}), nextAction };
         }
         const gate = await reviewGuard.gate({ ...exec, name: 'ask_user_question', arguments: { requireStoryboard: true, requiredProjectId:data.id,requiredScriptPath:scriptPath,requiredScriptHash:scriptHash,requiredStoryboard:data.storyboard,requiredScriptText: scriptBody, questions: [{ id: 'script_review', question: '审核当前脚本' }] } });
         if (gate) {
@@ -257,7 +261,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         if(data.filmSource)assertCompiledProduction(data,JSON.parse(await readFile(data.filmSource.path,'utf8')),spec,resolveModel(config));
         data.approved = { scriptPath, scriptHash, fingerprint, specification: spec, name, resumeDir: resumeDirOf(spec.resume), reviewedAt: new Date().toISOString() };
         await writeProject(data);
-        return { projectId: data.id, status: 'approved', nextAction };
+        return { projectId: data.id, status: 'approved', ...(bound?{approvedPlan:fingerprint}:{}), nextAction };
       });
     },
   };

@@ -1,3 +1,4 @@
+import { LOCAL_REVIEW_INSTRUCTIONS, localReviewBatch, mergeLocalReview, reviewInputManifest } from './local-review.js';
 import { GLOBAL_INSTRUCTIONS, globalReviewInput, applyGlobalReview } from './global-review.js';
 import { hasCurrentVerification } from './issue.service.js';
 import { validateArtifact } from '../artifacts/artifact.service.js';
@@ -192,8 +193,10 @@ export function reviewCacheKey(config:any,batch:any,instructions=reviewInstructi
 }
 /** 仅供授权的审核请求重试核对当前输入指纹，避免过期授权放行新版本审核。 */
 export function currentReviewRequestKeys(config:any,state:any,options:any={}) {
- const batches=reviewBatches(state,reviewInputBudget(options));
  const instructions=reviewInstructions(state);
+ const local=reviewLocalWork(config,state,instructions);
+ if(local.batch)return [reviewCacheKey(config,local.batch,LOCAL_REVIEW_INSTRUCTIONS)];
+ const batches=reviewBatches(state,reviewInputBudget(options));
  const keys=batches.map(batch=>reviewCacheKey(config,batch,instructions));
  if(batches.length>1) {
   const reports=batches.map((_batch,index)=>options.cache?.[keys[index]]);
@@ -281,7 +284,7 @@ function normalizeReviewFields(report:any, input:any, issueRegistry:any={}) {
 
 async function requestReview(config:any,batch:any,instructions:string,options:any) {
  // Preserve the stored request identity so old responses and uncertain attempts remain recoverable.
- let contract = instructions === GLOBAL_INSTRUCTIONS ? instructions
+ let contract = [GLOBAL_INSTRUCTIONS,LOCAL_REVIEW_INSTRUCTIONS].includes(instructions) ? instructions
   : instructions + '\n字段类型：review_scope 必须是字符串数组，仅列实际审核过的范围，合法值为 ' + STAGES.join(', ')
     + '。issues[].responsible_agent 必须是以下 ID 之一：' + ISSUE_OWNERS.join(', ') + '。不要填写角色显示名。每个问题的description和location须明确对应产物ID，便于准确归属；无法判断责任角色时不要输出该问题，改列入unverified_items。';
  if(instructions!==GLOBAL_INSTRUCTIONS&&batch.input.verified_issues?.length)contract+='\nverified_issues 是工具登记的当前版本复核证据；已修复项可省略，确有新证据表明问题仍存在时沿用原 ID 并标 OPEN 或 IN_PROGRESS。';
@@ -289,10 +292,28 @@ async function requestReview(config:any,batch:any,instructions:string,options:an
  const complete=()=> (options.complete||writeScript)(config,{segments:4},{...options,timeoutMs:REVIEW_TIMEOUT_MS,idleTimeoutMs:REVIEW_IDLE_TIMEOUT_MS,taskMessages:[{role:'system',content:contract},{role:'user',content:JSON.stringify(batch.input)}],taskMaxTokens:16000});
  return options.request ? options.request(reviewCacheKey(config,batch,instructions),complete) : complete();
 }
+function reviewLocalWork(config:any,state:any,instructions:string) {
+ const {input}=independentReviewInput(state);
+ const manifest=reviewInputManifest(input,reviewCacheKey(config,{digest:'review-input-manifest',input},instructions));
+ const batch=localReviewBatch(input,state,manifest);
+ return {manifest,batch};
+}
+
 export async function runIndependentReview(config:any,state:any,options:any={}) {
  const budget=reviewInputBudget(options);
- const batches=reviewBatches(state,budget);
  const instructions=reviewInstructions(state);
+ const {manifest,batch:local}=reviewLocalWork(config,state,instructions);
+ if(local) {
+  if(options.signal?.aborted)throw Error('REVIEW_ABORTED');
+  const response=await requestReview(config,local,LOCAL_REVIEW_INSTRUCTIONS,options);
+  if(response.truncated)throw Error('REVIEW_OUTPUT_TRUNCATED');
+  let value;
+  try{value=JSON.parse(response.script);}catch{throw Error('INVALID_LOCAL_REVIEW_JSON');}
+  const report=mergeLocalReview(local,value,manifest,response);
+  validateArtifact('review',report,{...state,independent_review_receipt:{input_revisions:sourceRevisions(state,'review'),report_digest:reportDigest(report)}});
+  return report;
+ }
+ const batches=reviewBatches(state,budget);
  for(const batch of batches)assertReviewBudget(instructions,batch.input,budget);
  if(batches.length>1)assertReviewBudget(GLOBAL_INSTRUCTIONS,globalReviewInput(state,[],independentReviewInput(state).input).input,budget);
  const reports=[];let requests=0,reusedRequests=0;
@@ -347,5 +368,6 @@ export async function runIndependentReview(config:any,state:any,options:any={}) 
  }
 
  combined.execution_provenance={mode:'ISOLATED_TEXT_REQUEST',requests,reused_requests:reusedRequests,input_digests:[...batches.map(b=>b.digest),...(combined.global_review?[combined.global_review.execution_provenance.input_digest]:[])],models:reports.flatMap(r=>[r.execution_provenance.model,r.execution_provenance.dimension_repair?.model].filter(Boolean)).concat(combined.global_review?[combined.global_review.execution_provenance.model]:[]),usage:reports.flatMap(r=>[r.execution_provenance.usage,r.execution_provenance.dimension_repair?.usage].filter(Boolean)).concat(combined.global_review?[combined.global_review.execution_provenance.usage]:[])};
+ if(manifest)combined.input_manifest=manifest;
  return combined;
 }

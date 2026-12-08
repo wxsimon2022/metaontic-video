@@ -68,6 +68,23 @@ export async function currentProductionApproval(config, data, source) {
   return { current: Boolean(digest && digest === approval.scriptHash &&
     matchesProductionApproval(config, approval, approval.name, approval.specification)), sourceCurrent: true };
 }
+/** 令牌固定本次审核的参数。预检与执行独立读取，期间改稿、改配置或换审核均会失败。 */
+export async function resolveApprovedVideoArgs(config, exec, args) {
+  if (args?.approvedPlan === undefined) return args;
+  if (exec.name !== 'video_generate' || !args.projectId || typeof args.approvedPlan !== 'string'
+    || Object.keys(args).some(key => !['projectId','approvedPlan'].includes(key))) {
+    throw Error('批准方案生成只传 projectId 和 approvedPlan；续做使用原 resume。');
+  }
+  const data = await readProject(args.projectId, exec);
+  const approval = data.approved;
+  if (!data.filmSource || approval?.name !== 'video_generate' || approval.resumeDir
+    || approval.fingerprint !== args.approvedPlan
+    || !matchesProductionApproval(config,approval,approval.name,approval.specification)) {
+    throw Error('批准方案已失效，请读取当前项目并审核当前编译方案。');
+  }
+  return {...approval.specification,projectId:args.projectId};
+}
+
 export async function assertProjectApproved(config, exec, args) {
   let candidate = args;
   if (resumeDirOf(args?.resume)) {

@@ -2,10 +2,10 @@ import { registerLibraryAssets } from './integrations/assets.js';
 import { registerConnectionCheck } from './integrations/connection-check.js';
 import type { BusinessModule, BusinessRuntime } from '../../app/bootstrap.js';
 import { withMediaPreview } from './workflow/media-preview.js';
-import { createSegmentReview, assertSegmentReviewed } from './workflow/segment-review.js';
+import { createSegmentReview, assertSegmentReviewed, rememberSegmentProgress } from './workflow/segment-review.js';
 import { isVideoDirector } from './prompts/scope.js';
 import { projectTool } from './tools/video-project.js';
-import { assertProjectApproved, withProjectApproval } from './workflow/project.js';
+import { assertProjectApproved, resolveApprovedVideoArgs, withProjectApproval } from './workflow/project.js';
 import { createStoryboardReviewGuard } from './workflow/storyboard-review.js';
 import { createDeliveryOrderGuard } from './workflow/delivery-order.js';
 import { createScriptTracker } from './workflow/script-tracking.js';
@@ -77,8 +77,14 @@ function applyVideoBusiness(runtime: BusinessRuntime) {
   register(jsonSafeTool(scriptTool(config)));
   register(jsonSafeTool(submissionTool(config)));
   register(jsonSafeTool(prepareImageTool(config)), 'image');
-  register(withVideoExecution(withResumeLock(jsonSafeTool(withActualCost(withProjectApproval(generation, config), config)), 'video_generate', config), deliveryOrder.remember));
-  register(withVideoExecution(withResumeLock(jsonSafeTool(withActualCost(withProjectApproval(extension, config), config)), 'video_extend', config), deliveryOrder.remember));
+  const rememberVideoResult=async(session,value,exec)=>{
+    await Promise.allSettled([deliveryOrder.remember(session,value,exec),rememberSegmentProgress(exec,value)]);
+  };
+  const videoExecution = withVideoExecution(withResumeLock(jsonSafeTool(withActualCost(withProjectApproval(generation, config), config)), 'video_generate', config), rememberVideoResult);
+  register({...videoExecution,async execute(args,exec) {
+    return videoExecution.execute(await resolveApprovedVideoArgs(config,{...exec,name:'video_generate'},args),exec);
+  }});
+  register(withVideoExecution(withResumeLock(jsonSafeTool(withActualCost(withProjectApproval(extension, config), config)), 'video_extend', config), rememberVideoResult));
   register(withVideoExecution(jsonSafeTool(withActualCost(taskTool(config), config))));
   register(jsonSafeTool(setupTool(config)));
   // 雪藏功能：默认不注册，不进入对外技能和提示词，仅供内部显式启用。
@@ -114,7 +120,12 @@ function applyVideoBusiness(runtime: BusinessRuntime) {
       if (orderGate) return orderGate;
       if (!GATED_TOOLS.includes(exec.name)) return next();
       if (['video_generate', 'video_extend'].includes(exec.name)) {
-        try { await assertSegmentReviewed(exec, exec.arguments || {}); await assertProjectApproved(config, exec, exec.arguments || {}); }
+        try {
+          const args=await resolveApprovedVideoArgs(config,exec,exec.arguments || {});
+          if(args!==exec.arguments) exec={...exec,arguments:args};
+          await assertSegmentReviewed(exec,args);
+          await assertProjectApproved(config,exec,args);
+        }
         catch (error) { return { kind: 'deny', reason: error?.message || String(error) }; }
       }
       try {

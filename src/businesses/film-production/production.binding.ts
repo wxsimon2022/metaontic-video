@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 const KEYS=['prompt','segmentPrompts','duration','ratio','resolution','productionStrategy','shotDurations','mode','transitionDescription'];
+const fieldValue=(spec:any,key:string)=>spec?.[key]??(key==='productionStrategy'?'continuous_segments':key==='mode'?'continuous':null);
 export function productionDigest(spec:any) {
- return createHash('sha256').update(JSON.stringify(KEYS.map(k=>[k,spec?.[k]??(k==='productionStrategy'?'continuous_segments':k==='mode'?'continuous':null)]))).digest('hex');
+ return createHash('sha256').update(JSON.stringify(KEYS.map(k=>[k,fieldValue(spec,k)]))).digest('hex');
 }
 export function assertCompiledProduction(project:any,source:any,spec:any,actualModel?:string) {
  if(!project.filmSource)return;
@@ -9,5 +10,8 @@ export function assertCompiledProduction(project:any,source:any,spec:any,actualM
  if(source.revision!==project.filmSource.revision)throw Error('创作项目已改稿，请重新编译制作计划并审核。');
  const expected=source.production;
  if(!expected||expected.videoProjectId!==project.id||expected.source_revision!==source.revision||!project.filmSource.plan_digest||productionDigest(expected.specification)!==project.filmSource.plan_digest)throw Error('COMPILED_PLAN_REQUIRED:请重新编译专业制作方案。');
- if(productionDigest(spec)!==project.filmSource.plan_digest)throw Error('COMPILED_PLAN_MISMATCH:提示词、分段或规格与批准的编译方案不一致，请回到专业项目修订并重审。');
+ if(productionDigest(spec)!==project.filmSource.plan_digest) {
+  const fields=KEYS.filter(key=>JSON.stringify(fieldValue(spec,key))!==JSON.stringify(fieldValue(expected.specification,key)));
+  throw Error(`COMPILED_PLAN_MISMATCH: 与编译方案不同的字段为 ${fields.join('、')}。原方案可用 useCompiledPlan 审核，确需修改时回到专业项目修订并重审。`);
+ }
 }

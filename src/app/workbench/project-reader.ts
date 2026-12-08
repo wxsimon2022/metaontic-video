@@ -1,3 +1,4 @@
+import { readSegmentProgress } from '../../businesses/video-generation/workflow/segment-review.js';
 import { readFile, readdir, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { DATA_DIR } from '../../shared/constants/plugin.js';
@@ -154,13 +155,14 @@ export async function listWorkbenchProjects(root: string, sessionIds: string[], 
   return projects.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
 }
 
-async function summarizeProduction(data: any, config: any, source?: any) {
+async function summarizeProduction(data: any, config: any, sessionId: string, source?: any) {
   const board = data.storyboard;
   const { current } = await currentProductionApproval(config, data, source);
   return {
     id: data.id,
     status: current ? 'approved' : 'draft',
     seconds: data.duration,
+    segmentProgress: await readSegmentProgress(data,{agent:{session:{id:sessionId}}}),
     ...(board?.projectId === data.id && Number.isInteger(board.version) ? {
       storyboard: board.version, storyboardPath: board.path, scriptPath: board.scriptPath,
     } : {}),
@@ -173,7 +175,7 @@ export async function readWorkbenchProject(root: string, sessionId: string, kind
   if (kind === 'production') {
     const saved = productionRecord(await readRecord(productionFile(root, id)), id, owner);
     if (!saved || saved.data.filmSource) return null;
-    return { film: null, production: await summarizeProduction(saved.data, config) };
+    return { film: null, production: await summarizeProduction(saved.data, config, sessionId) };
   }
 
   const file = filmFile(root, owner, id);
@@ -204,7 +206,7 @@ export async function readWorkbenchProject(root: string, sessionId: string, kind
     if (target?.data.filmSource?.path === file) {
       try {
         assertCompiledProduction(target.data, state, current.specification);
-        production = await summarizeProduction(target.data, config, state);
+        production = await summarizeProduction(target.data, config, sessionId, state);
       } catch { /* A partial or mismatched binding is not a current production. */ }
     }
   }
