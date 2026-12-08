@@ -9,17 +9,17 @@ import { IMAGE_MODEL, SEEDREAM_MODELS } from '../connection-defaults.js';
 export function prepareImageTool(liveConfig, progress: Parameters<typeof generateSeedreamImage>[4] = {}) {
   return {
     name: 'video_prepare_image',
-    description: 'MetaOntic AI 图片工具：create_image 按描述作图，edit_image 按要求修改用户指定的原图或上一轮出图，两者均单独计费并直接交付图片。视频用途：Seedream支持operation=create_character按文字生成角色定妆参考图（不需要原图），或默认convert_reference把真人参考图转为非真人角色。角色定妆图默认使用浅灰色纯色背景；用户明确指定其他背景时按用户要求。纯文生视频先询问是否出角色图，明确图片单独计费；同意后生成，逐张展示并审核后才能用于视频。须先说明图片调用单独计费并确认风格；返回 imageUrl，可交给 video_generate/video_extend 的参考图或首尾帧。不能识别图片是否真人，由助手看图或根据用户说明判断；失败禁止改用原真人图生成视频。',
+    description: 'MetaOntic AI 图片工具：create_image 按描述生成图片，适用于商品、场景、道具等参考图；edit_image 按要求修改用户指定图片，均单独计费。人物角色定妆图才使用 create_character。convert_reference 仅在用户明确同意后，将其提供的真人照片转换为非真人艺术风格；不得作为默认操作。除使用 taskId 查询已有任务外，必须显式指定 operation。生成后先展示并审核，再按用户确认用途交给 video_generate/video_extend；不能识别图片是否真人，由助手看图或根据用户说明判断。',
     parameters: {
       type: 'object',
       properties: {
-        operation: { type: 'string', enum: ['convert_reference', 'create_character', 'create_image', 'edit_image'], description: 'create_image 文字作图，edit_image 指令改图，create_character 生成视频角色图，convert_reference 转换真人视频参考图（默认）。' },
-        prompt: { type: 'string', description: 'create_image 填画面描述，edit_image 填要修改和保留的内容；create_character必填：已审核的人物/主体外形、服饰与稳定特征；默认浅灰色纯色背景，只有用户明确指定时才使用其他背景；不填视频动作剧情或对白。' },
+        operation: { type: 'string', enum: ['convert_reference', 'create_character', 'create_image', 'edit_image'], description: '必须显式指定：create_image生成商品/场景/道具等图片；edit_image修改指定原图；create_character仅生成视频人物角色图；convert_reference仅按用户明确授权转换其真人参考照片，无默认值。' },
+        prompt: { type: 'string', description: 'create_image填写画面描述，适用于商品/场景/道具等；edit_image填写要修改和保留的内容；create_character仅用于人物，填写已审核的人物外形、服饰与稳定特征。不要用create_character生成商品或道具参考图。' },
         taskId: { type: 'string', description: '查询已提交图片任务并取件，不重新提交或扣取新的生成费用；填写时无需 image/style。' },
         seed: { type: 'integer', description: '可选随机种子。用户要求重新出图时使用不同 seed 并确认费用；相同参数的重复调用会复用已提交任务。' },
         image: { type: 'string', description: 'edit_image 或 convert_reference 使用的原图公网URL、base64或本机路径。继续改图时传指定成果的 imageUrl。' },
         characterType: { type: 'string', enum: ['realistic', 'stylized'], description: '仅create_character：realistic真人写实（风格选项第一位），stylized非真人动画/插画。须用户明确选择；未指定沿用stylized。convert_reference只允许stylized。' },
-        style: { type: 'string', description: '已与用户确定的画面风格。按真人写实、二维动画、卡通、插画顺序展示建议；真人写实同时设置characterType=realistic，转换操作必须非真人。' },
+        style: { type: 'string', description: '已与用户确定的画面风格。真人写实选项仅用于人物create_character；商品、场景、道具按其材质和用途描述风格。convert_reference必须使用非真人艺术风格。' },
       },
       required: [],
     },
@@ -42,12 +42,13 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
       const model = String(ref(config, 'imageModel', IMAGE_MODEL));
       if (!SEEDREAM_MODELS.includes(model)) throw new Error('请选择受支持的 Seedream 图片模型。');
       if (args?.taskId !== undefined && !String(args.taskId).trim()) throw new Error('图片 taskId 不能为空白。');
-      const operation = args?.operation || 'convert_reference';
-      const standalone = operation === 'create_image' || operation === 'edit_image';
       if (args?.taskId) {
         const result = await generateSeedreamImage(config, undefined, exec?.signal, String(args.taskId).trim(), taskProgress);
-        return { ...result, model, reviewRequired: !standalone };
+        return { ...result, model, reviewRequired: true };
       }
+      const operation = args?.operation;
+      if (!operation) throw new Error('请明确指定图片用途 operation；商品参考图使用 create_image，人物角色图使用 create_character，真人照片转换仅使用 convert_reference 并须用户明确同意。');
+      const standalone = operation === 'create_image' || operation === 'edit_image';
       if (!standalone && !['convert_reference', 'create_character'].includes(operation)) throw new Error('不支持的图片操作。');
       const style = String(args?.style || '').trim();
       if (!standalone && !style) throw new Error('请先确定画面风格。');
