@@ -224,3 +224,17 @@ test('校验失败的正文分镜不覆盖已保存稿件',()=>fixture(async h=>
   },h.exec),/计划要求5秒/);
   assert.equal(await readFile(h.script,'utf8'),previous);
 }));
+
+test('同版同参重复脚本审核复用通过结果，显式默认分段不触发再次审批',()=>fixture(async h=>{
+  const p=await h.prepare();
+  assert.equal((await h.review(p.projectId)).status,'approved');
+  const retry=await h.project.execute({
+    action:'review',projectId:p.projectId,scriptPath:h.script,
+    specification:{...h.spec,segmentSeconds:15},
+  },h.exec);
+  assert.equal(retry.status,'approved');
+  assert.equal(retry.reused,true);
+  assert.equal(h.asks,1);
+  await api.assertProjectApproved(h.config,{...h.exec,name:'video_generate'},{...h.spec,projectId:p.projectId,segmentSeconds:15});
+  await assert.rejects(api.assertProjectApproved(h.config,{...h.exec,name:'video_generate'},{...h.spec,projectId:p.projectId,segmentSeconds:10}),/制作参数或接入配置已变化/);
+}));

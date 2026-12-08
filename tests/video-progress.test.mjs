@@ -193,15 +193,14 @@ test('脚本审核与费用试算走插件摘要卡片，不再落到宿主默�
   assert.ok(texts(broken).some((text) => text.trim() === 'not json'));
 });
 
-test('tool results route to media while progress is restricted to unfinished video calls', () => {
+test('completed tool results keep media while the composer dock owns active progress', () => {
  const h=(tag,props)=>({tag,props});
- const MediaPreview=()=>{};const VideoTaskProgress=()=>{};
- const {ToolResultView}=api.createToolResultView({h,MediaPreview,VideoTaskProgress});
+ const MediaPreview=()=>{};
+ const {ToolResultView}=api.createToolResultView({h,MediaPreview});
  for(const toolName of ['video_generate','video_extend','video_status','video_prepare_image']) {
   const result=ToolResultView({toolName,block:{kind:'result'}});
   assert.equal(result.tag,MediaPreview);
   const running=ToolResultView({toolName,block:{phase:'start'}});
-  if(['video_generate','video_extend'].includes(toolName))assert.equal(running.tag,VideoTaskProgress);
-  else assert.equal(running,null);
+  assert.equal(running,null);
  }
 });

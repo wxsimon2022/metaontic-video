@@ -228,7 +228,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         const approval = data.approved;
         const board = data.storyboard;
         if (approval?.scriptPath === scriptPath && approval.scriptHash === scriptHash && approval.name === name
-          && approval.resumeDir === resumeDirOf(spec.resume) && matchesProductionApproval(config, approval, name, spec)
+          && resumeDirOf(approval.resumeDir) === resumeDirOf(spec.resume) && matchesProductionApproval(config, approval, name, spec)
           && board?.projectId === data.id && board.scriptPath === scriptPath && board.scriptHash === scriptHash
           && await scriptDigest(board.path).catch(()=>'') === board.imageHash) {
           return { projectId:data.id, status:'approved', reused:true, nextAction };
