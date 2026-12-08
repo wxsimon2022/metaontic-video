@@ -45,6 +45,9 @@ test('资产可直接传对象，场次和道具缺失仍分别报告',()=>{
  const input={characters:[],locations:[],scene_states:[]};
  const args={action:'submit',projectId:'76287f28-fb3b-5ede-a32c-e757e7ba9df2',expectedRevision:5,stage:'assets'};
  assert.equal(parseFilmCommand({...args,artifact:input}).payload,input);
+ assert.deepEqual(parseFilmCommand({...args,artifact:JSON.stringify(input)}).payload,input);
+ assert.throws(()=>parseFilmCommand({...args,artifact:'{"scenes":'}),/INVALID_ARTIFACT_JSON/);
+ assert.throws(()=>parseFilmCommand({...args,artifact:'[]'}),/INVALID_ARTIFACT_ARGUMENT/);
  assert.deepEqual(parseFilmCommand({...args,content:JSON.stringify(input)}).payload,input);
  assert.throws(()=>parseFilmCommand({...args,artifact:input,content:'{}'}),/INVALID_ARTIFACT_ARGUMENT/);
  assert.deepEqual(checkSubmission(state(),'assets',input).issues.map(issue=>issue.path),['scenes','props']);
