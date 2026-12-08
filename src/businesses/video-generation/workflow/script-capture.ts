@@ -2,6 +2,8 @@
  *  以前助手先用写文件工具把脚本写一遍、再在正文里重贴一遍，同一段内容要模型输出两次（实测多花 10–25 秒
  *  和等量 token）。现在正文就是唯一来源：这里从正文里截出脚本本体，去掉寒暄、分镜图与链接。 */
 
+import { inspectStoryboardTable } from './storyboard-shots.js';
+
 const IMAGE_OR_LINK = /^!?\[[^\]]*\]\([^)]*\)$/;
 const ONLY_TARGET = /^<[^>]+>$/;
 const RULE = /^([-*_]\s*){3,}$/;
@@ -40,7 +42,11 @@ export function normalizeScriptContract(text: any, options: any = {}) {
 /** 只截脚本本体：从第一个「# 」标题起，到末尾；结尾的图片、链接、分隔线与空行丢掉，寒暄不会写进脚本。 */
 export function captureScriptBody(text: any) {
   const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
-  const start = lines.findIndex(line => /^#\s+\S/.test(line));
+  let start = lines.findIndex(line => /^#\s+\S/.test(line));
+  if (start < 0) {
+    const heading = lines.findIndex(line => /^##\s+\S/.test(line));
+    if (heading >= 0 && inspectStoryboardTable(lines.slice(heading).join('\n')).found) start = heading;
+  }
   if (start < 0) return '';
   const kept = lines.slice(start);
   while (kept.length) {

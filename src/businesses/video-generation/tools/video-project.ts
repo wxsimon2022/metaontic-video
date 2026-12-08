@@ -42,9 +42,10 @@ function planningSummary(planning: any) {
 
 /** 脚本落盘：正文是唯一来源，插件代写 script.md，并把脚本设计阶段计时就地收口。
  *  助手不再用写文件工具把同一段脚本写第二遍（实测省 10–25 秒和等量 token）；老路子（助手自己写文件）仍照常工作。 */
-async function captureScriptFile(scriptPath: string, text: string) {
+async function captureScriptFile(scriptPath: string, text: string, validate?: (body: string) => void) {
   const body = captureScriptBody(text);
   if (!body) return null;
+  validate?.(body);
   await mkdir(path.dirname(scriptPath), { recursive: true, mode: 0o700 });
   await writeFile(scriptPath, `${body}\n`, { mode: 0o600 });
   const closed = await closePendingStage('script_design', 'script_saved');
@@ -98,15 +99,21 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         const session = exec.agent?.session;
         const scriptPath = path.resolve(session?.header?.cwd || process.cwd(), String(args.scriptPath || ''));
         if (!/\.md$/i.test(scriptPath)) throw new Error('storyboard需传脚本文件路径scriptPath（.md）。');
-        if (args.captureScript === true && !await captureScriptFile(scriptPath, reviewGuard.visibleText?.(session) || '')) {
-          throw new Error('正文里没有找到完整脚本：先把本版脚本正文完整贴进用户可见正文（摘要、链接、示意图都不算），再让插件出分镜示意图。');
-        }
-        const script = await readFile(scriptPath, 'utf8').catch(() => '');
-        if (!String(script).trim()) throw new Error('还没读到脚本文件：先在正文贴出完整脚本并传captureScript，或先把脚本写到scriptPath。');
         const planning = await resolveProjectPlanning(project);
         if (!planning) throw new Error('项目缺少已确认的制作计划，请先调用video_project(action:prepare)确认时长、画幅和清晰度。');
-        if (project.filmSource || args.toolName === 'video_extend') validateStoryboardTimeline(script, project.duration);
-        else validateStoryboardPlan(script, planning.steps, planning.duration);
+        const validate = (body: string) => {
+          if (project.filmSource || args.toolName === 'video_extend') validateStoryboardTimeline(body, project.duration);
+          else validateStoryboardPlan(body, planning.steps, planning.duration);
+        };
+        const captured = args.captureScript === true
+          ? await captureScriptFile(scriptPath, reviewGuard.visibleText?.(session) || '', validate)
+          : null;
+        if (args.captureScript === true && !captured) {
+          throw new Error('正文里没有找到完整脚本：发送含片名和分镜表的完整稿件后再调用storyboard。现有稿件文件仍可用，若确认该文件就是当前稿件，可用captureScript:false读取。');
+        }
+        const script = captured?.body ?? await readFile(scriptPath, 'utf8').catch(() => '');
+        if (!script.trim()) throw new Error('还没读到脚本文件：先在正文贴出完整脚本并传captureScript，或先把脚本写到scriptPath。');
+        if (!captured) validate(script);
         if (!project.planning) project.planning = planning;
         const version = nextStoryboardVersion(await readdir(path.dirname(scriptPath)).catch(() => []));
         const svg = renderStoryboardSvg(script, { version, ratio: planning.ratio });

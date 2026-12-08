@@ -60,7 +60,7 @@ function visualOf(shot: any) {
 /** 片名取脚本第一行「# 」标题；取不到才退回默认名。 */
 function titleOf(script: any) {
   for (const line of String(script ?? '').split(/\r?\n/)) {
-    const matched = /^#\s+(\S.*)$/.exec(line.trim());
+    const matched = /^#{1,2}\s+(\S.*)$/.exec(line.trim());
     if (matched) return matched[1].trim();
     if (line.trim()) break;
   }

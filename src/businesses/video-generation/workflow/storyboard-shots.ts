@@ -1,5 +1,5 @@
 /** workflow/storyboard-shots：从脚本正文里解析并校验真实分镜表。
- *  只认表头里同时有「镜号/镜头」与「画面」的 Markdown 表；没有就返回空，不编造镜头或秒数。
+ *  只认表头里同时有「镜号/镜头/镜」与「画面」的 Markdown 表；没有就返回空，不编造镜头或秒数。
  *  渲染使用宽松解析；脚本审核和分镜生成使用严格校验，行数、逐行时长和总时长必须与同一份生成计划一致。 */
 
 const cells = (line: string) => line.trim().replace(/^\|/, '').replace(/\|$/, '')
@@ -22,7 +22,7 @@ export function inspectStoryboardTable(script: string) {
     if (fenced || !lines[i].includes('|')) continue;
     const header = cells(lines[i]), separator = cells(lines[i + 1]);
     if (separator.length !== header.length || !separator.every(value => /^:?-{3,}:?$/.test(value))) continue;
-    const titleAt = header.findIndex(value => /镜号|镜头|shot/i.test(value));
+    const titleAt = header.findIndex(value => /镜号|镜头|shot|^镜$/i.test(value));
     const visualAt = header.findIndex(value => /画面|visual|详情|描述/i.test(value));
     if (titleAt < 0 || visualAt < 0 || titleAt === visualAt) continue;
     const timeAt = header.findIndex(value => /时间|时长|time|duration/i.test(value));
@@ -60,7 +60,7 @@ export function inspectStoryboardTable(script: string) {
     }
     return { found: true, header, rows, errors };
   }
-  return { found: false, header: [] as string[], rows: [] as any[], errors: ['没有找到带「镜号」和「画面」列的分镜表'] };
+  return { found: false, header: [] as string[], rows: [] as any[], errors: ['没有找到带「镜号、镜头或镜」和「画面」列的分镜表'] };
 }
 
 /** 宽松解析：分镜示意图只画能解析到的有效行，不编造。 */
