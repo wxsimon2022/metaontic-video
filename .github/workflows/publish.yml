@@ -122,7 +122,14 @@ jobs:
           path: dist
       - name: Install fixed pnpm tooling
         run: npm install --global pnpm@11.28.5
+      - name: Restore install-contract dependencies
+        id: contract-deps
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: install-contract-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
       - name: Install client contract test dependencies
+        if: steps.contract-deps.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts
       - name: Download the previous real release
         shell: bash
