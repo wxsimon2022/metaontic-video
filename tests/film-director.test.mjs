@@ -218,8 +218,9 @@ test('重大问题不可消失降级，修复报告与复审登记绑定实际�
  state=api.commitArtifact(state,'review',finalReview(state,{review_status:'REVISE_REQUIRED',issues:[critical('RESOLVED')],delivery_allowed:false,blocking_issue_count:1}),state.revision);
  assert.equal(api.nextTask(state).action,'recheck');
  const source_revisions=finalReview(state).reviewed_revisions;
- assert.throws(()=>api.verifyIssue(state,'ISSUE_001',{evidence:'逐字对照',review_revision:0,source_revisions}),/INVALID_RECHECK/);
- api.verifyIssue(state,'ISSUE_001',{evidence:'逐字对照当前d原文，sh说话人一致',review_revision:state.artifacts.review.revision,source_revisions});
+ assert.throws(()=>api.verifyIssue(state,'ISSUE_001',{evidence:'逐字对照',review_revision:0,source_revisions}),/RECHECK_REVISION_MISMATCH/);
+ assert.throws(()=>api.verifyIssue(state,'ISSUE_001',{evidence:'逐字对照',review_revision:state.artifacts.review.revision,source_revisions:{script:0}}),/RECHECK_INPUT_REVISIONS_MISMATCH/);
+ api.verifyIssue(state,'ISSUE_001',{evidence:'逐字对照当前d原文，sh说话人一致',review_revision:state.artifacts.review.revision,input_revisions:source_revisions});
  state=api.commitArtifact(state,'review',finalReview(state,{issues:[critical('VERIFIED')]}),state.revision);
  api.validateCurrent(state);
  state=api.commitArtifact(state,'prompts',state.artifacts.prompts.data,state.revision);
