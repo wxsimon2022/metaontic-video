@@ -42,7 +42,7 @@ export function updateIssueRegistry(state:any,report:any) {
 export function verifyIssue(state:any,id:string,evidence:any) {
   const issue=state.issue_registry?.[id];
   const review=state.artifacts.review;
-  if(!issue||issue.status!=='RESOLVED'||!review||review.stale)throw Error('ISSUE_NOT_RESOLVED');
+  if(!issue||issue.status!=='RESOLVED'||!review||review.stale)throw Error(`ISSUE_NOT_RESOLVED:仅可登记 next 返回的 RESOLVED 问题；当前状态=${issue?.status||'missing'}，审核${review?.stale?'已过期':'未就绪'}。先调用 next 获取当前待复核问题与版本，不要对 OPEN/VERIFIED 问题重复登记。`);
   const currentRevisions=sourceRevisions(state,'review');
   // expectedRevision is checked by the command boundary before this call. Bind omitted
   // metadata to that exact locked snapshot for older callers; supplied values remain exact-match only.

@@ -246,6 +246,9 @@ function normalizeReviewFields(report:any, input:any, issueRegistry:any={}) {
   if(typeof issue?.status==='string')issue.status=issue.status.toUpperCase();
   const previous=Object.hasOwn(issueRegistry,issue?.issue_id)?issueRegistry[issue.issue_id]:undefined;
   if(issue?.status==='RESOLVED'&&hasCurrentVerification(previous,input.reviewed_revisions))issue.status='VERIFIED';
+  // A prior VERIFIED label is only valid for its exact source snapshot. If a reviewer
+  // repeats it after an upstream change, treat it as a recheck candidate, never as approval.
+  if(previous&&issue?.status==='VERIFIED'&&!hasCurrentVerification(previous,input.reviewed_revisions))issue.status='RESOLVED';
   if(previous) {
    // 问题负责人和严重度属于项目登记的治理信息，审核模型不能通过重报问题来改派或降级。
    if(previous.responsible_agent)issue.responsible_agent=previous.responsible_agent;

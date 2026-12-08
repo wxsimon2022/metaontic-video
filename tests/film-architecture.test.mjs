@@ -351,7 +351,9 @@ test('终审保留同版本复核证据，但仍可重开问题或在改稿后�
  assert.equal((await review(saved,'RESOLVED')).blocking_issue_count,1);
  s.artifacts.prompts.revision++;
  assert.equal((await review(s,'RESOLVED')).blocking_issue_count,1);
- await assert.rejects(()=>review(s,'VERIFIED'),/ISSUE_RECHECK_REQUIRED/);
+ const staleVerification=await review(s,'VERIFIED');
+ assert.equal(staleVerification.issues[0].status,'RESOLVED');
+ assert.equal(staleVerification.blocking_issue_count,1);
 });
 
 test('同版已核验问题不退回复核，仍有其他阻塞时只处理未核验问题',async()=>{
