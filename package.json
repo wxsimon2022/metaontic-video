@@ -139,7 +139,7 @@
   "releaseNotes": {
     "version": "4.6.17",
     "prerelease": false,
-    "publishedAt": "2026-12-08T05:24:30.511Z",
+    "publishedAt": "2026-12-08T09:55:08.248Z",
     "items": [
       "新增：检查到更新的正式版后自动后台安装；保留原配置，失败时可手动处理。"
     ]
