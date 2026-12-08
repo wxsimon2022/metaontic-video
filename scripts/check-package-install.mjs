@@ -59,7 +59,7 @@ try {
     }
   }
   await writeFile(previousArchive, previousBytes);
-  const runInstall = file => execFileSync(process.execPath, [cli, '--dir', profile, 'add', file,
+  const runInstall = (file, force = false) => execFileSync(process.execPath, [cli, '--dir', profile, 'add', ...(force ? ['--force'] : []), file,
     `--config.store-dir=${path.join(temp, 'store')}`, `--config.cache-dir=${path.join(temp, 'cache')}`], { encoding: 'utf8', timeout: 120000 });
   console.log(runInstall(previousArchive));
   const settingsFile = path.join(profile, 'cordis.patch.yml');
@@ -74,6 +74,14 @@ try {
   manifestBefore.dsh = { profile: { bundles: [previousName] } };
   await writeFile(profileFile, JSON.stringify(manifestBefore));
   console.log(runInstall(downloaded));
+  // Reinstall the same semver from a fresh archive path. Simulate a stale
+  // extracted tree with the build manifest missing; pnpm must replace it.
+  const sameVersionArchive=path.join(temp,'same-version newer path.tgz');
+  await copyFile(downloaded,sameVersionArchive);
+  await rm(path.join(profile,'node_modules',packageName,'dist','build-info.json'),{force:true});
+  console.log(runInstall(sameVersionArchive,true));
+  assert.ok((await readFile(path.join(profile,'node_modules',packageName,'dist','build-info.json'))).length,
+    'Same-version forced local installation must replace stale extracted files');
   const initial = JSON.parse(await readFile(profileFile, 'utf8'));
   initial.dsh.profile.bundles = [...new Set([previousName, packageName])];
   await writeFile(profileFile, JSON.stringify(initial));
