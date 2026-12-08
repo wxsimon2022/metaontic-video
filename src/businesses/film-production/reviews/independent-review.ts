@@ -111,12 +111,20 @@ export function combineReports(reports:any[],state:any) {
   const issueIndex=all.findIndex(c=>c?.status==='CONCERN');
   return {...check,status:all.some(c=>!c||c.status==='NOT_EVALUATED')?'NOT_EVALUATED':issueIndex>=0?'CONCERN':'PASS',...(issueIndex>=0?{issue_id:issueIds[issueIndex].get(all[issueIndex].issue_id)}:{}) ,evidence:all.map(c=>c?.evidence||'未评估').join('\n')};
  })}:undefined;
+ const type = reports[0].type_review;
+ const type_review = type ? {...type,checks:type.checks.map(check=>{
+  const all=reports.map(report=>report.type_review?.checks?.find(item=>item.criterion_id===check.criterion_id));
+  const concern=all.findIndex(item=>item?.status==='CONCERN');
+  const status=all.some(item=>!item||item.status==='NOT_EVALUATED')?'NOT_EVALUATED':concern>=0?'CONCERN':'PASS';
+  return {criterion_id:check.criterion_id,status,evidence:all.map(item=>item?.evidence||'未评估').join('\n'),
+   ...(status==='CONCERN'?{issue_id:issueIds[concern].get(all[concern].issue_id)}:{})};
+ })}:undefined;
  const story_assessment={reviewer:'isolated_chapter_review',criteria:STORY_CRITERIA.map(id=>{
   const all=reports.map(r=>r.story_assessment?.criteria?.find(c=>c.id===id));
   const index=all.findIndex(c=>c?.status==='CONCERN');
   return {id,status:all.some(c=>!c||c.status==='NOT_EVALUATED')?'NOT_EVALUATED':index>=0?'CONCERN':'PASS',evidence:all.flatMap(c=>c?.evidence||[]),...(index>=0?{issue_id:issueIds[index].get(all[index].issue_id)}:{})};
  })};
- return {story_assessment,review_id:'REVIEW_CHAPTER_AGGREGATE',review_stage:'FINAL_REVIEW',review_scope:STAGES,reviewed_revisions:sourceRevisions(state,'review'),review_status:revise?'REVISE_REQUIRED':issues.length?'PASS_WITH_WARNINGS':'PASS',scores,score_evidence,issues,blocking_issue_count:blocking,delivery_allowed:!revise,unverified_items:reports.flatMap(r=>r.unverified_items||[]),theme_evidence:reports.flatMap(r=>r.theme_evidence||[]),budget_checks:reports.flatMap(r=>r.budget_checks||[]),...(dimension_review?{dimension_review}:{}),chapter_reviews:reports.map(r=>({review_id:r.review_id,review_status:r.review_status,execution_provenance:r.execution_provenance}))};
+ return {story_assessment,...(type_review?{type_review}:{}),review_id:'REVIEW_CHAPTER_AGGREGATE',review_stage:'FINAL_REVIEW',review_scope:STAGES,reviewed_revisions:sourceRevisions(state,'review'),review_status:revise?'REVISE_REQUIRED':issues.length?'PASS_WITH_WARNINGS':'PASS',scores,score_evidence,issues,blocking_issue_count:blocking,delivery_allowed:!revise,unverified_items:reports.flatMap(r=>r.unverified_items||[]),theme_evidence:reports.flatMap(r=>r.theme_evidence||[]),budget_checks:reports.flatMap(r=>r.budget_checks||[]),...(dimension_review?{dimension_review}:{}),chapter_reviews:reports.map(r=>({review_id:r.review_id,review_status:r.review_status,execution_provenance:r.execution_provenance}))};
 }
 function reviewInstructions(state:any) {
  const dimensions=resolveDimensions(state.project_spec).profiles;
@@ -153,9 +161,9 @@ export function normalizeReviewScores(report:any) {
 }
 
 /** CONCERN 必须指向真实问题；漏关联时降为未评估并阻止通过，避免审核硬失败或误放行。 */
-export function normalizeDimensionIssueReferences(report:any) {
- const checks=report?.dimension_review?.checks;
- if(!Array.isArray(checks))return false;
+export function normalizeReviewIssueReferences(report:any) {
+ const checks=[...(Array.isArray(report?.dimension_review?.checks)?report.dimension_review.checks:[]),
+  ...(Array.isArray(report?.type_review?.checks)?report.type_review.checks:[])];
  let downgraded=false;
  for(const check of checks) {
   if(check?.status==='NOT_EVALUATED')downgraded=true;
@@ -163,12 +171,12 @@ export function normalizeDimensionIssueReferences(report:any) {
   const tokens=String(check.evidence||'').split(/[^\p{L}\p{N}_.:-]+/u).map((value:string)=>value.toLowerCase());
   const matches=(report.issues||[]).filter((issue:any)=>typeof issue?.issue_id==='string'&&tokens.includes(issue.issue_id.toLowerCase()));
   if(matches.length===1)check.issue_id=matches[0].issue_id;
-  else {check.status='NOT_EVALUATED';downgraded=true;}
+  else {delete check.issue_id;check.status='NOT_EVALUATED';downgraded=true;}
  }
  if(downgraded) {
   report.review_status='REVISE_REQUIRED';
   report.delivery_allowed=false;
-  report.recommended_action='补齐未评估的创作维度及其证据后重新独立审核。';
+  report.recommended_action='补齐未评估的作品类型或创作维度检查及关联证据后重新独立审核。';
  }
  return downgraded;
 }
@@ -274,6 +282,7 @@ function normalizeReviewFields(report:any, input:any, issueRegistry:any={}) {
   if(matches.length===1) {
    const oldId=matches[0].issue_id;
    for(const check of [...(Array.isArray(report.dimension_review?.checks)?report.dimension_review.checks:[]),
+     ...(Array.isArray(report.type_review?.checks)?report.type_review.checks:[]),
      ...(Array.isArray(report.story_assessment?.criteria)?report.story_assessment.criteria:[])]) {
     if(check?.issue_id===oldId)check.issue_id=previous.issue_id;
    }
@@ -408,7 +417,7 @@ export async function runIndependentReview(config:any,state:any,options:any={}) 
   const dimensionRepair=await completeMissingDimensionReview(config,batch,options,report);
   if(dimensionRepair)requests++;
   normalizeDimensionReviewMetadata(report,input);
-  normalizeDimensionIssueReferences(report);
+  normalizeReviewIssueReferences(report);
   for(const issue of report.issues) {
    if(issue.status==='RESOLVED' && hasCurrentIssueVerification(state.issue_registry?.[issue.issue_id],input.reviewed_revisions)) {
     issue.status='VERIFIED';

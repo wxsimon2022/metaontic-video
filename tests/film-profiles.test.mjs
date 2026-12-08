@@ -229,7 +229,7 @@ test('终审兼容模型误用评分量表并修正未关联的维度问题',()=
  const report={review_status:'PASS_WITH_WARNINGS',delivery_allowed:true,recommended_action:'continue',issues:[{issue_id:'ISS-002'}],dimension_review:{checks:[
   {status:'CONCERN',issue_id:'',evidence:'本项关联 ISS-002，请复核。'},
   {status:'CONCERN',evidence:'风险未对应任何已登记问题。'}]}};
- assert.equal(api.normalizeDimensionIssueReferences(report),true);
+ assert.equal(api.normalizeReviewIssueReferences(report),true);
  assert.equal(report.dimension_review.checks[0].issue_id,'ISS-002');
  assert.equal(report.dimension_review.checks[1].status,'NOT_EVALUATED');
  assert.equal(report.review_status,'REVISE_REQUIRED');
@@ -252,4 +252,16 @@ test('模型占位值提交前拒绝，旧模型可通过正式入口修订且�
  assert.equal(s.project_spec.target_model,'旧占位文字');assert.equal(api.configureProfile(next,{target_model:'real-model-2.0'},9).revision,9);
  assert.throws(()=>api.configureProfile(next,{target_model:'占位文字'},9),/INVALID_TARGET_MODEL/);
  assert.throws(()=>api.configureProfile(next,{target_model:'real-model-3'},8),/REVISION_CONFLICT/);
+});
+
+test('作品类型检查从明确证据恢复真实问题编号，证据不明确时阻止通过',()=>{
+ const check={status:'CONCERN',evidence:'关联 ISS_FINAL_003。'};
+ const report={review_status:'PASS',delivery_allowed:true,type_review:{checks:[check]},issues:[{issue_id:'ISS_FINAL_003'}]};
+ assert.equal(api.normalizeReviewIssueReferences(report),false);
+ assert.equal(check.issue_id,'ISS_FINAL_003');
+ check.issue_id='missing';
+ check.evidence='证据中没有问题编号。';
+ assert.equal(api.normalizeReviewIssueReferences(report),true);
+ assert.equal(check.status,'NOT_EVALUATED');
+ assert.equal(report.delivery_allowed,false);
 });
