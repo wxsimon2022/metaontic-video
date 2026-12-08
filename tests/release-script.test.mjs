@@ -35,7 +35,6 @@ test('release dry run changes no files, tags or git index and starts no publicat
   await copyFile(new URL('../scripts/sync-promo-address.mjs',import.meta.url),path.join(dir,'scripts/sync-promo-address.mjs'));
   await writeFile(path.join(dir,'package.json'),'{"type":"module","version":"1.0.0"}');
   await writeFile(path.join(dir,'MetaOnticVideo使用说明书.md'),'# 安装指南\n使用正式成品。');
-  await writeFile(path.join(dir,'MetaOnticVideo使用说明书.pdf'),'test fixture');
   await writeFile(path.join(dir,'plan.json'),JSON.stringify({items:['优化：覆盖整个待发布范围的具体改动。'],guideReview:'已核对安装步骤与操作指南，本次无变化。'}));
   const git=(...a)=>execFileSync('git',a,{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
   git('init','-b','master');git('add','.');git('-c','user.name=Test','-c','user.email=test@localhost','commit','-m','fixture');git('tag','v1.0.0');

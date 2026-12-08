@@ -134,7 +134,7 @@ export async function main(argv) {
   const sections=notesFor(version,plan.items);
   if(plan.items.some(x=>/请填写|请替换|占位/.test(x))||/请替换/.test(plan.guideReview||''))throw Error('请先替换发布计划中的模板占位文字');
   if(typeof plan.guideReview!=='string'||plan.guideReview.trim().length<8)throw Error('请填写具体guideReview，记录本次指南核对结果');
-  for(const f of ['MetaOnticVideo使用说明书.md','MetaOnticVideo使用说明书.pdf'])if(!existsSync(f))throw Error(`缺少${f}`);
+  if(!existsSync('MetaOnticVideo使用说明书.md'))throw Error('缺少MetaOnticVideo使用说明书.md');
   const guide=readFileSync('MetaOnticVideo使用说明书.md','utf8');
   if(/适用版本|发布核对|^#{1,6}.*(?:更新日志|发布说明|版本更新)/m.test(guide))throw Error('使用说明书含发布内容，请移至工程发布记录');
   // 指南里写死的成品地址必须指向本次版本，否则用户会照旧版本地址安装。
@@ -191,8 +191,6 @@ export async function main(argv) {
     console.log(`实际待发布范围 ${base}..HEAD：\n${git('log',`${base}..HEAD`,'--oneline')}`);
     // Refuse a changed guide without a refreshed PDF; explicit review also covers unchanged guides.
     const before=run('git',['show',`${base}:MetaOnticVideo使用说明书.md`],{capture:true,optional:true});
-    const priorPdf=run('git',['rev-parse',`${base}:MetaOnticVideo使用说明书.pdf`],{capture:true,optional:true});
-    if(before!==guide.trim() && priorPdf===git('hash-object','MetaOnticVideo使用说明书.pdf'))throw Error('指南正文已变更，但PDF未同步');
     const now=new Date().toISOString();
     pkg.version=version;pkg.releaseNotes={version,prerelease:false,publishedAt:now,items:plan.items};
     writeFileSync('package.json',JSON.stringify(pkg,null,2)+'\n');

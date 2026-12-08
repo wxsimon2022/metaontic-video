@@ -117,7 +117,7 @@ MetaOntic AI 使用手填 API密钥。界面保存及video_config写入须原子
 
 设置布局：模型按视频/图片分组，共用开关及共用 API密钥在上方，独立 API密钥各在所属模型下；画幅/音频等高排列、窄窗口堆叠。重置在底部。改布局用真实组件模拟当前渠道、共用切换、保存、键盘和明暗/窄屏验证，不写实际宿主配置；同步真实指南截图，截图不含版本或真实 API密钥。
 
-更多设置按画面、视频合并、查询与等待、本地工具分组；相关帮助归各组，本地工具路径全宽，宽屏成对字段控件对齐、窄屏堆叠。浏览器验证秒数单位转换和水印保存，指南采用真实组件截图并同步PDF。
+更多设置按画面、视频合并、查询与等待、本地工具分组；相关帮助归各组，本地工具路径全宽，宽屏成对字段控件对齐、窄屏堆叠。浏览器验证秒数单位转换和水印保存，操作指南以 Markdown 为唯一发布文档；本地 PDF 不在发版时更新或打包。
 
 仓库可发现性：About简介、主页、相关Topics与README首屏准确说明DeepSeek Harness插件及Seedance 2.0多段续拍用途，不堆砌无关关键词、不承诺排名或效果。中英文README互链，新增README.en.md同步纳入package.files；修改简介/Topics后回读验证。SEO调整不将价格参考资料提交仓库。
 
@@ -139,7 +139,7 @@ Windows解压目录安装在更新时出现空目录/locale缺失：先核对成
 
 更新安全：runOnlineUpdate先用pluginManager.listBundles读取本插件installed/source（兼容原数组和ok/value回包），本地目录/link一律禁止直接替换；来源未知、接口缺失、元信息异常失败关闭。用户已复现Windows点击立即更新清空外部目录，之前成品首次安装验收遗漏本地链接迁移；不能再以恢复目录代替修复更新动作。记录来源与实际解析路径可能在异常迁移后不同，来源检查不能宣称自动修复既有损坏。双平台烟测需真实旧成品升级并断言原安装文件、配置、任务保留。
 
-一键发布使用scripts/release.mjs（npm run release -- X.Y.Z），先准备本地 `.local/release-plan.json` 完整条目及指南核对；更新说明只写新增与优化两类（修复并入优化，出现修复分类直接失败），整篇不超过100字（分类前缀不计，notesFor按notesLength统计，超限直接失败），只写用户能感知的结论；纯文案与措辞替换（如设置页把“Key”统一改成“API密钥”）、链接地址调整（注册地址、下载地址、宣传页地址）、文档与配图改写、代码重构与注释、测试与发布脚本调整、版本号与宣传页同步动作都不计入更新说明，也不因此加条目；整版只有这类改动时不主动发版，用户仍要求发版时按用户可感知的结论写一条并先确认措辞；--dry-run不改文件/版本/标签，不触发发布。脚本从实际最新正式版核对范围（仅 Gitee 发布时读 Gitee 接口，取不到再退回本地标签），禁止覆盖标签；默认只发 Gitee 且默认在本机打包发布：本机用GITEE_TOKEN直接建Release并逐个上传核对附件；加--pipeline（--ci同义）才交给 Gitee Go 流水线按标签打包、归档制品库并发布（本机只准备与推标签，不需要GITEE_TOKEN）；加--both才同步GitHub并轮询publish.yml（本机收尾，勿与--pipeline同用）。同标签已有同名附件时只核对不覆盖，谁先发布谁作数。推送按仓库并行、失败各退避重试三次，GitHub走ssh 443并带ServerAliveInterval；任一仓库最终失败即报告，同版本--resume续跑。跨平台构建使用scripts/build.mjs的esbuild API，禁止POSIX命令替换使Windows构建失败。发版同时用scripts/sync-promo-address.mjs把服务端仓库宣传页（MetaOnticVideoService/frontend/public/promo/index.html）的Gitee附件地址、tgz文件名与页脚版本号同步到本次版本，说明书地址由脚本强校验，宣传页同步结果写入发布记录的验证；未找到宣传页必须手动同步。编写或测试发布脚本本身不等于获准执行真实发布。
+一键发布使用scripts/release.mjs（npm run release -- X.Y.Z），先准备本地 `.local/release-plan.json` 完整条目及 Markdown 指南核对；更新说明只写新增与优化两类（修复并入优化，出现修复分类直接失败），整篇不超过100字（分类前缀不计，notesFor按notesLength统计，超限直接失败），只写用户能感知的结论；纯文案与措辞替换（如设置页把“Key”统一改成“API密钥”）、链接地址调整（注册地址、下载地址、宣传页地址）、文档与配图改写、代码重构与注释、测试与发布脚本调整、版本号与宣传页同步动作都不计入更新说明，也不因此加条目；整版只有这类改动时不主动发版，用户仍要求发版时按用户可感知的结论写一条并先确认措辞；使用说明 Markdown 随版更新并纳入插件包，PDF 只保留本地原件，发版不生成、修改或打包 PDF；--dry-run不改文件/版本/标签，不触发发布。脚本从实际最新正式版核对范围（仅 Gitee 发布时读 Gitee 接口，取不到再退回本地标签），禁止覆盖标签；默认只发 Gitee 且默认在本机打包发布：本机用GITEE_TOKEN直接建Release并逐个上传核对附件；加--pipeline（--ci同义）才交给 Gitee Go 流水线按标签打包、归档制品库并发布（本机只准备与推标签，不需要GITEE_TOKEN）；加--both才同步GitHub并轮询publish.yml（本机收尾，勿与--pipeline同用）。同标签已有同名附件时只核对不覆盖，谁先发布谁作数。推送按仓库并行、失败各退避重试三次，GitHub走ssh 443并带ServerAliveInterval；任一仓库最终失败即报告，同版本--resume续跑。跨平台构建使用scripts/build.mjs的esbuild API，禁止POSIX命令替换使Windows构建失败。发版同时用scripts/sync-promo-address.mjs把服务端仓库宣传页（MetaOnticVideoService/frontend/public/promo/index.html）的Gitee附件地址、tgz文件名与页脚版本号同步到本次版本，说明书地址由脚本强校验，宣传页同步结果写入发布记录的验证；未找到宣传页必须手动同步。编写或测试发布脚本本身不等于获准执行真实发布。
 
 历史版本回收使用scripts/clean-releases.mjs（npm run clean:releases -- --apply）：默认演练，只删计划内对象，最新正式版、当前package.json版本以及README/说明书/CHANGELOG/本文件里.tgz下载地址引用过的版本永不删除；先附件、再发行版、最后标签，GitHub与Gitee同一计划并同步本地标签，演练同时给出预计释放的附件体积；待删标签默认取所选GitHub/Gitee平台标签API的并集，不依赖本机SSH；显式--remote才额外读取Git远端，API失败时停止而不按不完整本地数据删除，Gitee开放接口没有删除标签的端点（DELETE /tags只会404），只能用私人令牌走HTTPS推送删引用。定期删除由.github/workflows/clean-releases.yml按周演练，只有仓库变量CLEANUP_APPLY=true或手动勾选apply才真正执行。回收不是发版，但删除不可逆，先看演练输出的保留集与待删清单再执行，不在发布流程中间插入清理。
 回收默认发行版与标签各保留最近5个（--keep / --keep-tags，后者默认跟随前者，两条保留线取并集）；Gitee标签只能用git push删引用，Gitee操作需要GITEE_TOKEN。
