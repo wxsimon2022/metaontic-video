@@ -38,6 +38,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Validate release tag and pick the artifact source
         id: source
         run: |
@@ -114,6 +115,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - uses: actions/download-artifact@v4
         with:
           name: release-packages

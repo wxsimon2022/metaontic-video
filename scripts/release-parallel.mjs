@@ -13,11 +13,11 @@ export function platformCheckState(run, expectedSha) {
   return checks.every(check => check?.status === 'completed' && check.conclusion === 'success');
 }
 
-export async function waitForPlatformChecks({ inspect, expectedSha, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), attempts = 540, log = console.log }) {
+export async function waitForPlatformChecks({ inspect, expectedSha, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), attempts = 1800, intervalMs = 3000, log = console.log }) {
   for (let i = 0; i < attempts; i++) {
     if (platformCheckState(await inspect(), expectedSha)) return;
-    if (i % 6 === 0) log('等待 Windows/macOS 同一成品安装检查通过…');
-    await wait(10000);
+    if (i % 20 === 0) log('等待 Windows/macOS 同一成品安装检查通过…');
+    await wait(intervalMs);
   }
   throw Error('双平台安装检查等待超时；保留同版成品后续跑');
 }
