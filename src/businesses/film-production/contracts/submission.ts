@@ -1,10 +1,11 @@
 import { normalizeScript } from '../scripts/script.document.js';
 import { validateArtifact } from '../artifacts/artifact.service.js';
 import { STAGE_ARRAYS, ITEM_ARRAYS } from './fields.js';
+import { parseJsonContent } from './json-content.js';
 /** 仅检查候选，不写材料、不改变修订或批准，更不补造剧情道具。 */
 export function checkSubmission(state:any,stage:string,content:string) {
  let data:any;
- try {data=JSON.parse(content);} catch(error:any) {
+ try {data=parseJsonContent(content);} catch(error:any) {
   const match=String(error?.message||'').match(/(?:position|at)\s+(\d+)/i);
   const position=match?Math.min(Number(match[1]),content.length):content.length;
   const before=content.slice(0,position);

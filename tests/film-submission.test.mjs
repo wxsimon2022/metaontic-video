@@ -14,6 +14,12 @@ test('多余字符与缺失资产数组在预检集中返回，不改变状态�
  assert.equal(missing.props,undefined);
  assert.deepEqual(s,before);
 });
+test('只去掉外围 JSON 代码围栏和 BOM，不修补 JSON 正文',()=>{
+ const data={characters:[],scenes:[],locations:[],scene_states:[],props:[]};
+ const fenced=`\uFEFF\n  \`\`\`json\n${JSON.stringify(data)}\n\`\`\`  `;
+ assert.equal(checkSubmission(state(),'assets',fenced).valid,true);
+ assert.equal(checkSubmission(state(),'assets',`\`\`\`json\n{"characters":[],}\n\`\`\``).error_code,'INVALID_ARTIFACT_JSON');
+});
 test('显式空道具可通过，错误引用仍被拦截，预检不代表保存批准',()=>{
  const s=state();const data={characters:[],scenes:[],locations:[],scene_states:[],props:[]};
  const good=checkSubmission(s,'assets',JSON.stringify(data));assert.equal(good.valid,true);assert.equal(good.expectedRevision,5);

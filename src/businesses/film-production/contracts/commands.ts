@@ -1,4 +1,5 @@
 import type { Stage } from './types.js';
+import { parseJsonContent } from './json-content.js';
 export const FILM_ACTIONS = ['create', 'read', 'validate', 'submit', 'approve', 'export', 'next', 'compile', 'revise', 'schedule', 'task_result', 'route', 'verify_issue', 'configure_profile', 'diagnose', 'recover_lock', 'chapter_plan', 'chapter_submit', 'review_context', 'independent_review', 'capabilities', 'review_requests', 'retry_review'] as const;
 export type FilmAction = typeof FILM_ACTIONS[number];
 export const READ_ACTIONS: readonly FilmAction[] = ['read', 'next', 'route', 'validate', 'export', 'diagnose', 'review_context', 'capabilities', 'review_requests'];
@@ -24,14 +25,14 @@ export function parseFilmCommand(raw: any): FilmCommand & Record<string, any> {
   if (args.action === 'create') {
     if (!Number.isInteger(args.durationSeconds) || args.durationSeconds < 15 || args.durationSeconds > 3600 || typeof args.title !== 'string' || !args.title.trim() || typeof args.sourceBrief !== 'string' || !args.sourceBrief.trim()) throw Error('INVALID_REQUIREMENTS');
     if (args.projectSpec !== undefined) {
-      let spec; try { spec = JSON.parse(args.projectSpec); } catch { throw Error('INVALID_PROJECT_SPEC_JSON'); }
+      let spec; try { spec = parseJsonContent(args.projectSpec); } catch { throw Error('INVALID_PROJECT_SPEC_JSON'); }
       if (!spec || typeof spec !== 'object' || Array.isArray(spec)) throw Error('INVALID_PROJECT_SPEC_JSON');
     }
   }
   if (args.action === 'chapter_submit') {
     if (typeof args.chapterId !== 'string' || !args.chapterId.trim()) throw Error('CHAPTER_ID_REQUIRED:chapter_submit必须在工具参数顶层传chapterId，使用当前章节任务chapter.chapter_id。');
     let continuity;
-    try { continuity = JSON.parse(args.continuity); } catch { throw Error('CHAPTER_CONTINUITY_REQUIRED:chapter_submit必须传continuity JSON字符串，包含established_facts数组、unresolved_threads数组、character_state对象。'); }
+    try { continuity = parseJsonContent(args.continuity); } catch { throw Error('CHAPTER_CONTINUITY_REQUIRED:chapter_submit必须传continuity JSON字符串，包含established_facts数组、unresolved_threads数组、character_state对象。'); }
     if (!continuity || typeof continuity !== 'object' || Array.isArray(continuity) || !Array.isArray(continuity.established_facts) || !Array.isArray(continuity.unresolved_threads) || !continuity.character_state || typeof continuity.character_state !== 'object' || Array.isArray(continuity.character_state)) throw Error('CHAPTER_CONTINUITY_REQUIRED:continuity必须包含established_facts数组、unresolved_threads数组、character_state对象；只记录已知事实。');
   }
   if (args.action === 'task_result' && (typeof args.taskKey !== 'string' || !args.taskKey || !['running', 'completed', 'failed'].includes(args.taskStatus))) throw Error('INVALID_TASK_RESULT');
@@ -43,7 +44,7 @@ export function parseFilmCommand(raw: any): FilmCommand & Record<string, any> {
     : ['submit', 'revise', 'chapter_plan', 'chapter_submit', 'verify_issue'].includes(args.action) ? 'content' : null;
   if (jsonField) {
     if (typeof args[jsonField] !== 'string') throw Error('JSON_CONTENT_REQUIRED');
-    try { args.payload = JSON.parse(args[jsonField]); } catch (error:any) {
+    try { args.payload = parseJsonContent(args[jsonField]); } catch (error:any) {
       if(args.action!=='submit')throw Error(`INVALID_COMMAND_JSON:${args.action} 的 ${jsonField} 无法解析。保留原项目与内容，检查字符串转义及括号配对。`);
       const match=String(error?.message||'').match(/(?:position|at)\s+(\d+)/i);
       const position=match?Math.min(Number(match[1]),args[jsonField].length):args[jsonField].length;
