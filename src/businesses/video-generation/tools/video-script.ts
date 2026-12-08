@@ -63,6 +63,13 @@ export function scriptTool(config: any) {
       const startedAt = Date.now();
       try {
         const creativeProfile=args.creativeProfile === undefined ? undefined : JSON.parse(args.creativeProfile);
+        if (creativeProfile && args.styleProfile && !CREATIVE_PROFILE_OPTIONS.styles.includes(args.styleProfile)
+          && Array.isArray(creativeProfile.styles)) {
+          const styles=creativeProfile.styles.map((style:string)=>style===args.styleProfile
+            ? (args.styleProfile==='cinematic_realism'?['cinematic','realistic']:[])
+            : [style]).flat();
+          creativeProfile.styles=[...new Set(styles)];
+        }
         const commercial=isCommercialRequest({idea:args.idea,productInfo:args.productInfo,creative_profile:creativeProfile});
         const result = await writeScript(live, {
           idea: args.idea,
