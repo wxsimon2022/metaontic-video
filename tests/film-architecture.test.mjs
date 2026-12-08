@@ -21,6 +21,7 @@ export * from './src/businesses/film-production/roles/index.ts';
 export * from './src/businesses/film-production/roles/context.composer.ts';
 export * from './src/businesses/film-production/contracts/index.ts';
 export * from './src/businesses/film-production/contracts/fields.ts';
+export * from './src/businesses/film-production/contracts/submission.ts';
 export * from './src/businesses/film-production/validation/content.validator.ts';
 export {readable} from './src/businesses/film-production/approvals/approval.presenter.ts';
 export * from './src/agents/skills/commercial-product.ts';
@@ -379,4 +380,49 @@ test('局部提示词改动只复审相关镜头与接缝，结构变化重新�
   return full();
  }});
  assert.equal(rereview.local_review,undefined);
+});
+
+test('复审已定位的主要问题时未受影响的阻塞项保留，结果仍需核验',async()=>{
+ const s=ready();
+ s.artifacts.script.data.document_source='structured_script_v1';
+ s.artifacts.shots.data.shots=Array.from({length:9},(_,i)=>({shot_id:'shot'+i,scene_id:'s1'}));
+ s.artifacts.prompts.data.prompts=s.artifacts.shots.data.shots.map(row=>({...row,prompt:'原执行提示词'}));
+ const issue=(id,location)=>({issue_id:id,severity:'MAJOR',status:'OPEN',location,description:'台词需要逐字保留',
+  evidence:'缺少尾句',responsible_agent:'prompt-engineer',recheck_criteria:'核对最后一句'});
+ const touched=issue('i1','shot3'), untouched=issue('i2','shot8');
+ const fail={...report(s),issues:[touched,untouched],review_status:'REVISE_REQUIRED',delivery_allowed:false,blocking_issue_count:2};
+ const first=await api.runIndependentReview({},s,{complete:async()=>({script:JSON.stringify(fail)})});
+ s.independent_review_receipt={input_revisions:api.sourceRevisions(s,'review'),report_digest:api.reportDigest(first)};
+ s.artifacts.review={revision:6,data:first,stale:true};
+ s.issue_registry={i1:touched,i2:untouched};
+ s.artifacts.prompts.revision++;
+ s.artifacts.prompts.data.prompts[3].prompt='补上已经批准的尾句';
+ const changes=async(_config,_brief,opts)=>{
+  const input=JSON.parse(opts.taskMessages[1].content);
+  assert.deepEqual(input.open_issues.map(row=>row.issue_id),['i1']);
+  assert.deepEqual(input.previous_review.issues.map(row=>row.issue_id),['i1']);
+  return {script:JSON.stringify({status:'PASS',evidence:'核对尾句',issues:[{...touched,status:'RESOLVED'}]})};
+ };
+ const result=await api.runIndependentReview({},s,{complete:changes});
+ assert.equal(result.review_status,'REVISE_REQUIRED');
+ assert.equal(result.delivery_allowed,false);
+ assert.deepEqual(result.issues.map(row=>[row.issue_id,row.status]),[['i1','RESOLVED'],['i2','OPEN']]);
+ await assert.rejects(api.runIndependentReview({},s,{complete:async()=>({script:JSON.stringify({status:'PASS',evidence:'只写总结',issues:[]})})}),/LOCAL_REVIEW_ISSUE_OMITTED/);
+});
+
+test('候选剧本和资产校验一次返回所有缺失的对白与错误场次',()=>{
+ const s=ready();
+ const script=piece('1');
+ script.scenes.push({...scene('2'),beats:[{action:'继续'}]});
+ script.scenes[0].beats=[{action:'开始'}];
+ script.dialogue=[{dialogue_id:'d1',scene_id:'s1'},{dialogue_id:'d2',scene_id:'s2'}];
+ const errors=api.checkSubmission(s,'script',JSON.stringify(script));
+ assert.equal(errors.valid,false);
+ assert.deepEqual(errors.issues.map(row=>row.path),['scenes[0].beats','scenes[1].beats']);
+ assert.match(errors.issues[0].message,/BEAT_DIALOGUE_COVERAGE:s1.*d1/);
+ const assets={...s.artifacts.assets.data,scenes:[{scene_id:'s3b'},{scene_id:'s5b'}]};
+ const refs=api.checkSubmission(s,'assets',JSON.stringify(assets));
+ assert.equal(refs.valid,false);
+ assert.match(refs.issues[0].message,/SCRIPT_SCENE_REF_MISMATCH:s3b/);
+ assert.match(refs.issues[1].message,/SCRIPT_SCENE_REF_MISMATCH:s5b/);
 });

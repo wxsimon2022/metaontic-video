@@ -75,7 +75,7 @@ export function localReviewBatch(input:any,state:any,manifest:any) {
   return ids.some(id=>changed.includes(id))&&ids.every(id=>shotIds.has(id));
  });
  const targetIds=new Set(targets.map(issue=>issue.issue_id));
- const major=Object.values(state.issue_registry||{}).filter(isMajor);
+ const major=(Object.values(state.issue_registry||{}) as any[]).filter(isMajor);
  // Unknown/global locations require a full review; a narrow request may never dismiss them.
  if(major.some(issue=>!involved(issue).length||!(prior.issues.some(row=>row.issue_id===issue.issue_id))))return null;
  if(prior.delivery_allowed!==true&&!targets.some(isMajor))return null;

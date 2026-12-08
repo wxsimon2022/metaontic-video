@@ -76,3 +76,31 @@ test('catalog caches summaries, refreshes changed records and still checks sessi
   assert.deepEqual(await list(), []);
   assert.equal(cache.has(file), false);
 });
+
+test('工作台在没有会话历史时从同项目断点恢复待确认片段', async t=>{
+  const root=await mkdtemp(path.join(os.tmpdir(),'工作台 暂停记录 '));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const sessionId='segment-owner';
+  const owner=ownerOf(sessionId);
+  const id=randomUUID();
+  const resume=path.join(root,'完成的片段');
+  await writeRecord(root,['projects',id+'.json'],{version:1,owner,id,duration:30,segmentResume:resume});
+  const state={version:1,plugin:'metaontic-video',toolName:'video_generate',options:{projectId:id},
+    done:1,plan:[{kind:'generate',seconds:15},{kind:'extend',seconds:15}],
+    steps:[{index:1,kind:'generate',taskId:'local-task',videoUrl:'https://example.invalid/1.mp4'}]};
+  const file=await writeRecord(resume,['paused-plan.json'],state);
+  await writeFile(path.join(resume,'01-generate.mp4'),'test fixture');
+  const read=()=>readWorkbenchProject(root,sessionId,'production',id,{});
+  const first=(await read()).production.segmentProgress;
+  assert.equal(first.phase,'segment_review');
+  assert.equal(first.completed,1);
+  assert.equal(first.remaining,15);
+  assert.equal(first.media[0].localPath,path.join(resume,'01-generate.mp4'));
+  assert.equal(await readWorkbenchProject(root,'unknown-session','production',id,{}),null);
+  await writeRecord(resume,['segment-review.json'],{version:1,owner,approved:true,key:'1:local-task'});
+  assert.equal((await read()).production.segmentProgress.phase,'segment_approved');
+  await writeFile(file,JSON.stringify({...state,options:{projectId:randomUUID()}}));
+  assert.equal((await read()).production.segmentProgress,null);
+  await writeFile(file,JSON.stringify({...state,pendingTask:{taskId:'working',index:2}}));
+  assert.equal((await read()).production.segmentProgress,null);
+});

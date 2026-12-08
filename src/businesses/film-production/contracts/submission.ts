@@ -25,6 +25,21 @@ export function checkSubmission(state:any,stage:string,content:string) {
   });
  }
  if(issues.length)return {valid:false,error_code:'REQUIRED_ARTIFACT_ARRAYS',issues,expectedRevision:state.revision};
+ if(stage==='script'&&state.script_policy==='canonical_v1'&&Array.isArray(data.scenes)&&Array.isArray(data.dialogue)) {
+  data.scenes.forEach((scene,index)=>{
+   if(!Array.isArray(scene?.beats)||!scene.beats.length)return;
+   const refs=new Set(scene.beats.map(beat=>beat?.dialogue_ref));
+   const missing=data.dialogue.filter(line=>line?.scene_id===scene.scene_id&&!refs.has(line.dialogue_id)).map(line=>line.dialogue_id);
+   if(missing.length)issues.push({path:`scenes[${index}].beats`,message:`BEAT_DIALOGUE_COVERAGE:${scene.scene_id} 缺少 dialogue_ref：${missing.join('、')}。将这些对白编号各引用一次，保持原台词与剧情顺序。`});
+  });
+ }
+ if(stage==='assets'&&Array.isArray(data.scenes)&&Array.isArray(state.artifacts?.script?.data?.scenes)) {
+  const allowed=new Set(state.artifacts.script.data.scenes.map(scene=>scene.scene_id));
+  data.scenes.forEach((scene,index)=>{
+   if(!allowed.has(scene?.scene_id))issues.push({path:`scenes[${index}].scene_id`,message:`SCRIPT_SCENE_REF_MISMATCH:${String(scene?.scene_id)} 不在已批准剧本的场次登记中。沿用现有 scene_id；同场不同布置使用 scene_states。`});
+  });
+ }
+ if(issues.length)return {valid:false,error_code:'ARTIFACT_VALIDATION_FAILED',issues,expectedRevision:state.revision};
  try {data=normalizeScript(state,stage,data);validateArtifact(stage,data,state);}catch(error) {
   return {valid:false,error_code:'ARTIFACT_VALIDATION_FAILED',issues:[{path:stage,message:String(error?.message||'材料未通过校验')}],expectedRevision:state.revision};
  }

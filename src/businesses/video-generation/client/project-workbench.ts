@@ -169,18 +169,20 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
       h('textarea', { id:'mov-workbench-note', maxLength:editing ? 2000 : 4000, value:revisionNote,
         placeholder:t(editing ? 'workbenchRevisePlaceholder' : 'panelIdeaPlaceholder'), onChange:event => setRevisionNote(event.target.value) }),
       h('button', { type:'submit', className:'mov-wb-button', 'data-primary':'', disabled:!canWrite || !revisionNote.trim() }, t('assetAddToDraft')));
+    const segmentAction = video?.phase==='segment_review' && resume
+      ? canWrite
+        ? action('workbenchReviewSegment', t('workbenchSegmentReviewDraft',{resume:JSON.stringify(video.resume)}))
+        : typeof openConversation==='function' && sessionId
+          ? button('workbenchOpenConversation',()=>openConversation(sessionId))
+          : null
+      : null;
     const videoStatus = video ? h('section', null,
       h('h3', null, t('workbenchGeneration')),
       h('div', { className:'mov-wb-meta' },
         h('span', null, t('workbenchVideo_' + video.phase)),
         video.completed > 0 ? h('span', null, t('workbenchCompleted', { count:video.completed })) : null,
         video.remaining > 0 ? h('span', null, t('workbenchRemaining', { seconds:video.remaining })) : null),
-      resume && video.phase==='segment_review'
-        ? canWrite
-          ? action('workbenchReviewSegment', t('workbenchSegmentReviewDraft',{resume:JSON.stringify(video.resume)}))
-          : typeof openConversation==='function' && sessionId
-            ? button('workbenchOpenConversation',()=>openConversation(sessionId))
-            : null
+      video.phase==='segment_review' ? segmentAction
         : canWrite && resume ? action('workbenchContinueVideo', t('workbenchVideoDraft', { tool:video.tool, resume:JSON.stringify(video.resume) })) : null) : null;
     const overview = hasContent ? h('section', null,
       h('h3', null, t('workbenchTab_overview')),
@@ -189,6 +191,7 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
           h('small', null, film.action ? t('workbenchAction_' + film.action) : '', film.stage ? ' · ' + stage(film.stage) : '')) : null,
         production ? h('li', null, h('span', null, t('workbenchProductionShort')), h('small', null, t('workbenchProduction_' + production.status))) : null,
         video ? h('li', null, h('span', null, t('workbenchGeneration')), h('small', null, t('workbenchVideo_' + video.phase))) : null),
+      segmentAction,
       h('div', { className:'mov-wb-actions' },
         canWrite && filmActive ? action('workbenchContinue', t('workbenchFilmDraft', { id:film.id })) : null,
         canWrite && production ? action('workbenchContinueProduction', t('workbenchProductionDraft', { id:production.id })) : null))

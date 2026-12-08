@@ -5,7 +5,7 @@ import { ensureProjectDuration } from '../workflow/duration-choice.js';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolveSegmentPrompts } from '../workflow/planning.js';
 import path from 'node:path';
-import { createProject, readProject, writeProject, lockProject, productionFingerprint, matchesProductionApproval, normalizeProductionSpec, currentProductionApproval, scriptDigest, hasProjectImages } from '../workflow/project.js';
+import { createProject, readProject, writeProject, lockProject, productionFingerprint, matchesProductionApproval, approvedPlanReference, normalizeProductionSpec, currentProductionApproval, scriptDigest, hasProjectImages } from '../workflow/project.js';
 import { characterChoiceGate } from '../workflow/character-choice.js';
 import { resumeDirOf } from '../workflow/resume.js';
 import { approvalPolicy } from '../workflow/approval.js';
@@ -178,7 +178,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         }
         const allowed = new Set(Object.keys(args.toolName === 'video_extend' ? extensionProperties : generationProperties));
         if (args.specification && Object.keys(args.specification).some(k => !allowed.has(k))) throw new Error('specification只能包含对应生成工具的公开参数，禁止凭据或未知字段。');
-        if (!spec || !spec.prompt || !spec.duration || !spec.ratio || !spec.resolution || spec.projectId) throw new Error('review需完整specification：prompt、duration、ratio、resolution，不能包含projectId。');
+        if (!spec || !spec.prompt || !spec.duration || !spec.ratio || !spec.resolution || spec.projectId) throw new Error('review需完整specification：prompt、duration、ratio、resolution，不能包含projectId或approvedPlan。');
         if (!data.choice) throw new Error('角色图选择未完成，请先prepare。');
         if (['generate_first', 'provided_images'].includes(data.choice) && !hasProjectImages(spec)) throw new Error('先提供角色图并展示审核，再提交带图specification。');
         const name = args.toolName || 'video_generate';
@@ -235,7 +235,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
           && resumeDirOf(approval.resumeDir) === resumeDirOf(spec.resume) && matchesProductionApproval(config, approval, name, spec)
           && board?.projectId === data.id && board.scriptPath === scriptPath && board.scriptHash === scriptHash && board.imageHash
           && await scriptDigest(board.path).catch(()=>'') === board.imageHash) {
-          return { projectId:data.id, status:'approved', reused:true,...(bound?{approvedPlan:approval.fingerprint}:{}), nextAction };
+          return { projectId:data.id, status:'approved', reused:true,...(bound?{approvedPlan:approvedPlanReference(data,approval)}:{}), nextAction };
         }
         const gate = await reviewGuard.gate({ ...exec, name: 'ask_user_question', arguments: { requireStoryboard: true, requiredProjectId:data.id,requiredScriptPath:scriptPath,requiredScriptHash:scriptHash,requiredStoryboard:data.storyboard,requiredScriptText: scriptBody, questions: [{ id: 'script_review', question: '审核当前脚本' }] } });
         if (gate) {
@@ -261,7 +261,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         if(data.filmSource)assertCompiledProduction(data,JSON.parse(await readFile(data.filmSource.path,'utf8')),spec,resolveModel(config));
         data.approved = { scriptPath, scriptHash, fingerprint, specification: spec, name, resumeDir: resumeDirOf(spec.resume), reviewedAt: new Date().toISOString() };
         await writeProject(data);
-        return { projectId: data.id, status: 'approved', ...(bound?{approvedPlan:fingerprint}:{}), nextAction };
+        return { projectId: data.id, status: 'approved', ...(bound?{approvedPlan:approvedPlanReference(data)}:{}), nextAction };
       });
     },
   };

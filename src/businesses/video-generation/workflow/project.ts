@@ -68,6 +68,11 @@ export async function currentProductionApproval(config, data, source) {
   return { current: Boolean(digest && digest === approval.scriptHash &&
     matchesProductionApproval(config, approval, approval.name, approval.specification)), sourceCurrent: true };
 }
+export function approvedPlanReference(project, approval=project.approved) {
+  return hash(JSON.stringify([project.id,approval.fingerprint,approval.scriptHash,approval.reviewedAt,
+    project.storyboard?.imageHash,project.filmSource?.revision,project.filmSource?.plan_digest]));
+}
+
 /** 令牌固定本次审核的参数。预检与执行独立读取，期间改稿、改配置或换审核均会失败。 */
 export async function resolveApprovedVideoArgs(config, exec, args) {
   if (args?.approvedPlan === undefined) return args;
@@ -78,9 +83,13 @@ export async function resolveApprovedVideoArgs(config, exec, args) {
   const data = await readProject(args.projectId, exec);
   const approval = data.approved;
   if (!data.filmSource || approval?.name !== 'video_generate' || approval.resumeDir
-    || approval.fingerprint !== args.approvedPlan
+    || approvedPlanReference(data,approval) !== args.approvedPlan
     || !matchesProductionApproval(config,approval,approval.name,approval.specification)) {
     throw Error('批准方案已失效，请读取当前项目并审核当前编译方案。');
+  }
+  const board=data.storyboard;
+  if(!board?.imageHash || await scriptDigest(board.path).catch(()=>'')!==board.imageHash) {
+    throw Error('绑定分镜已改变，请重新展示并审核当前制作材料。');
   }
   return {...approval.specification,projectId:args.projectId};
 }

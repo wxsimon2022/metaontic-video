@@ -394,3 +394,27 @@ test('项目库以真实字段组合筛选，排序时把未知日期放在已�
   assert.deepEqual(list('', { sort: 'updated' }), ['同名二', '同名一', '同名三']);
   assert.deepEqual(list('', { sort: 'oldest' }), ['同名一', '同名二', '同名三']);
 });
+
+test('工作台待审片段按钮只把原断点审核写入草稿，不发送或调用生成',()=>{
+  const React={useSyncExternalStore:(_subscribe,snapshot)=>snapshot(),useState:value=>[value,()=>{}],
+    useRef:()=>({current:null}),useMemo:compute=>compute(),useEffect:()=>{}};
+  const context=vm.createContext({});
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme','businesses/video-generation/client/media-preview','businesses/video-generation/client/asset-actions','businesses/video-generation/client/workbench-projection','businesses/video-generation/client/workbench-markdown','businesses/video-generation/client/workbench-detail-style','businesses/video-generation/client/project-workbench'),context);
+  const calls=[];
+  const render=context.createProjectWorkbench({React,h:(type,props,...children)=>({type,props,children}),
+    t:(key,values)=>values?.resume?key+' '+values.resume:key});
+  const result=render({
+    sessionId:'segment-session',previewTitle:'片段审核',
+    savedProject:{production:{id:'segment-project',status:'approved',segmentProgress:{projectId:'segment-project',
+      phase:'segment_review',completed:1,remaining:15,resume:'/test/原进度',media:[]}}},
+    useChat:fn=>fn(undefined),useInput:fn=>fn({draft:'已有草稿'}),
+    inputActions:{setDraft:value=>calls.push(value),persistDraft:()=>calls.push('persist'),submit:()=>calls.push('unexpected submit')},
+    openConversation:id=>calls.push(id),
+  });
+  const button=find(result.type(result.props),node=>node.type==='button'&&texts(node).includes('workbenchReviewSegment'));
+  assert.ok(button);
+  button.props.onClick();
+  assert.match(calls[0],/已有草稿/);
+  assert.match(calls[0],/workbenchSegmentReviewDraft "\/test\/原进度"/);
+  assert.deepEqual(calls.slice(1),['persist','segment-session']);
+});
