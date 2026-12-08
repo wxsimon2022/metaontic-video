@@ -189,7 +189,16 @@ export const filmDirectorBusiness: BusinessModule = {
             state=configureProfile(state,args.payload,args.expectedRevision);
             if(channelChanged){if(state.revision===args.expectedRevision)state.revision++;state.capability_channel=channel;for(const stage of ['assets','shots','prompts','review'])if(state.artifacts[stage])state.artifacts[stage].stale=true;state.status='ASSET_DESIGN';}
           }
-          if (args.action === 'revise') state=reviseEntities(state,args.stage,args.payload,args.expectedRevision);
+          if (args.action === 'revise') {
+            const artifact = state.artifacts[args.stage];
+            if (!artifact || artifact.stale) {
+              return respond(state,taskFor(),args.responseMode||'compact',{
+                blocked_action:'revise',
+                message:`当前 ${args.stage} ${artifact ? '已随上游修改失效' : '尚未保存'}。请按 nextTask 的阶段和动作提交，沿用原项目。旧稿可用 read(stage) 读取作参考，重提交时保留本次未受影响的内容。`,
+              });
+            }
+            state=reviseEntities(state,args.stage,args.payload,args.expectedRevision);
+          }
           if (args.action === 'schedule') scheduleTask(state,taskFor());
           let verifiedIssue=null;
           if(args.action==='verify_issue') {
@@ -223,9 +232,9 @@ export const filmDirectorBusiness: BusinessModule = {
               throw error;
             }
           }
-          if (['submit', 'chapter_submit'].includes(args.action) && args.stage === 'shots' && state.schema_version === '3.1.0') {
+          if (['submit', 'chapter_submit', 'revise'].includes(args.action) && args.stage === 'shots' && state.schema_version === '3.1.0') {
             const execution = executionContext();
-            if (execution.strategy === 'continuous_segments') assertShotSegmentBoundaries(args.payload.shots, execution.segments);
+            if (execution.strategy === 'continuous_segments') assertShotSegmentBoundaries(args.action === 'chapter_submit' ? args.payload.shots : state.artifacts.shots.data.shots, execution.segments);
           }
           if (args.action === 'approve') {
             const artifact=state.artifacts[args.stage];

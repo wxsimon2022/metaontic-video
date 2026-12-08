@@ -73,17 +73,17 @@ export function submitChapter(state:any,stage:string,chapterId:string,data:any,c
   data.screenplay=renderScript(data,state.title);validateArtifact('script',data,scoped);
  } else {
   const sceneIds=new Set(state.artifacts.script.data.scenes.filter(s=>s.chapter_id===chapterId).map(s=>s.scene_id));
-  if(!state.artifacts.assets||state.artifacts.assets.stale)throw Error('UPSTREAM_REQUIRED');
+  if(!state.artifacts.assets||state.artifacts.assets.stale)throw Error('UPSTREAM_REQUIRED:请先按 nextTask 提交当前版本的资产或分镜，沿用原项目。');
   if(stage==='shots') {
    if(!Array.isArray(data.shots)||data.shots.some(s=>!sceneIds.has(s.scene_id)||s.chapter_id!==chapterId))throw Error('CHAPTER_SHOT_MISMATCH');
-   validateTimeline(data.shots.map(s=>({...s,start_ms:s.start_ms-chapter.start_ms,end_ms:s.end_ms-chapter.start_ms})),chapter.duration_ms);
+   validateTimeline(data.shots,chapter.duration_ms,chapter.start_ms);
    scoped.artifacts.script.data.scenes=scoped.artifacts.script.data.scenes.filter(s=>sceneIds.has(s.scene_id));
    scoped.artifacts.script.data.dialogue=scoped.artifacts.script.data.dialogue.filter(d=>sceneIds.has(d.scene_id));
    delete scoped.artifacts.script.data.dialogue_lines;
    validateReferences('shots',data,scoped);
    validateV31('shots',data,state);
   } else {
-   if(!state.artifacts.shots||state.artifacts.shots.stale)throw Error('UPSTREAM_REQUIRED');
+   if(!state.artifacts.shots||state.artifacts.shots.stale)throw Error('UPSTREAM_REQUIRED:请先按 nextTask 提交当前版本的资产或分镜，沿用原项目。');
    scoped.artifacts.shots.data.shots=state.artifacts.shots.data.shots.filter(s=>sceneIds.has(s.scene_id));
    validateArtifact('prompts',data,scoped);
   }

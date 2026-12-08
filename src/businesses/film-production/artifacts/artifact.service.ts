@@ -92,7 +92,7 @@ export function commitArtifact(state: any, stage: string, value: any, expected: 
   const index = STAGES.indexOf(stage as any);
   if (index < 0) throw Error('INVALID_STAGE');
   for (const upstream of STAGES.slice(0,index)) {
-    if (!state.artifacts[upstream] || state.artifacts[upstream].stale) throw Error('UPSTREAM_REQUIRED');
+    if (!state.artifacts[upstream] || state.artifacts[upstream].stale) throw Error(`UPSTREAM_REQUIRED:${stage} 依赖的 ${upstream} ${state.artifacts[upstream] ? '已随上游修订失效' : '尚未提交'}。在原项目调用 next，先完成返回的阶段。`);
     if (['creative','script'].includes(upstream) && state.approvals[upstream] !== state.artifacts[upstream].revision) throw Error('APPROVAL_REQUIRED');
   }
   value=normalizeScript(state,stage,value);
