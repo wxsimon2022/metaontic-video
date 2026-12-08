@@ -59,6 +59,9 @@ export function validateReferences(stage: string, value: any, state: any) {
     for(const line of lines) if(!characters.has(line.speaker_id)) throw Error('INVALID_REFERENCE:speaker');
   }
   if(stage==='shots'||stage==='prompts') {
+    const voiceOverSpeakers = new Set((script?.characters || [])
+      .filter(character => character.role === 'VOICE_OVER')
+      .map(character => character.character_id));
     const shots=stage==='shots'?value.shots:state.artifacts.shots.data.shots;
     const shotMap=new Map(shots.map(s=>[s.shot_id,s]));
     for(const item of stage==='shots'?shots:value.prompts) {
@@ -80,7 +83,9 @@ export function validateReferences(stage: string, value: any, state: any) {
         for(const id of item.dialogue_refs) {
           const line=dialogue.get(id);
           const narration = Array.isArray(shot.sound_design?.cues) && shot.sound_design.cues.some(cue => cue?.track === 'narration' && cue.dialogue_id === id);
-          if(line.scene_id!==shot.scene_id || (!shot.character_ids.includes(line.speaker_id) && !(narration && characters.has(line.speaker_id)))) throw Error('DIALOGUE_CONTEXT_MISMATCH');
+          if(line.scene_id!==shot.scene_id) throw Error(`DIALOGUE_CONTEXT_MISMATCH:镜头 ${shot.shot_id} 属于场次 ${shot.scene_id}，对白 ${id} 属于场次 ${line.scene_id}。请将该对白安排在原场次的镜头，保留原台词。`);
+          const voiceOver = characters.has(line.speaker_id) && (narration || voiceOverSpeakers.has(line.speaker_id));
+          if(!shot.character_ids.includes(line.speaker_id) && !voiceOver) throw Error(`DIALOGUE_CONTEXT_MISMATCH:镜头 ${shot.shot_id} 引用对白 ${id}，但镜头未登记说话人 ${line.speaker_id}。请核对人物是否出镜；确属旁白时，用 narration 声轨引用原对白。`);
           if(stage==='prompts' && !(shot.dialogue_refs || []).includes(id)) throw Error('DIALOGUE_NOT_IN_SHOT');
         }
       }

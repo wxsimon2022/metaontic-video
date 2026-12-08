@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
-const result=await build({stdin:{contents:"export * from './src/businesses/film-production/contracts/submission.ts'; export * from './src/businesses/film-production/contracts/commands.ts';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node'});
-const {checkSubmission,parseFilmCommand}=await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+const result=await build({stdin:{contents:"export * from './src/businesses/film-production/contracts/submission.ts'; export * from './src/businesses/film-production/contracts/commands.ts'; export * from './src/businesses/film-production/validation/continuity.validator.ts';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node'});
+const {checkSubmission,parseFilmCommand,validateReferences}=await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 const state=()=>({revision:5,schema_version:'3.1.0',duration_ms:15000,artifacts:{script:{data:{characters:[],scenes:[],dialogue:[]}}},approvals:{script:2}});
 test('多余字符与缺失资产数组在预检集中返回，不改变状态或猜测道具',()=>{
  const s=state(),before=structuredClone(s);
@@ -49,4 +49,16 @@ test('资产可直接传对象，场次和道具缺失仍分别报告',()=>{
  assert.throws(()=>parseFilmCommand({...args,artifact:input,content:'{}'}),/INVALID_ARTIFACT_ARGUMENT/);
  assert.deepEqual(checkSubmission(state(),'assets',input).issues.map(issue=>issue.path),['scenes','props']);
  assert.equal(checkSubmission(state(),'assets',{...input,scenes:[],props:[]}).valid,true);
+});
+
+test('已批准的画外旁白可用于同场无人镜头，跨场和未登记说话人仍报错',()=>{
+ const s=state();
+ const speaker={character_id:'speaker',role:'VOICE_OVER'};
+ s.artifacts.script.data={characters:[speaker],dialogue:[{dialogue_id:'line',speaker_id:'speaker',scene_id:'s1'}]};
+ s.artifacts.assets={data:{characters:[speaker],scenes:[{scene_id:'s1'},{scene_id:'s2'}]}};
+ const shot={shot_id:'sh01',scene_id:'s1',character_ids:[],dialogue_refs:['line']};
+ assert.doesNotThrow(()=>validateReferences('shots',{shots:[shot]},s));
+ assert.throws(()=>validateReferences('shots',{shots:[{...shot,scene_id:'s2'}]},s),/sh01.*s2.*line.*s1/);
+ speaker.role='LEAD';
+ assert.throws(()=>validateReferences('shots',{shots:[shot]},s),/sh01.*line.*speaker/);
 });
