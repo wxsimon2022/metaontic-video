@@ -25,7 +25,7 @@ import { recordApprovalDecision } from './approvals/approval.service.js';
 import { artifactManifest, renderDeliverables } from './artifacts/artifact.repository.js';
 import { INTENTS, routeIntent } from './roles/index.js';
 import { reviseEntities, scheduleTask, taskResult } from './artifacts/artifact.version.js';
-import { nextTask, compileProduction } from './workflows/workflow.engine.js';
+import { nextTask, compileProduction, assertShotSegmentBoundaries } from './workflows/workflow.engine.js';
 import { estimatePlan } from '../video-generation/workflow/costs.js';
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises';
@@ -222,6 +222,10 @@ export const filmDirectorBusiness: BusinessModule = {
               if(!check.valid)throw Error(`${check.error_code}: ${check.issues.map(i=>`${i.path}：${i.message}`).join('；')}`);
               throw error;
             }
+          }
+          if (['submit', 'chapter_submit'].includes(args.action) && args.stage === 'shots' && state.schema_version === '3.1.0') {
+            const execution = executionContext();
+            if (execution.strategy === 'continuous_segments') assertShotSegmentBoundaries(args.payload.shots, execution.segments);
           }
           if (args.action === 'approve') {
             const artifact=state.artifacts[args.stage];

@@ -58,6 +58,16 @@ export function validateCurrent(state: any) {
     if(stage==='review' && artifact.data.review_status && !evaluateReview(artifact.data).passed) throw Error('REVIEW_BLOCKED');
   }
 }
+export function assertShotSegmentBoundaries(shots: any[], segments: { end_ms: number }[]) {
+  const boundaries = segments.slice(0, -1).map(segment => segment.end_ms);
+  const conflicts = shots.flatMap(shot => boundaries
+    .filter(cut => shot.start_ms < cut && cut < shot.end_ms)
+    .map(cut => `${shot.shot_id}（${shot.start_ms}–${shot.end_ms}ms，切点 ${cut}ms）`));
+  if (conflicts.length) {
+    throw Error(`SHOT_SPLIT_REQUIRES_STORYBOARD_REVISION:${conflicts.slice(0, 12).join('、')}${conflicts.length > 12 ? `等 ${conflicts.length} 处` : ''}。按 execution_plan 的生成段边界调整分镜，把完整动作和原台词安排在同一段；已保存分镜需沿原项目修订，并更新受影响的提示词和终审。`);
+  }
+}
+
 /** 编译不付费；默认连续续拍，显式独立路线按批准镜头规划调用。 */
 export function compileProduction(state: any, plan: any[], ratio: string, resolution: string, capabilities:any=modelProfile(state)) {
   validateCurrent(state);
@@ -80,11 +90,15 @@ export function compileProduction(state: any, plan: any[], ratio: string, resolu
     durationMs: state.duration_ms, primaryStyle: spec?.style_profile,
     productionStrategy: spec?.production_strategy, segmentCount: plan.length, hardConstraints: spec?.hard_constraints,
   });
+  if (!independent && state.schema_version === '3.1.0') {
+    let end = 0;
+    assertShotSegmentBoundaries(shots, plan.map(part => ({ end_ms: end += part.seconds * 1000 })));
+  }
   let start=0;
   const segments=plan.map((part,index)=>{
     const end=start+part.seconds*1000;
     const covered=shots.filter(s=>s.start_ms<end && s.end_ms>start);
-    if(state.schema_version==='3.1.0' && covered.some(s=>s.start_ms<start||s.end_ms>end)) throw Error('SHOT_SPLIT_REQUIRES_STORYBOARD_REVISION');
+    if(state.schema_version==='3.1.0' && covered.some(s=>s.start_ms<start||s.end_ms>end)) throw Error('SHOT_SPLIT_REQUIRES_STORYBOARD_REVISION:镜头超出生成计划覆盖范围，请核对全片时长与 execution_plan。');
     if(!independent && state.schema_version==='3.1.0' && new Set(covered.map(s=>s.location_id)).size>1) throw Error('MULTI_LOCATION_SEGMENT_REQUIRES_REPLAN');
     const events=covered.map(s=>{
       const prompt = prompts.find(p=>p.shot_id===s.shot_id).prompt;
