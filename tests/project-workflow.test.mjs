@@ -135,7 +135,7 @@ test('cancelled character selection and generate-first without an image both sto
   h.answers.character=null;const p=await h.prepare('fixed_subject');assert.equal(p.status,'pending');
   await assert.rejects(h.review(p.projectId),/角色图选择未完成/);
   h.answers.character='先生成角色图（单独计费）';await h.project.execute({action:'prepare',projectId:p.projectId},h.exec);
-  await assert.rejects(h.review(p.projectId),/先提供角色图/);assert.equal(h.posts,0);
+  await assert.rejects(h.review(p.projectId),/先提供并审核参考图/);assert.equal(h.posts,0);
 }));
 
 test('approval estimates include previous full video input and refuse unknown rates or dimensions',()=>fixture(async h=>{

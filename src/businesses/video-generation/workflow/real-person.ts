@@ -53,7 +53,7 @@ export async function recoverRealPersonImages(config, body, ctx, exec, final, st
         try {
           await prepareImageTool(config, progress).execute(entry.taskId
             ? { taskId: entry.taskId }
-            : { image: source, style: '明显的非真人二维动画角色，保持原构图、服装和动作' }, exec);
+            : { operation: 'convert_reference', subjectKind: 'person', characterType: 'stylized', image: source, style: '明显的非真人二维动画角色，保持原构图、服装和动作' }, exec);
         } catch (error) {
           if (error?.terminal) entry.failed = error.message;
           if (error?.submissionId) entry.submissionId = error.submissionId;

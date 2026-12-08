@@ -115,7 +115,7 @@ test('ordinary failed first segment resumes with original resolved references',(
 test('uncertain image submission blocks duplicate POST and can link original task',()=>fixture(async h=>{
  let posts=0;const base=globalThis.fetch;
  globalThis.fetch=async(url,options)=>{if(options.method==='POST'){posts++;throw new Error('response lost');}return base(url,options);};
- const tool=api.prepareImageTool(h.config),args={image:'https://example.com/ref.png',style:'动画'};
+ const tool=api.prepareImageTool(h.config),args={operation:'convert_reference',subjectKind:'person',characterType:'stylized',image:'https://example.com/ref.png',style:'动画'};
  let submissionId;
  await assert.rejects(()=>tool.execute(args,{}),e=>{submissionId=e.submissionId;return e.code==='submission_unknown';});
  await assert.rejects(()=>tool.execute(args,{}),e=>e.code==='submission_unknown');assert.equal(posts,1);
@@ -161,7 +161,7 @@ test('uncertain video POST is persisted and blocks a second charged submission',
 test('connection and model changes during image task affect only the next call',()=>fixture(async h=>{
  const original=globalThis.fetch;
  globalThis.fetch=async(url,options)=>{const result=await original(url,options);if(options.method==='POST'){h.config.baseUrl='https://other.example';h.config.metaonticApiKey='changed';h.config.imageModel='doubao-seedream-5-0-pro-260628';}return result;};
- await api.prepareImageTool(h.config).execute({image:'https://example.com/ref.png',style:'动画'},{});
+ await api.prepareImageTool(h.config).execute({operation:'convert_reference',subjectKind:'person',characterType:'stylized',image:'https://example.com/ref.png',style:'动画'},{});
  assert.ok(h.calls.every(c=>c.url.startsWith('https://relay.example')&&c.key==='Bearer b'));
 }));
 test('480P/720P requests, estimates, defaults and validation agree',()=>fixture(async h=>{
@@ -178,7 +178,7 @@ test('480P/720P requests, estimates, defaults and validation agree',()=>fixture(
 
 for (const mode of ['metaontic']) test(`${mode}: independent image key covers submission, polling and artifacts without changing video key`,()=>fixture(async h=>{
  h.config.connectionMode=mode;h.config.imageUseVideoKey=false;h.config.imageApiKey='image-only';
- await api.prepareImageTool(h.config).execute({image:'https://example.com/ref.png',style:'动画'},{});
+ await api.prepareImageTool(h.config).execute({operation:'convert_reference',subjectKind:'person',characterType:'stylized',image:'https://example.com/ref.png',style:'动画'},{});
  assert.equal(h.calls.length,3);assert.ok(h.calls.every(c=>c.key==='Bearer image-only'));
  h.calls.length=0;h.flags.videoReject=false;
  await api.runTask(h.config,h.body,undefined,{state:{},saveState:async()=>{}});
@@ -186,10 +186,10 @@ for (const mode of ['metaontic']) test(`${mode}: independent image key covers su
 }));
 test('missing independent image key stops before network and shared mode ignores stored image key',()=>fixture(async h=>{
  h.config.imageUseVideoKey=false;
- await assert.rejects(()=>api.prepareImageTool(h.config).execute({image:'https://example.com/ref.png',style:'动画'},{}),/单独填写/);
+ await assert.rejects(()=>api.prepareImageTool(h.config).execute({operation:'convert_reference',subjectKind:'person',characterType:'stylized',image:'https://example.com/ref.png',style:'动画'},{}),/单独填写/);
  assert.equal(h.calls.length,0);
  h.config.imageUseVideoKey=true;h.config.imageApiKey='unused';
- await api.prepareImageTool(h.config).execute({image:'https://example.com/ref.png',style:'动画'},{});
+ await api.prepareImageTool(h.config).execute({operation:'convert_reference',subjectKind:'person',characterType:'stylized',image:'https://example.com/ref.png',style:'动画'},{});
  assert.ok(h.calls.every(c=>c.key==='Bearer b'));
 }));
 
@@ -206,7 +206,7 @@ test('independent image task query and uncertain submission reconciliation retai
  const original=globalThis.fetch;
  globalThis.fetch=async(url,opts)=>{if(opts.method==='POST')throw new Error('response lost');return original(url,opts);};
  let id;
- await assert.rejects(()=>api.prepareImageTool(h.config).execute({image:'https://example.com/ref.png',style:'动画'},{}),e=>{id=e.submissionId;return !!id;});
+ await assert.rejects(()=>api.prepareImageTool(h.config).execute({operation:'convert_reference',subjectKind:'person',characterType:'stylized',image:'https://example.com/ref.png',style:'动画'},{}),e=>{id=e.submissionId;return !!id;});
  await h.tools.get('media_submission').execute({action:'get',submissionId:id});
  h.config.imageApiKey='wrong';
  await assert.rejects(()=>h.tools.get('media_submission').execute({action:'reconcile',submissionId:id,taskId:'image-9'}),/原接入|原连接/);
@@ -225,7 +225,7 @@ test('C video submission, polling and status use only Volcano key',()=>fixture(a
 test('B independent image key snapshot survives settings edits during submission',()=>fixture(async h=>{
  h.config.imageUseVideoKey=false;h.config.imageApiKey='original-image';const original=globalThis.fetch;
  globalThis.fetch=async(url,opts)=>{const result=await original(url,opts);if(opts.method==='POST'){h.config.imageApiKey='changed';h.config.imageUseVideoKey=true;h.config.metaonticApiKey='changed-video';}return result;};
- await api.prepareImageTool(h.config).execute({image:'https://example.com/ref.png',style:'动画'},{});
+ await api.prepareImageTool(h.config).execute({operation:'convert_reference',subjectKind:'person',characterType:'stylized',image:'https://example.com/ref.png',style:'动画'},{});
  assert.ok(h.calls.every(c=>c.key==='Bearer original-image'));
 }));
 for(const mode of ['metaontic','volcengine']) test(`${mode}: missing video key never falls back to another model key`,()=>fixture(async h=>{
@@ -401,9 +401,9 @@ test('approved converted character image is reused by subsequent segments withou
 
 for(const shared of [true,false]) test(`text character image creates no video and uses correct image key (shared=${shared})`,()=>fixture(async h=>{
  h.config.imageUseVideoKey=shared;h.config.imageApiKey='image-only';
- const before=await api.preflightGate(h.ctx,h.config,{...h.exec,name:'video_prepare_image',arguments:{operation:'create_character',prompt:'青年角色',style:'二维动画'}});
+ const before=await api.preflightGate(h.ctx,h.config,{...h.exec,name:'video_prepare_image',arguments:{operation:'create_character',subjectKind:'person',prompt:'青年角色',style:'二维动画'}});
  assert.equal(before.kind,'ask');assert.match(before.displayReason.zh,/单独计费/);
- const image=await api.prepareImageTool(h.config).execute({operation:'create_character',prompt:'短发青年，蓝色衬衫',style:'二维动画'},h.exec);
+ const image=await api.prepareImageTool(h.config).execute({operation:'create_character',subjectKind:'person',prompt:'短发青年，蓝色衬衫',style:'二维动画'},h.exec);
  assert.equal(image.reviewRequired,true);assert.equal(h.videos,0);
  const post=h.calls.find(x=>x.url.endsWith('/tasks/doubao'));assert.equal(post.body.image,undefined);assert.match(post.body.prompt,/短发青年/);assert.match(post.body.prompt,/浅灰色纯色无缝背景/);assert.match(post.body.prompt,/用户.*明确指定.*其他背景/);
  assert.equal(post.key,shared?'Bearer b':'Bearer image-only');
@@ -412,13 +412,13 @@ for(const shared of [true,false]) test(`text character image creates no video an
 
 test('role image approval rejection and non-interactive mode do not auto-generate',()=>fixture(async h=>{
  h.ctx.get=()=>({config:{policy:'never'}});
- const decision=await api.preflightGate(h.ctx,h.config,{...h.exec,name:'video_prepare_image',arguments:{operation:'create_character',prompt:'人物',style:'动画'}});
+ const decision=await api.preflightGate(h.ctx,h.config,{...h.exec,name:'video_prepare_image',arguments:{operation:'create_character',subjectKind:'person',prompt:'人物',style:'动画'}});
  assert.equal(decision.kind,'deny');assert.equal(h.images,0);assert.equal(h.videos,0);
 }));
 
 test('created and reviewed role image is used for initial video and continuation',()=>fixture(async h=>{
  h.flags.videoReject=false;
- const image=await api.prepareImageTool(h.config).execute({operation:'create_character',prompt:'青年角色',style:'动画'},h.exec);
+ const image=await api.prepareImageTool(h.config).execute({operation:'create_character',subjectKind:'person',prompt:'青年角色',style:'动画'},h.exec);
  const tool=h.tools.get('video_generate');const references=[image.imageUrl];
  const first=await tool.execute({prompt:'角色自我介绍',duration:20,segmentPrompts:['one','two'],referenceImages:references,characterReferenceImages:references,merge:false},h.exec);
  await tool.execute({resume:first.resumeDir},h.exec);
@@ -434,7 +434,7 @@ test('actual video preflight asks the character choice before payment and never 
 }));
 
 test('realistic character image uses photography prompt and truthful paid approval',()=>fixture(async h=>{
- const args={operation:'create_character',prompt:'短发青年，蓝色衬衫',style:'真人写实',characterType:'realistic'};
+ const args={operation:'create_character',subjectKind:'person',prompt:'短发青年，蓝色衬衫',style:'真人写实',characterType:'realistic'};
  const gate=await api.preflightGate(h.ctx,h.config,{...h.exec,name:'video_prepare_image',arguments:args});
  assert.equal(gate.kind,'ask');assert.match(gate.displayReason.zh,/真人写实/);assert.match(gate.displayReason.zh,/单独计费/);
  const result=await api.prepareImageTool(h.config).execute(args,h.exec);
@@ -446,11 +446,11 @@ test('realistic character image uses photography prompt and truthful paid approv
 test('default character remains stylized and realistic option is listed first',()=>fixture(async h=>{
  const tool=api.prepareImageTool(h.config);
  assert.deepEqual(tool.parameters.properties.characterType.enum,['realistic','stylized']);
- await tool.execute({operation:'create_character',prompt:'青年',style:'二维动画'},h.exec);
+ await tool.execute({operation:'create_character',subjectKind:'person',prompt:'青年',style:'二维动画'},h.exec);
  assert.match(h.calls.find(x=>x.url.endsWith('/tasks/doubao')).body.prompt,/明显的非真人/);
 }));
 test('realistic type cannot bypass non-realistic reference conversion',()=>fixture(async h=>{
- const args={operation:'convert_reference',image:'https://example.com/ref.png',style:'真人写实',characterType:'realistic'};
+ const args={operation:'convert_reference',subjectKind:'person',image:'https://example.com/ref.png',style:'真人写实',characterType:'realistic'};
  const gate=await api.preflightGate(h.ctx,h.config,{...h.exec,name:'video_prepare_image',arguments:args});
  assert.equal(gate.kind,'deny');
  await assert.rejects(()=>api.prepareImageTool(h.config).execute(args,h.exec),/必须使用非真人/);

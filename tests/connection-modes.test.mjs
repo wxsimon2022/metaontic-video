@@ -79,7 +79,7 @@ const estimateOf = usd => () => ({
   tokens: 1000, seconds: 15, segments: [{ seconds: 15, usd, tokens: 1000 }],
 });
 
-const imageCall = { name: 'video_prepare_image', arguments: { operation: 'create_character', prompt: '角色', style: '二维动画' } };
+const imageCall = { name: 'video_prepare_image', arguments: { operation: 'create_character', subjectKind: 'person', prompt: '角色', style: '二维动画' } };
 
 test('MetaOntic AI 图片调用不查额度、确认框不带余额', async () => {
   const h = harness(), config = { connectionMode: 'metaontic', metaonticApiKey: 'm' };
