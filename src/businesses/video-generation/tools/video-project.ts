@@ -59,7 +59,7 @@ async function captureScriptFile(scriptPath: string, text: string, validate?: (b
 export function projectTool(config, ctx, reviewGuard, generationProperties, extensionProperties, segmentReview = null) {
   return {
     name: 'video_project',
-    description: '先在完善创意的同一轮合并询问时长、画幅和清晰度，用户回答后prepare创建独立projectId并传已确认duration，决定角色图路线。脚本只在正文生成一次：贴出完整脚本后调storyboard（传captureScript与scriptPath，插件据此落script.md并就地渲染本版分镜示意图，返回markdown与链接），把示意图正文发出，再调review（复用scriptPath，不再传captureScript、不再重贴同版脚本）弹审核；不要自己写绘图代码/SVG，也不要用写文件工具再把脚本写一遍。原始需求未写时长但已在完善创意中回答，也必须传确认的duration，禁止省略造成重复询问；只有从未确认时长才由工具兜底询问，未答不继续，禁止自行默认15秒。scenery仅用于无固定主体空镜，fixed_subject用于需要固定外形的人物/主体。角色图选择绑定项目不随提示词改变。脚本、分镜、逐段生成提示词及完整制作参数准备后，正文完整展示，再review弹本版脚本审核（同版已通过不重复，改稿需重审）；通过后直接调用对应生成工具，工具付费审批即开始制作确认，不另弹开始制作问题。改稿或参数改变须review，status只读取真实状态。每段完成后先展示视频，再调用review_segment并传resume弹结果确认窗；这不属于重复制作确认，禁止跳过。不会生成或扣费。',
+    description: '先在完善创意的同一轮合并询问时长、画幅和清晰度，用户回答后prepare创建独立projectId并传已确认duration；主体类型必须区分人物、商品、空镜和已有参考图。商品已有图片选provided_images；无图但用户明确希望补图时选product，商品图只能用create_image，不能进入人物角色图或真人风格流程。人物才选fixed_subject并进行角色图选择。脚本只在正文生成一次：贴出完整脚本后调storyboard（传captureScript与scriptPath，插件据此落script.md并就地渲染本版分镜示意图，返回markdown与链接），把示意图正文发出，再调review（复用scriptPath，不再传captureScript、不再重贴同版脚本）弹审核；不要自己写绘图代码/SVG，也不要用写文件工具再把脚本写一遍。原始需求未写时长但已在完善创意中回答，也必须传确认的duration，禁止省略造成重复询问；只有从未确认时长才由工具兜底询问，未答不继续，禁止自行默认15秒。scenery仅用于无固定主体空镜。主体素材路线绑定项目不随提示词改变。脚本、分镜、逐段生成提示词及完整制作参数准备后，正文完整展示，再review弹本版脚本审核（同版已通过不重复，改稿需重审）；通过后直接调用对应生成工具，工具付费审批即开始制作确认，不另弹开始制作问题。改稿或参数改变须review，status只读取真实状态。每段完成后先展示视频，再调用review_segment并传resume弹结果确认窗；这不属于重复制作确认，禁止跳过。不会生成或扣费。',
     parameters: { type: 'object', properties: {
       resume: { type: 'string', description: 'review_segment审核已完成分段，传原resumeDir；先正文展示视频，再调用本动作弹结果确认窗。' },
       action: { type: 'string', enum: ['prepare', 'review', 'storyboard', 'status', 'review_segment'] }, projectId: { type: 'string' },
@@ -69,7 +69,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
       ratio: { type: 'string', enum: ['16:9', '9:16'], description: 'prepare时传用户已确认的画幅；普通项目会持久化为脚本、分镜、审核和生成的唯一画幅。' },
       resolution: { type: 'string', enum: ['480p', '720p'], description: 'prepare时传用户已确认的清晰度；后续脚本、估价、审核与生成共用该值。' },
       segmentSeconds: { type: 'integer', description: '可选；按当前模型真实单段上限归一，用于唯一生成计划，不会另建一套脚本计划。' },
-      subjectType: { type: 'string', enum: ['fixed_subject', 'scenery', 'provided_images'] },
+      subjectType: { type: 'string', enum: ['fixed_subject', 'product', 'scenery', 'provided_images'], description: '人物选fixed_subject；商品已有图选provided_images；没有商品图且用户明确要求生成商品参考图时选product；无固定主体空镜选scenery。' },
       resetCharacterChoice: { type: 'boolean', description: '仅用户明确改变角色图路线时传true' },
       toolName: { type: 'string', enum: ['video_generate', 'video_extend'] },
       scriptPath: { type: 'string', description: '完整脚本文件路径；审核后不要改写状态标记，真实审核状态由插件保存' },
@@ -132,7 +132,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
       if (!['prepare', 'review'].includes(args.action)) throw new Error('未知项目操作');
       let data = args.projectId ? await readProject(args.projectId, exec) : null;
       if (!data) {
-        if (args.action !== 'prepare' || !['fixed_subject', 'scenery', 'provided_images'].includes(args.subjectType)) throw new Error('先prepare并明确subjectType。');
+        if (args.action !== 'prepare' || !['fixed_subject', 'product', 'scenery', 'provided_images'].includes(args.subjectType)) throw new Error('先prepare并明确subjectType。');
         data = await createProject(exec, args.subjectType);
       }
       return lockProject(data.id, async () => {
@@ -157,9 +157,12 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
             replaceProjectPlanning(data, plan);
           }
           const planning = data.planning;
-          if (data.subjectType === 'scenery' || data.subjectType === 'provided_images') {
-            data.choice = data.subjectType === 'scenery' ? 'not_needed' : 'provided_images'; await writeProject(data);
-            return { projectId: data.id, status: 'prepared', duration: data.duration, ratio: planning.ratio, resolution: planning.resolution, planning: planningSummary(planning), choice: data.choice, nextAction: data.filmSource ? '沿用编译方案，展示本版完整材料后review。' : '调用video_script(projectId, idea)准备完整脚本；脚本严格使用本项目的固定分段、画幅和清晰度。补齐估价后在正文展示一次；storyboard返回绑定图片后展示，再review一次。无需另建film_project或单独批准创意、剧本；审核通过后由视频工具确认费用。' };
+          if (['product', 'scenery', 'provided_images'].includes(data.subjectType)) {
+            data.choice = data.subjectType === 'scenery' ? 'not_needed' : data.subjectType === 'product' ? 'product_reference' : 'provided_images'; await writeProject(data);
+            const route = data.subjectType === 'product'
+              ? '商品项目：使用用户提供的商品图，或在用户明确要求并确认图片费用后调用video_prepare_image(operation:"create_image",subjectKind:"product")生成商品参考图；展示图片并取得用户确认后，把它作为referenceImages传入审核。禁止调用create_character、convert_reference或真人写实选项。'
+              : '沿用已有素材路线，不询问人物角色图。';
+            return { projectId: data.id, status: 'prepared', duration: data.duration, ratio: planning.ratio, resolution: planning.resolution, planning: planningSummary(planning), choice: data.choice, nextAction: data.filmSource ? '沿用编译方案，展示本版完整材料后review。' : `${route}调用video_script(projectId, idea)准备完整脚本；脚本严格使用本项目的固定分段、画幅和清晰度。补齐估价后在正文展示一次；storyboard返回绑定图片后展示，再review一次。无需另建film_project或单独批准创意、剧本；审核通过后由视频工具确认费用。` };
           }
           await writeProject(data);
           const gate = await characterChoiceGate(ctx, config, { ...exec, name: 'video_generate' }, { projectId: data.id, preparation: true, resetCharacterChoice: args.resetCharacterChoice });
@@ -180,7 +183,9 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         if (args.specification && Object.keys(args.specification).some(k => !allowed.has(k))) throw new Error('specification只能包含对应生成工具的公开参数，禁止凭据或未知字段。');
         if (!spec || !spec.prompt || !spec.duration || !spec.ratio || !spec.resolution || spec.projectId) throw new Error('review需完整specification：prompt、duration、ratio、resolution，不能包含projectId或approvedPlan。');
         if (!data.choice) throw new Error('角色图选择未完成，请先prepare。');
-        if (['generate_first', 'provided_images'].includes(data.choice) && !hasProjectImages(spec)) throw new Error('先提供角色图并展示审核，再提交带图specification。');
+        if (data.subjectType === 'product' && !hasProjectImages(spec)) throw new Error('商品项目必须先提供或生成商品参考图，并将已确认图片作为referenceImages提交审核。');
+        if (data.subjectType === 'product' && Array.isArray(spec.characterReferenceImages) && spec.characterReferenceImages.length > 0) throw new Error('商品图片请放入referenceImages，不得作为人物角色参考图提交。');
+        if (['generate_first', 'provided_images'].includes(data.choice) && !hasProjectImages(spec)) throw new Error('先提供并审核参考图，再提交带图specification。');
         const name = args.toolName || 'video_generate';
         if (!['video_generate', 'video_extend'].includes(name)) throw new Error('未知生成工具');
         if (data.duration == null) throw new Error('视频总时长尚未确认，请先prepare询问用户，不得默认15秒。');

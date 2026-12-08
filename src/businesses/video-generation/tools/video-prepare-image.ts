@@ -14,6 +14,7 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
       type: 'object',
       properties: {
         operation: { type: 'string', enum: ['convert_reference', 'create_character', 'create_image', 'edit_image'], description: '必须显式指定：create_image生成商品/场景/道具等图片；edit_image修改指定原图；create_character仅生成视频人物角色图；convert_reference仅按用户明确授权转换其真人参考照片，无默认值。' },
+        subjectKind: { type: 'string', enum: ['person', 'product', 'scene', 'prop'], description: '说明图片主体类别。create_character和convert_reference必须为person；商品参考图用product并配create_image/edit_image。' },
         prompt: { type: 'string', description: 'create_image填写画面描述，适用于商品/场景/道具等；edit_image填写要修改和保留的内容；create_character仅用于人物，填写已审核的人物外形、服饰与稳定特征。不要用create_character生成商品或道具参考图。' },
         taskId: { type: 'string', description: '查询已提交图片任务并取件，不重新提交或扣取新的生成费用；填写时无需 image/style。' },
         seed: { type: 'integer', description: '可选随机种子。用户要求重新出图时使用不同 seed 并确认费用；相同参数的重复调用会复用已提交任务。' },
@@ -27,7 +28,8 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
       schema: { type: 'object', properties: { taskId: { type: 'string' }, imageUrl: { type: 'string' }, model: { type: 'string' }, reviewRequired: { type: 'boolean' } } },
       render(args, value) {
         if (args?.operation === 'create_image' || args?.operation === 'edit_image') {
-          return [{ type:'text', text:`图片：${artifactLink('打开原图', '', value.imageUrl)}\n图片模型：${value.model}\n请在正文内嵌图片并提供原图链接。后续修改以用户指定的图片为输入。` }];
+          const productReview = args?.subjectKind === 'product' ? '若作为视频商品参考图，先在正文展示并请用户确认商品外观；确认后才加入referenceImages审核。' : '';
+          return [{ type:'text', text:`图片：${artifactLink('打开原图', '', value.imageUrl)}\n图片模型：${value.model}\n请在正文内嵌图片并提供原图链接。${productReview}后续修改以用户指定的图片为输入。` }];
         }
         return [{ type: 'text', text: `角色参考图：${artifactLink('打开参考图', '', value.imageUrl)}\n图片模型：${value.model}\n请在正文内嵌图片并保留可点击原图链接，再核对风格与角色；参考图属于过程材料，不要登记进交付卡片（卡片只放最终成片）。明确确认后再用于视频，不自动重画。` }];
       },
@@ -44,12 +46,15 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
       if (args?.taskId !== undefined && !String(args.taskId).trim()) throw new Error('图片 taskId 不能为空白。');
       if (args?.taskId) {
         const result = await generateSeedreamImage(config, undefined, exec?.signal, String(args.taskId).trim(), taskProgress);
-        return { ...result, model, reviewRequired: true };
+        const standaloneTask = ['create_image', 'edit_image'].includes(args?.operation);
+        return { ...result, model, reviewRequired: !standaloneTask };
       }
       const operation = args?.operation;
       if (!operation) throw new Error('请明确指定图片用途 operation；商品参考图使用 create_image，人物角色图使用 create_character，真人照片转换仅使用 convert_reference 并须用户明确同意。');
       const standalone = operation === 'create_image' || operation === 'edit_image';
       if (!standalone && !['convert_reference', 'create_character'].includes(operation)) throw new Error('不支持的图片操作。');
+      if (['create_character', 'convert_reference'].includes(operation) && args?.subjectKind !== 'person') throw new Error(`${operation}仅用于人物主体；商品、场景和道具请使用create_image或edit_image并传subjectKind。`);
+      if (args?.subjectKind === 'product' && !standalone) throw new Error('商品参考图不得进入人物角色生成或真人照片转换流程，请使用create_image或edit_image。');
       const style = String(args?.style || '').trim();
       if (!standalone && !style) throw new Error('请先确定画面风格。');
       const characterType = args?.characterType ?? 'stylized';
@@ -81,7 +86,7 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
         model, ...(input ? { image: [input.url] } : {}), size: '2048x2048', n: 1, response_format: 'url', watermark: false,
         prompt,
       }, exec?.signal, undefined, taskProgress);
-      return { ...result, model, reviewRequired: !standalone };
+      return { ...result, model, reviewRequired: !standalone || args?.subjectKind === 'product' };
     },
   };
 }

@@ -174,10 +174,16 @@ export async function preflightGate(ctx, config, exec) {
     return { kind: 'ask', reason: exec.arguments?.taskId ? '确认将防重记录关联到渠道侧核对出的原任务 ID，不重新生成。' : '请确认已经在渠道侧核对：原请求没有创建任务。解锁后再生成会产生新费用；若原任务实际存在，可能重复扣费。' };
   }
   if (exec.name === 'video_prepare_image') {
-    const creating = exec.arguments?.operation === 'create_character';
     if (String(exec.arguments?.taskId || '').trim()) return { kind: 'allow' }; // 只查询和取件，不创建新的付费任务。
-    if (approvalPolicy(ctx, exec) === 'never') return { kind: 'deny', reason: '当前权限模式无法进行图片调用确认。' };
     const operation = exec.arguments?.operation;
+    if (!['create_image', 'edit_image', 'create_character', 'convert_reference'].includes(operation)) {
+      return { kind: 'deny', reason: '必须明确指定图片用途；商品使用create_image，人物角色图使用create_character，真人照片转换使用convert_reference。未提交图片任务，也不会产生费用。' };
+    }
+    if (['create_character', 'convert_reference'].includes(operation) && exec.arguments?.subjectKind !== 'person') {
+      return { kind: 'deny', reason: '人物角色生成和真人照片转换必须明确标记subjectKind:"person"；商品、场景和道具不能进入该流程。未提交图片任务，也不会产生费用。' };
+    }
+    if (approvalPolicy(ctx, exec) === 'never') return { kind: 'deny', reason: '当前权限模式无法进行图片调用确认。' };
+    const creating = operation === 'create_character';
     if (operation === 'create_image' || operation === 'edit_image') {
       return { kind:'ask', reason:operation === 'edit_image'
         ? '调用 Seedream 根据指定原图和修改指令生成一张新图，图片按渠道实际调用单独计费。'
