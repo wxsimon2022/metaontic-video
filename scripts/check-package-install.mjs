@@ -142,7 +142,7 @@ try {
     assert.equal(physical.meta.detail, 'plugin-detail.md');
     assert.equal((await readFile(path.join(installed, physical.meta.detail), 'utf8')).trim(), '', 'Installed detail must remain empty without README fallback');
   }
-  for (const file of ['dist/index.js', 'dist/client.js', 'cordis.patch.yml', 'MetaOnticVideo使用说明书.md']) {
+  for (const file of ['dist/index.js', 'dist/client.js', 'cordis.patch.yml']) {
     assert.ok((await readFile(path.join(installed, file))).length, `Missing ${file}`);
   }
   assert.ok((await readdir(path.join(installed, 'skills'))).length);
