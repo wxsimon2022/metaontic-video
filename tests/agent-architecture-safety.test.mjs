@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 const root=process.cwd(),folder=await mkdtemp(path.join(tmpdir(),'agent-architecture-'));
-const modules=['approvals/presentation.guard','approvals/approval.presenter','projects/operation.repository','contracts/commands','projects/project.service','roles/context.composer','reviews/global-review','evaluation/benchmark','workflows/compile.handler'];
+const modules=['contracts/json-content','approvals/presentation.guard','approvals/approval.presenter','projects/operation.repository','contracts/commands','projects/project.service','roles/context.composer','reviews/global-review','evaluation/benchmark','workflows/compile.handler'];
 await build({stdin:{contents:modules.map(m=>`export * from '${root}/src/businesses/film-production/${m}.ts';`).join('\n'),resolveDir:root},outfile:path.join(folder,'api.mjs'),bundle:true,platform:'node',format:'esm'});
 const api=await import(pathToFileURL(path.join(folder,'api.mjs')).href);
 after(()=>rm(folder,{recursive:true,force:true}));
@@ -40,6 +40,13 @@ test('创建标识按会话、需求和显式操作号稳定隔离',()=>{
  const explicit={...args,operationId:'stable'};
  assert.equal(api.creationIdentity('one',explicit).id,api.creationIdentity('one',{...explicit,sourceBrief:'changed'}).id);
  assert.notEqual(api.creationIdentity('one',explicit).digest,api.creationIdentity('one',{...explicit,sourceBrief:'changed'}).digest);
+});
+test('film_project 接受完整 JSON 代码围栏，但仍拒绝正文语法错误',()=>{
+ const id='123e4567-e89b-12d3-a456-426614174000';
+ const content='```json\n{"theme":"保留内容","structure":[]}\n```';
+ const parsed=api.parseFilmCommand({action:'submit',projectId:id,stage:'creative',expectedRevision:0,content});
+ assert.deepEqual(parsed.payload,{theme:'保留内容',structure:[]});assert.equal(parsed.content,content);
+ assert.throws(()=>api.parseFilmCommand({action:'submit',projectId:id,stage:'creative',expectedRevision:0,content:'```json\n{"theme":"保留内容",}\n```'}),/INVALID_ARTIFACT_JSON/);
 });
 test('审核未知结果不会自动重放；确认重试后仅重试该请求',async()=>{
  const file=path.join(folder,'uncertain.json'),key='a'.repeat(64);let calls=0;
