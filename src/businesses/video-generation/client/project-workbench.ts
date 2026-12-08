@@ -191,10 +191,10 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
           h('small', null, film.action ? t('workbenchAction_' + film.action) : '', film.stage ? ' · ' + stage(film.stage) : '')) : null,
         production ? h('li', null, h('span', null, t('workbenchProductionShort')), h('small', null, t('workbenchProduction_' + production.status))) : null,
         video ? h('li', null, h('span', null, t('workbenchGeneration')), h('small', null, t('workbenchVideo_' + video.phase))) : null),
-      segmentAction,
       h('div', { className:'mov-wb-actions' },
-        canWrite && filmActive ? action('workbenchContinue', t('workbenchFilmDraft', { id:film.id })) : null,
-        canWrite && production ? action('workbenchContinueProduction', t('workbenchProductionDraft', { id:production.id })) : null))
+        segmentAction,
+        video?.phase!=='segment_review' && canWrite && filmActive ? action('workbenchContinue', t('workbenchFilmDraft', { id:film.id })) : null,
+        video?.phase!=='segment_review' && canWrite && production ? action('workbenchContinueProduction', t('workbenchProductionDraft', { id:production.id })) : null))
       : existing ? empty('workbenchNoContent', 'workbenchNoContentHint')
       : h('section', { className:'mov-wb-empty' },
         workbenchIcon(h, 'file'), h('h3', null, t('panelNewProject')), h('p', { className:'mov-wb-muted' }, t('workbenchStartHint')),

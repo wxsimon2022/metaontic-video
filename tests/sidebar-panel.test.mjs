@@ -411,7 +411,9 @@ test('工作台待审片段按钮只把原断点审核写入草稿，不发送�
     inputActions:{setDraft:value=>calls.push(value),persistDraft:()=>calls.push('persist'),submit:()=>calls.push('unexpected submit')},
     openConversation:id=>calls.push(id),
   });
-  const button=find(result.type(result.props),node=>node.type==='button'&&texts(node).includes('workbenchReviewSegment'));
+  const tree=result.type(result.props);
+  assert.ok(!texts(tree).includes('workbenchContinueProduction'));
+  const button=find(tree,node=>node.type==='button'&&texts(node).includes('workbenchReviewSegment'));
   assert.ok(button);
   button.props.onClick();
   assert.match(calls[0],/已有草稿/);

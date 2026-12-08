@@ -282,14 +282,25 @@ function normalizeReviewFields(report:any, input:any, issueRegistry:any={}) {
  }
 }
 
+function modelReviewInput(input:any) {
+ // Artifact wrapper revisions are authoritative. Drafts can carry old self-reported root metadata.
+ const inputs=Object.fromEntries(Object.entries(input.inputs).map(([stage,artifact]:[string,any])=>{
+  const {revision:_draftRevision,...data}=artifact.data;
+  return [stage,{...artifact,data}];
+ }));
+ return {...input,inputs};
+}
+
 async function requestReview(config:any,batch:any,instructions:string,options:any) {
  // Preserve the stored request identity so old responses and uncertain attempts remain recoverable.
  let contract = [GLOBAL_INSTRUCTIONS,LOCAL_REVIEW_INSTRUCTIONS].includes(instructions) ? instructions
   : instructions + '\n字段类型：review_scope 必须是字符串数组，仅列实际审核过的范围，合法值为 ' + STAGES.join(', ')
     + '。issues[].responsible_agent 必须是以下 ID 之一：' + ISSUE_OWNERS.join(', ') + '。不要填写角色显示名。每个问题的description和location须明确对应产物ID，便于准确归属；无法判断责任角色时不要输出该问题，改列入unverified_items。';
+ if(instructions!==GLOBAL_INSTRUCTIONS)contract+='\n资产场次的主地点与默认状态用于定位；跨地点镜头按镜头自身 scene_state_id 与 scene_states 中对应的场次、地点核对。合法登记的同场次其他地点不构成冲突。';
  if(instructions!==GLOBAL_INSTRUCTIONS&&batch.input.verified_issues?.length)contract+='\nverified_issues 是工具登记的当前版本复核证据；已修复项可省略，确有新证据表明问题仍存在时沿用原 ID 并标 OPEN 或 IN_PROGRESS。';
- assertReviewBudget(contract,batch.input,reviewInputBudget(options));
- const complete=()=> (options.complete||writeScript)(config,{segments:4},{...options,timeoutMs:REVIEW_TIMEOUT_MS,idleTimeoutMs:REVIEW_IDLE_TIMEOUT_MS,taskMessages:[{role:'system',content:contract},{role:'user',content:JSON.stringify(batch.input)}],taskMaxTokens:16000});
+ const input=modelReviewInput(batch.input);
+ assertReviewBudget(contract,input,reviewInputBudget(options));
+ const complete=()=> (options.complete||writeScript)(config,{segments:4},{...options,timeoutMs:REVIEW_TIMEOUT_MS,idleTimeoutMs:REVIEW_IDLE_TIMEOUT_MS,taskMessages:[{role:'system',content:contract},{role:'user',content:JSON.stringify(input)}],taskMaxTokens:16000});
  return options.request ? options.request(reviewCacheKey(config,batch,instructions),complete) : complete();
 }
 function reviewLocalWork(config:any,state:any,instructions:string) {
@@ -321,7 +332,7 @@ export async function runIndependentReview(config:any,state:any,options:any={}) 
   const {input,digest}=batch;
   const cacheKey=reviewCacheKey(config,batch,instructions);
   if(options.signal?.aborted)throw Error('REVIEW_ABORTED');
-  const metrics=promptMetrics(instructions,input);
+  const metrics=promptMetrics(instructions,modelReviewInput(input));
   const cached=options.cache?.[cacheKey];
   if(cached)reusedRequests++;else requests++;
   const result=cached?{script:JSON.stringify(cached),model:cached.execution_provenance?.model,usage:cached.execution_provenance?.usage}:await requestReview(config,batch,instructions,options);

@@ -85,7 +85,21 @@ export function validateReferences(stage: string, value: any, state: any) {
         }
       }
       if(stage==='prompts') {
-        for(const id of shot.dialogue_refs || []) if(!item.prompt.includes(dialogue.get(id)?.exact_text)) throw Error('DIALOGUE_TEXT_MISMATCH');
+        const required=shot.dialogue_refs || [];
+        for(const id of required) if(!item.prompt.includes(dialogue.get(id)?.exact_text)) throw Error(`DIALOGUE_TEXT_MISMATCH:${shot.shot_id} 缺少对白 ${id} 原文。`);
+        if(script?.document_source==='structured_script_v1'&&required.length>1) {
+          const canonical=script.scenes.find(scene=>scene.scene_id===shot.scene_id)?.beats
+            ?.map(beat=>beat.dialogue_ref).filter(id=>required.includes(id)) || [];
+          if(canonical.length===required.length) {
+            let cursor=0;
+            for(const id of canonical) {
+              const text=dialogue.get(id).exact_text;
+              const index=item.prompt.indexOf(text,cursor);
+              if(index<0)throw Error(`DIALOGUE_ORDER_MISMATCH:${shot.shot_id} 请按批准稿顺序呈现对白 ${canonical.join(' → ')}，逐字保留原文。`);
+              cursor=index+text.length;
+            }
+          }
+        }
         for(const key of ['location_id','scene_state_id','duration_ms']) if(item[key]!==undefined&&item[key]!==shot[key]) throw Error(`PROMPT_SHOT_MISMATCH:${key}`);
       }
     }

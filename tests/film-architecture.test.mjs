@@ -23,6 +23,7 @@ export * from './src/businesses/film-production/contracts/index.ts';
 export * from './src/businesses/film-production/contracts/fields.ts';
 export * from './src/businesses/film-production/contracts/submission.ts';
 export * from './src/businesses/film-production/validation/content.validator.ts';
+export * from './src/businesses/film-production/validation/continuity.validator.ts';
 export {readable} from './src/businesses/film-production/approvals/approval.presenter.ts';
 export * from './src/agents/skills/commercial-product.ts';
 export * from './src/businesses/video-generation/providers/capabilities.ts';
@@ -425,4 +426,38 @@ test('候选剧本和资产校验一次返回所有缺失的对白与错误场�
  assert.equal(refs.valid,false);
  assert.match(refs.issues[0].message,/SCRIPT_SCENE_REF_MISMATCH:s3b/);
  assert.match(refs.issues[1].message,/SCRIPT_SCENE_REF_MISMATCH:s5b/);
+});
+
+test('独立审核只看到工具登记的剧本版本，正文自报版本不诱发重提',async()=>{
+ const s=ready();
+ s.artifacts.script.data.revision=1;
+ const keysBefore=api.currentReviewRequestKeys({},s);
+ let requestedKey;
+ await api.runIndependentReview({},s,{
+  request:(key,run)=>{requestedKey=key;return run();},
+  complete:async(_config,_brief,opts)=>{
+   const input=JSON.parse(opts.taskMessages[1].content);
+   assert.equal(input.inputs.script.revision,2);
+   assert.equal(input.reviewed_revisions.script,2);
+   assert.equal(input.inputs.script.data.revision,undefined);
+   return {script:JSON.stringify(report(s))};
+  },
+ });
+ assert.equal(requestedKey,keysBefore[0]);
+ assert.equal(s.artifacts.script.data.revision,1);
+});
+
+test('提示词拿齐原句仍需遵守已批准的对白节拍顺序',()=>{
+ const s=ready(),script=s.artifacts.script.data;
+ script.document_source='structured_script_v1';
+ script.scenes[0].beats=[{dialogue_ref:'d1'},{dialogue_ref:'d2'},{dialogue_ref:'d3'}];
+ script.dialogue=['够了。','大爷，多了。','一个，不碍事。'].map((exact_text,index)=>({
+  scene_id:'s1',speaker_id:'c',dialogue_id:'d'+(index+1),exact_text
+ }));
+ s.artifacts.assets.data.characters=[{character_id:'c'}];
+ s.artifacts.assets.data.scenes=[{scene_id:'s1'}];
+ s.artifacts.shots.data.shots=[{shot_id:'sh04',scene_id:'s1',character_ids:['c'],dialogue_refs:['d1','d2','d3']}];
+ const content=prompt=>({prompts:[{shot_id:'sh04',dialogue_refs:['d1','d2','d3'],prompt}]});
+ assert.throws(()=>api.validateReferences('prompts',content('大爷，多了。够了。一个，不碍事。'),s),/DIALOGUE_ORDER_MISMATCH:sh04.*d1.*d2.*d3/);
+ assert.doesNotThrow(()=>api.validateReferences('prompts',content('够了。大爷，多了。一个，不碍事。'),s));
 });
