@@ -175,6 +175,9 @@ test('new professional project completes approved evidence chain and persists co
 
   state=await tool.execute({action:'compile',projectId,expectedRevision:state.revision,ratio:'16:9',resolution:'480p'},exec);
   assert.equal(state.production.strategy,'independent_shots');
+  assert.equal(state.nextTask.action,'prepare_production');
+  assert.equal(state.nextTask.videoProjectId,state.production.videoProjectId);
+  assert.equal(state.interaction.authorizes_paid_generation,false);
   const video=await workflowApi.readProject(state.production.videoProjectId,exec);
   assert.equal(video.filmSource.plan_digest,api.productionDigest(state.production.specification));
   const source=JSON.parse(await readFile(video.filmSource.path,'utf8'));
