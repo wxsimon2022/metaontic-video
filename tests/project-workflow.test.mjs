@@ -214,3 +214,13 @@ test('多版正文只捕获最新完整稿，示意图消息不拼入脚本',()=
   await h.project.execute({action:'storyboard',projectId:p.projectId,scriptPath:h.script,captureScript:true},h.exec);
   assert.equal((await readFile(h.script,'utf8')).trim(),latest);
 }));
+
+test('校验失败的正文分镜不覆盖已保存稿件',()=>fixture(async h=>{
+  const p=await h.prepare();
+  const previous=await readFile(h.script,'utf8');
+  await h.say(h.storyboard('| 1 | 0–6秒 | ' + '湖面晨雾。'.repeat(45) + ' |'));
+  await assert.rejects(()=>h.project.execute({
+    action:'storyboard',projectId:p.projectId,scriptPath:h.script,captureScript:true,
+  },h.exec),/计划要求5秒/);
+  assert.equal(await readFile(h.script,'utf8'),previous);
+}));

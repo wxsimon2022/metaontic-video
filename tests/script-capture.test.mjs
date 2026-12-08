@@ -27,3 +27,17 @@ test('CRLF 不影响截取，脚本里的表格与结尾说明原样保留', () 
   assert.ok(captured.includes('| 1 | 清晨天台的城市天际线 | 5秒 |'), '分镜表原样保留');
   assert.ok(captured.endsWith('按渠道账单结算。'), '结尾的费用说明不丢');
 });
+
+test('可见制作稿使用二级标题和「镜」也能按原文捕获', () => {
+  const body = [
+    '## 制作脚本｜桌边对话',
+    '两个人围桌交谈。'.repeat(22),
+    '| 镜 | 时间（秒） | 画面 | 台词与声音 |',
+    '| --- | --- | --- | --- |',
+    '| 01 | 0–5 | 父亲放下碗筷 | 父亲：「菜要凉了。」 |',
+  ].join('\n\n').replaceAll('|\n\n|', '|\n|');
+  assert.equal(api.captureScriptBody(body), body);
+  assert.equal(api.scriptStoryboardShots(body).length, 1);
+  assert.match(api.renderStoryboardSvg(body), /制作脚本｜桌边对话/);
+  assert.equal(api.captureScriptBody('## 进度说明\n' + '仅有摘要，没有分镜表。'.repeat(25)), '');
+});
