@@ -12,6 +12,13 @@ import { validateStoryboardPlan } from '../workflow/storyboard-shots.js';
 import { buildProjectPlanning, normalizeProjectRatio } from '../workflow/project-spec.js';
 import { ensureCommercialEvidenceSection, isCommercialRequest, preserveProductInfoText } from '../../../agents/skills/commercial-product.js';
 
+const CREATIVE_STYLE_ALIASES: Record<string, string[]> = {
+  cinematic_realism: ['cinematic', 'realistic'],
+  rural_documentary: ['observational', 'wildlife'],
+  minidv: ['nostalgic', 'realistic'],
+  stylized_animation: ['animation_aesthetic'],
+};
+
 /** 使用插件设置的文本模型生成脚本；文本调用按渠道实际用量计费，不单独弹费用审批。 */
 export function scriptTool(config: any) {
   return {
@@ -63,12 +70,10 @@ export function scriptTool(config: any) {
       const startedAt = Date.now();
       try {
         const creativeProfile=args.creativeProfile === undefined ? undefined : JSON.parse(args.creativeProfile);
-        if (creativeProfile && args.styleProfile && !CREATIVE_PROFILE_OPTIONS.styles.includes(args.styleProfile)
-          && Array.isArray(creativeProfile.styles)) {
-          const styles=creativeProfile.styles.map((style:string)=>style===args.styleProfile
-            ? (args.styleProfile==='cinematic_realism'?['cinematic','realistic']:[])
-            : [style]).flat();
-          creativeProfile.styles=[...new Set(styles)];
+        const styleAliases=CREATIVE_STYLE_ALIASES[args.styleProfile];
+        if (creativeProfile && styleAliases && Array.isArray(creativeProfile.styles)) {
+          creativeProfile.styles=[...new Set(creativeProfile.styles.flatMap((style:string)=>
+            style===args.styleProfile ? styleAliases : [style]))];
         }
         const commercial=isCommercialRequest({idea:args.idea,productInfo:args.productInfo,creative_profile:creativeProfile});
         const result = await writeScript(live, {
