@@ -25,8 +25,8 @@ const HOMEPAGE = 'https://ai.mybfs.cn';
 const MAX_VERSIONS = 5;
 const NPM_REGISTRY = 'https://registry.npmjs.org/';
 const MARKET_DESCRIPTION = {
-  en: 'Helping beginners quickly start AI short-video creation, with segmented continuation, resumable progress, and local merging for a lower-cost long-form video workflow.',
-  zh: 'DSH短视频创作插件:帮助新手快速上手 AI 短视频创作，支持分段续拍、断点续做与本地合并，提供低成本长视频生成方案。',
+  en: 'Create AI images with guided prompt development, then make short videos or build longer films with segmented continuation, resumable progress, and local merging.',
+  zh: '支持 AI 图片创作与提示词完善，也能制作短视频和长视频，提供分段续拍、断点续做与本地合并。',
 };
 
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
