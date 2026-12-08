@@ -8,14 +8,14 @@ export const ITEM_ARRAYS:Record<string,Record<string,string[]>>={
 };
 const STAGE_INSTRUCTIONS: Record<string,string> = {
  script:'存在已批准 creative.product_bible 时必须提供 product_claim_refs 数组；每项为 {scene_id,selling_point_ids}，将含商品事实或卖点的场次映射到已批准商品档案中的 selling_points.id。纯展示场次可以不映射；全片没有事实主张时传 []。不得引用未知、推断或创意信息作为商品事实。没有商品档案时不要添加该字段。',
- assets:'assets 顶层必须包含 characters、scenes、locations、scene_states、props 五个数组；地点和状态分别放在 locations、scene_states，不合并对象或增加临时字段。道具放在 props，不只写入描述；保留已有人物与道具，无对应内容才用 []。人物可选 performance_profile，其中 attributes 为 {key,value,source} 数组，source 仅 user/reference/inferred/creative；前两种仅记录用户明确或素材已证实的特征。relationships 为 {character_id,behavior} 数组，只引用在档人物，写熟悉程度、站位或应答方式，不套年龄性别职业刻板印象。',
+ assets:'assets 顶层必须包含 characters、scenes、locations、scene_states、props 五个数组；地点和状态分别放在 locations、scene_states，不合并对象或增加临时字段。场次如填 scene_state_id，必须引用已登记且 location_id 与该场次匹配的状态。道具放在 props，不只写入描述；保留已有人物与道具，无对应内容才用 []。人物可选 performance_profile，其中 attributes 为 {key,value,source} 数组，source 仅 user/reference/inferred/creative；前两种仅记录用户明确或素材已证实的特征。relationships 为 {character_id,behavior} 数组，只引用在档人物，写熟悉程度、站位或应答方式，不套年龄性别职业刻板印象。',
  shots:'character_ids、prop_ids、costume_ids、dialogue_refs 引用批准登记表；costume_ids 对应本镜人物服装，dialogue_refs 引用本镜剧本对白，无对白才为空。剧本角色明确标记 VOICE_OVER 的旁白可引用同场对白，无需列为出镜人物。复杂人物镜头可加 performance：entry/exit 为 {character_id,position,posture,gaze,gaze_target_id,emotion,costume_id} 数组；props_start/props_end 为 {prop_id,holder_id,position} 数组，落在桌上等无持有人时省略 holder_id。beats 按本镜相对毫秒记录 {actor_id,start_ms,end_ms,action,target_id,prop_ids,dialogue_id,expression}，actor_id、两端时间与 action 必须填写，其他字段按需；同一动作与其对白写在同一 beat。换造型、换情绪、跳接或刻意抢话分别补 costume_change_reason、emotion_trigger、transition_reason 或 overlap_dialogue_reason。表情标记仅按需选一项 happy/surprised/awkward/angry/tense/sad/doubtful/smug/dismissive/resigned/shy/moved/hesitant/calm/afraid/thoughtful。',
  prompts:'逐镜引用批准shot_id及其dialogue_refs，逐字保留本镜对白；一镜一提示词不授权新增付费调用。',
 };
 
 const AUDIO_INSTRUCTIONS: Record<string, string> = {
  script: '可选 pronunciation_dictionary 数组，每项 original_text、pronunciation、source（user/verified/inferred/unconfirmed）及可选 dialogue_id。只对实际原句中的词登记，用户明确读音优先，未确认读音不能发送给模型。台词 exact_text 不变，language/accent 仅按真实要求记录。',
- assets: '人物 voice_profile 可记录 language/accent/pitch/timbre/speaking_style 和可选 locked_attributes。锁只用于已明确指定的声音属性，不猜测民族、地域或年龄，不承诺音色克隆。',
+ assets: '人物 voice_profile 可记录 language/accent/pitch/timbre/speaking_style 和可选 locked_attributes。locked_attributes 是上述已填写属性的字段名数组，不填写属性值或中文标签；锁只用于已明确指定的声音属性，不猜测民族、地域或年龄，不承诺音色克隆。',
  shots: '需要精细声音设计时用 sound_design。strategy 可为 native/silent，未接通外部语音；no_music 与 ambience_only 为布尔。cues 用本镜相对毫秒 start_ms/end_ms，track 为 dialogue/narration/ambience/foley/sfx/music。对白/旁白通过 dialogue_id 引用原稿，说话人沿原 ID，可加 listener_ids、performance、action、pause_ms、rate 和 lip_sync；音效及配乐给 sound，foley 同时给对应动作 action。可按需记录 mixing_intent、continuity、overlap_reason。无声无轨；刻意抢话需要剧情依据。',
 };
 

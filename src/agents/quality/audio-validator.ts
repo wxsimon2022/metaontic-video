@@ -15,7 +15,7 @@ export function validateAudio(stage: string, value: any, state: any) {
       const locked = voice?.locked_attributes;
       if (locked !== undefined && (!Array.isArray(locked) ||
           locked.some(key => !['language','accent','pitch','timbre','speaking_style'].includes(key) || !text(voice[key]))))
-        throw Error('INVALID_VOICE_LOCK:' + character.character_id);
+        throw Error(`INVALID_VOICE_LOCK:${character.character_id} 的 locked_attributes 必须是字段名数组，只接受已填写的 language、accent、pitch、timbre、speaking_style。只锁定已明确确认的声音要求。`);
       if (old && Number.isInteger(state.artifacts.script?.revision) && old.source_revisions?.script === state.artifacts.script.revision) {
         const before = old.data.characters?.find(actor => actor.character_id === character.character_id)?.voice_profile;
         if (Array.isArray(before?.locked_attributes) && before.locked_attributes.some(key =>

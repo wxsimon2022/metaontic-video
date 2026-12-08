@@ -35,7 +35,7 @@ export function validateReferences(stage: string, value: any, state: any) {
       const current=states?.get(item.scene_state_id);
       if(!current || (item.location_id!==undefined && current.location_id!==item.location_id)) {
         if(stage==='shots') throw Error(`INVALID_REFERENCE:scene_state:镜头 ${item.shot_id||'未知'} 引用的地点状态 ${item.scene_state_id} 不存在或对应地点 ${current?.location_id||'未登记'} 与镜头地点 ${item.location_id||'未填写'} 不一致；请为该镜头选择地点匹配的已登记状态。`);
-        throw Error('INVALID_REFERENCE:scene_state');
+        throw Error(`INVALID_REFERENCE:scene_state:资产的场次 ${item.scene_id||'未指定'} 引用状态 ${item.scene_state_id}，登记地点为 ${current?.location_id||'未登记'}，本项地点为 ${item.location_id||'未填写'}。请在 scene_states 登记该状态，并使地点与引用处一致。`);
       }
     }
     if(item.prop_ids!==undefined) refs(item.prop_ids,props || new Map(),'prop');

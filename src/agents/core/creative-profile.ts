@@ -15,22 +15,36 @@ export const CREATIVE_PROFILE_OPTIONS = Object.fromEntries(
   Object.entries(REGISTRY).map(([dimension, options]) => [dimension, Object.keys(options)]),
 );
 type Dimension = keyof typeof REGISTRY;
+export const CREATIVE_PROFILE_LIMITS: Record<Dimension, number> = {
+  genres: 2,
+  styles: 2,
+  narrative: 1,
+  cinematography: 2,
+  mood: 1,
+};
+export const CREATIVE_PROFILE_SELECTION_GUIDANCE = 'creative_profile 是全片主导配置。各维度的不同 ID 数量上限：'
+  + JSON.stringify(CREATIVE_PROFILE_LIMITS)
+  + '。细分风格、叙事手法、机位及情绪可留在创作需求或对应场次与分镜。若同时提供 style_profile 和 creative_profile.styles，styles 首项必须与 style_profile 使用同一个已注册 ID；没有共同 ID 时仅提交一处主风格。';
+
 type Selection = Partial<Record<Dimension, string[]>>;
 
 function selections(input: unknown): Selection {
   if (input === undefined || input === null) return {};
   if (typeof input !== 'object' || Array.isArray(input)) throw Error('INVALID_CREATIVE_PROFILE');
   const result: Selection = {};
+  const problems: string[] = [];
   for (const [key, value] of Object.entries(input)) {
     if (!Object.hasOwn(REGISTRY, key)) throw Error('UNKNOWN_CREATIVE_DIMENSION:' + key);
     const dimension = key as Dimension;
-    const values = Array.isArray(value) ? value : [value];
-    const limit = key === 'narrative' || key === 'mood' ? 1 : 2;
-    if (values.length > limit || values.some(id => typeof id !== 'string' || !Object.hasOwn(REGISTRY[dimension], id))) {
-      throw Error(`INVALID_CREATIVE_SELECTION:${key}:每个维度最多选择 ${limit} 项；可用 ID：${Object.keys(REGISTRY[dimension]).join(', ')}`);
-    }
-    if (values.length) result[dimension] = [...new Set<string>(values)];
+    const values = [...new Set(Array.isArray(value) ? value : [value])];
+    const limit = CREATIVE_PROFILE_LIMITS[dimension];
+    const invalid = values.some(id => typeof id !== 'string' || !Object.hasOwn(REGISTRY[dimension], id));
+    if (invalid || values.length > limit) {
+      const detail = values.length > limit ? `收到 ${values.length} 项，最多选择 ${limit} 项` : '包含未注册 ID 或非法值';
+      problems.push(`${key}：${detail}；可用 ID：${CREATIVE_PROFILE_OPTIONS[dimension].join(', ')}`);
+    } else if (values.length) result[dimension] = values;
   }
+  if (problems.length) throw Error(`INVALID_CREATIVE_SELECTION:${problems.join('；')}。同时修正上述维度，保留已确认的创作要求。`);
   return result;
 }
 
@@ -55,7 +69,7 @@ export function resolveCreativeProfile(input: unknown, context: {
   const genres = selected.genres || [];
   const duration = Number(context.durationMs);
   if (styles.length && context.primaryStyle && styles[0] !== context.primaryStyle)
-    throw Error('CREATIVE_PROFILE_CONFLICT:主视觉风格与已选 style_profile 不一致，请核对后再提交。');
+    throw Error('CREATIVE_PROFILE_CONFLICT:主视觉风格冲突，style_profile 与 creative_profile.styles 首项必须使用相同的注册 ID；没有共同 ID 时仅提交一处主风格。');
   if (shots.includes('fixed') && shots.some(id => CINEMATOGRAPHY_PROFILES[id].movement))
     throw Error('CREATIVE_PROFILE_CONFLICT:固定机位与移动运镜同时用于同一范围，请明确选其一或分别指定镜头。');
   if (shots.includes('single_take') && (shots.includes('shot_reverse_shot') || selected.narrative?.includes('montage') ||

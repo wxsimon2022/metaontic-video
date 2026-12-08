@@ -125,3 +125,13 @@ test('valid five-axis configuration is sent in one Mock text request', async () 
   assert.match(result.script, /两人递伞/);
   assert.equal(calls, 1);
 });
+
+test('一次报告所有超限的创作配置，重复 ID 不占多个名额', () => {
+  assert.throws(() => api.resolveCreativeProfile({
+    styles: ['cinematic', 'realistic', 'minimalist'],
+    narrative: ['linear', 'interview'],
+    cinematography: ['tracking', 'macro', 'reaction'],
+    mood: ['warm', 'calm'],
+  }), /INVALID_CREATIVE_SELECTION:styles.*narrative.*cinematography.*mood/);
+  assert.deepEqual(api.resolveCreativeProfile({ narrative: ['linear', 'linear'] }).selected.narrative, ['linear']);
+});

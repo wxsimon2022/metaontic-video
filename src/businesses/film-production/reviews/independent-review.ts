@@ -423,6 +423,19 @@ export async function runIndependentReview(config:any,state:any,options:any={}) 
     issue.status='VERIFIED';
    }
   }
+  // The model can omit an unresolved finding. Preserve the runtime record without
+  // treating its earlier evidence as a verification of this revision.
+  if(state.schema_version==='3.1.0') {
+   const reportedIds=new Set(report.issues.map(issue=>issue.issue_id));
+   const carryForwardPrefix='本轮报告未复核该问题，保留历史证据待核对：';
+   for(const previous of input.open_issues || []) {
+    if(reportedIds.has(previous.issue_id))continue;
+    report.issues.push({...previous,status:'OPEN',
+     evidence:previous.evidence?.startsWith(carryForwardPrefix)?previous.evidence:carryForwardPrefix+previous.evidence});
+    report.review_status='REVISE_REQUIRED';
+    report.delivery_allowed=false;
+   }
+  }
   normalizeIndependentReviewDecision(report);
   const scopedRegistry=batches.length>1?Object.fromEntries(Object.entries(state.issue_registry||{}).filter(([id])=>!id.startsWith('GLOBAL_'))):state.issue_registry;
   const scopeState={...state,issue_registry:scopedRegistry,artifacts:{...state.artifacts,script:{...state.artifacts.script,data:input.inputs.script.data}},independent_review_receipt:{input_revisions:sourceRevisions(state,'review'),report_digest:reportDigest(report)}};

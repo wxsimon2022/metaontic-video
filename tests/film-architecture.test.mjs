@@ -148,6 +148,16 @@ test('独立审核只修正含义明确的字段，保留审核范围和阻断�
  const preserved=await api.runIndependentReview({},s,{complete});
  assert.equal(preserved.issues[0].responsible_agent,'screenwriter');
  assert.equal(preserved.issues[0].severity,'MAJOR');
+ Object.assign(s.issue_registry.p1,{description:'历史阻塞问题',evidence:'原审核证据',recheck_criteria:'核对当前版本'});
+ r.issues=[];
+ r.review_status='PASS';
+ r.delivery_allowed=true;
+ const carried=await api.runIndependentReview({},s,{complete});
+ assert.equal(carried.review_status,'REVISE_REQUIRED');
+ assert.equal(carried.delivery_allowed,false);
+ assert.equal(carried.issues[0].issue_id,'p1');
+ assert.equal(carried.issues[0].status,'OPEN');
+ assert.match(carried.issues[0].evidence,/本轮报告未复核.*原审核证据/);
  s.issue_registry={};
  r.review_status='PASS';r.delivery_allowed=true;delete r.blocking_issue_count;
  r.issues=[];
