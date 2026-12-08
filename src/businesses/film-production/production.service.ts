@@ -190,10 +190,19 @@ export const filmDirectorBusiness: BusinessModule = {
           }
           if (args.action === 'revise') state=reviseEntities(state,args.stage,args.payload,args.expectedRevision);
           if (args.action === 'schedule') scheduleTask(state,taskFor());
-          const verifiedIssue=args.action==='verify_issue'?verifyIssue(state,args.issueId,args.payload):null;
+          let verifiedIssue=null;
+          if(args.action==='verify_issue') {
+            const registered=state.issue_registry?.[args.issueId];
+            if(!registered||registered.status!=='RESOLVED'||!state.artifacts.review||state.artifacts.review.stale) {
+              return respond(state,taskFor(),args.responseMode||'compact',{blocked_action:'verify_issue',message:`问题 ${args.issueId} 当前状态为 ${registered?.status||'missing'}，或审核版本已过期。请按返回的 nextTask 先完成当前审核；仅对 next 返回的 RESOLVED 问题登记复核。`});
+            }
+            verifiedIssue=verifyIssue(state,args.issueId,args.payload);
+          }
           if (args.action === 'task_result') taskResult(state,args.taskKey,args.taskStatus,args.errorCode);
           if (args.action === 'compile') {
             if (state.revision!==args.expectedRevision) throw Error('REVISION_CONFLICT');
+            const currentTask=taskFor();
+            if(currentTask.action!=='compile')return respond(state,currentTask,args.responseMode||'compact',{blocked_action:'compile',message:'项目材料尚未达到编译条件；请按返回的 nextTask 完成待审核或待复核事项后再编译。'});
             if(state.project_spec?.target_model && state.project_spec.target_model!=='generic' && state.project_spec.target_model!==resolveModel(runtime.config)) throw Error('PROJECT_SPEC_MISMATCH:target_model。项目模型与当前制作配置不同；先 read 查看 execution_plan.model_name，再用 configure_profile 的 projectSpec.target_model 更新项目并重审模型相关材料；若要改实际调用模型，请到插件设置。不要填写占位文字或直接修改项目文件。');
             const plan=compileProduction(state,estimatePlan(runtime.config,'video_generate',{duration:state.duration_ms/1000}),args.ratio,args.resolution,currentCapabilities());
             if(state.production?.source_revision===state.revision && state.production.model_name && state.production.model_name!==resolveModel(runtime.config))throw Error('MODEL_CHANGED_RECOMPILE:请configure_profile明确当前target_model并重审模型相关材料。');
