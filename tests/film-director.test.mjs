@@ -220,6 +220,9 @@ test('重大问题不可消失降级，修复报告与复审登记绑定实际�
  const source_revisions=finalReview(state).reviewed_revisions;
  assert.throws(()=>api.verifyIssue(state,'ISSUE_001',{evidence:'逐字对照',review_revision:0,source_revisions}),/RECHECK_REVISION_MISMATCH/);
  assert.throws(()=>api.verifyIssue(state,'ISSUE_001',{evidence:'逐字对照',review_revision:state.artifacts.review.revision,source_revisions:{script:0}}),/RECHECK_INPUT_REVISIONS_MISMATCH/);
+ const legacyState=structuredClone(state);
+ api.verifyIssue(legacyState,'ISSUE_001',{evidence:'按复核标准逐项对照当前台词、镜头引用，全部一致'});
+ assert.deepEqual(legacyState.issue_registry.ISSUE_001.verification.source_revisions,source_revisions);
  api.verifyIssue(state,'ISSUE_001',{evidence:'逐字对照当前d原文，sh说话人一致',review_revision:state.artifacts.review.revision,input_revisions:source_revisions});
  state=api.commitArtifact(state,'review',finalReview(state,{issues:[critical('VERIFIED')]}),state.revision);
  api.validateCurrent(state);

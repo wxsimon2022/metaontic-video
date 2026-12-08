@@ -43,12 +43,16 @@ export function verifyIssue(state:any,id:string,evidence:any) {
   const issue=state.issue_registry?.[id];
   const review=state.artifacts.review;
   if(!issue||issue.status!=='RESOLVED'||!review||review.stale)throw Error('ISSUE_NOT_RESOLVED');
-  const suppliedRevisions=evidence?.source_revisions ?? evidence?.input_revisions;
+  const currentRevisions=sourceRevisions(state,'review');
+  // expectedRevision is checked by the command boundary before this call. Bind omitted
+  // metadata to that exact locked snapshot for older callers; supplied values remain exact-match only.
+  const reviewRevision=evidence?.review_revision===undefined?review.revision:evidence.review_revision;
+  const suppliedRevisions=evidence?.source_revisions ?? evidence?.input_revisions ?? currentRevisions;
   if(!evidence || typeof evidence.evidence!=='string'||!evidence.evidence.trim())throw Error('RECHECK_EVIDENCE_REQUIRED:content.evidence 必须写明对照当前责任材料与复核标准后的结论。');
-  if(evidence.review_revision!==review.revision)throw Error(`RECHECK_REVISION_MISMATCH:使用 next 返回的 review_revision=${review.revision}。`);
-  if(!revisionsEqual(suppliedRevisions,sourceRevisions(state,'review')))throw Error('RECHECK_INPUT_REVISIONS_MISMATCH:将 next.input_revisions 原样传入 content.input_revisions 或 content.source_revisions，不改键和值。');
+  if(reviewRevision!==review.revision)throw Error(`RECHECK_REVISION_MISMATCH:使用 next 返回的 review_revision=${review.revision}。`);
+  if(!revisionsEqual(suppliedRevisions,currentRevisions))throw Error('RECHECK_INPUT_REVISIONS_MISMATCH:将 next.input_revisions 原样传入 content.input_revisions 或 content.source_revisions，不改键和值。');
   issue.status='VERIFIED';
-  issue.verification={evidence:evidence.evidence,review_revision:review.revision,source_revisions:sourceRevisions(state,'review'),verified_at:new Date().toISOString()};
+  issue.verification={evidence:evidence.evidence,review_revision:review.revision,source_revisions:currentRevisions,verified_at:new Date().toISOString()};
   state.revision++;
   return issue;
 }

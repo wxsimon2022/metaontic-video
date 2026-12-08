@@ -33,8 +33,8 @@ export function normalizeScript(state:any,stage:string,value:any) {
  }
  if(state.schema_version==='3.1.0'&&stage==='prompts'&&Array.isArray(value?.prompts)) {
   const shots=new Map<string,{duration_ms:number}>((state.artifacts?.shots?.data?.shots||[]).map((shot:any)=>[shot.shot_id,{duration_ms:shot.duration_ms}]));
-  const prompts=value.prompts.map((prompt:any)=>prompt?.duration_ms===undefined&&Number.isSafeInteger(shots.get(prompt?.shot_id)?.duration_ms)
-   ? {...prompt,duration_ms:shots.get(prompt.shot_id).duration_ms} : prompt);
+  const prompts=value.prompts.map((prompt:any)=>{const duration=shots.get(prompt?.shot_id)?.duration_ms;return prompt?.duration_ms===undefined&&Number.isSafeInteger(duration)
+   ? {...prompt,duration_ms:duration} : prompt;});
   return {...value,prompts};
  }
  if(stage!=='script'||state.script_policy!=='canonical_v1')return value;
