@@ -12,9 +12,10 @@ import {videoTool} from './src/businesses/video-generation/tools/video-generate.
 import {extendTool} from './src/businesses/video-generation/tools/video-extend.ts';
 import {withResumeLock} from './src/businesses/video-generation/workflow/resume.ts';
 export {createSegmentReview,assertSegmentReviewed} from './src/businesses/video-generation/workflow/segment-review.ts';
+export {productionDigest} from './src/businesses/film-production/production.binding.ts';
 export {projectTool} from './src/businesses/video-generation/tools/video-project.ts';
 export {createStoryboardReviewGuard} from './src/businesses/video-generation/workflow/storyboard-review.ts';
-export {assertProjectApproved,readProject,productionFingerprint} from './src/businesses/video-generation/workflow/project.ts';
+export {assertProjectApproved,readProject,writeProject,productionFingerprint,resolveApprovedVideoArgs} from './src/businesses/video-generation/workflow/project.ts';
 export {preflightGate} from './src/businesses/video-generation/workflow/approval.ts';
 export {estimateSegmentCosts} from './src/businesses/video-generation/tools/video-estimate.ts';
 export function lowLevelVideo(name, config, ctx) {

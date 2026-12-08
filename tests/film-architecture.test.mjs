@@ -343,3 +343,40 @@ test('同版已核验问题不退回复核，仍有其他阻塞时只处理未�
  s.issue_registry.I1.verification.source_revisions={...revisions,prompts:0};
  assert.equal((await run('RESOLVED')).issues[0].status,'RESOLVED');
 });
+
+test('局部提示词改动只复审相关镜头与接缝，结构变化重新走完整审核',async()=>{
+ const s=ready();
+ s.artifacts.script.data.document_source='structured_script_v1';
+ s.artifacts.shots.data.shots=Array.from({length:9},(_,index)=>({shot_id:'s'+index,scene_id:'s1',start_ms:index*1000}));
+ s.artifacts.prompts.data.prompts=s.artifacts.shots.data.shots.map(shot=>({shot_id:shot.shot_id,prompt:'原提示词 '+shot.shot_id}));
+ const full=async()=>({script:JSON.stringify(report(s)),model:'mock'});
+ const first=await api.runIndependentReview({},s,{complete:full});
+ s.independent_review_receipt={input_revisions:api.sourceRevisions(s,'review'),report_digest:api.reportDigest(first)};
+ s.artifacts.review={revision:6,data:first,stale:true};
+ s.artifacts.prompts.revision++;
+ s.artifacts.prompts.data.prompts[3].prompt='改为固定视线';
+ let requests=0;
+ const local=await api.runIndependentReview({},s,{complete:async(_config,_brief,opts)=>{
+  requests++;
+  const input=JSON.parse(opts.taskMessages[1].content);
+  assert.deepEqual(input.changed_shot_ids,['s3']);
+  assert.deepEqual(input.inputs.prompts.data.prompts.map(row=>row.shot_id),['s2','s3','s4']);
+  assert.equal(input.inputs.prompts.data.prompts[1].prompt,'改为固定视线');
+  return {script:JSON.stringify({status:'PASS',evidence:'核对了对白及相邻两镜动作',issues:[]}),model:'mock'};
+ }});
+ assert.equal(requests,1);
+ assert.equal(local.execution_provenance.scope,'LOCAL_SHOTS');
+ assert.deepEqual(local.story_assessment,first.story_assessment);
+ assert.deepEqual(local.scores,first.scores);
+ assert.equal(local.delivery_allowed,true);
+ const blocking={issue_id:'new',severity:'MAJOR',status:'OPEN',location:'s3',description:'漏对白',evidence:'核对原句',responsible_agent:'prompt-engineer',recheck_criteria:'补原句'};
+ const reviewWithIssue=issue=>api.runIndependentReview({},s,{complete:async()=>({script:JSON.stringify({status:'PASS',evidence:'发现问题',issues:[issue]})})});
+ assert.equal((await reviewWithIssue(blocking)).delivery_allowed,false);
+ await assert.rejects(reviewWithIssue({...blocking,location:'s7'}),/INVALID_LOCAL_REVIEW_EVIDENCE/);
+ s.artifacts.shots.data.shots[3].start_ms++;
+ const rereview=await api.runIndependentReview({},s,{complete:async(c,b,o)=>{
+  assert.equal(JSON.parse(o.taskMessages[1].content).inputs.prompts.data.prompts.length,9);
+  return full();
+ }});
+ assert.equal(rereview.local_review,undefined);
+});

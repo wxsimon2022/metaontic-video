@@ -238,3 +238,30 @@ test('同版同参重复脚本审核复用通过结果，显式默认分段不�
   await api.assertProjectApproved(h.config,{...h.exec,name:'video_generate'},{...h.spec,projectId:p.projectId,segmentSeconds:15});
   await assert.rejects(api.assertProjectApproved(h.config,{...h.exec,name:'video_generate'},{...h.spec,projectId:p.projectId,segmentSeconds:10}),/制作参数或接入配置已变化/);
 }));
+
+test('专业项目绑定审核方案后凭令牌费用确认并生成，参数变化不提交',()=>fixture(async h=>{
+  const {projectId}=await h.prepare();
+  const sourcePath=path.join(h.dir,'film-compiled.json');
+  const source={revision:4,production:{source_revision:4,videoProjectId:projectId,specification:h.spec}};
+  await writeFile(sourcePath,JSON.stringify(source));
+  const saved=await api.readProject(projectId,h.exec);
+  saved.filmSource={path:sourcePath,revision:4,plan_digest:api.productionDigest(h.spec)};
+  await api.writeProject(saved);
+  await h.show();
+  const approval=await h.project.execute({action:'review',projectId,scriptPath:h.script,useCompiledPlan:true},h.exec);
+  assert.equal(approval.status,'approved');
+  assert.match(approval.approvedPlan,/^[a-f0-9]{64}$/);
+  const args={projectId,approvedPlan:approval.approvedPlan};
+  const gate=await h.gate({...h.exec,name:'video_generate',arguments:args});
+  assert.equal(gate.kind,'ask');
+  assert.equal(h.posts,0);
+  const generation=h.tools.get('video_generate');
+  await assert.rejects(generation.execute({...args,prompt:'另外一版'},h.exec),/只传 projectId/);
+  assert.equal(h.posts,0);
+  await generation.execute(args,h.exec);
+  assert.equal(h.posts,1);
+  await writeFile(sourcePath,JSON.stringify({...source,revision:5}));
+  assert.equal((await h.gate({...h.exec,name:'video_generate',arguments:args})).kind,'deny');
+  await assert.rejects(generation.execute(args,h.exec),/已改稿/);
+  assert.equal(h.posts,1);
+}));
