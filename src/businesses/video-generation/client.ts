@@ -38,8 +38,8 @@ export function createVideoClient(require) {
     const { TOKENS, inputStyle, PAGE_CSS } = createTheme();
     const { MediaPreview } = createMediaPreview({ React, h });
     const VideoResultNode = createVideoResultNode({ h, MediaPreview });
-    const { videoExecutionSource, VideoTaskProgress, VideoProgressDock } = createVideoProgress({ React, h, TOKENS });
-    const { ToolResultView } = createToolResultView({ h, MediaPreview, VideoTaskProgress });
+    const { videoExecutionSource, VideoProgressDock } = createVideoProgress({ React, h, TOKENS });
+    const { ToolResultView } = createToolResultView({ h, MediaPreview });
     const { PLUGIN_OWNED_KEYS, SELECTS, optionLabel, FIELD_BY_KEY, SECTIONS, formatMoney, NS, NAMESPACE } = createClientConfig();
     const { zh, en } = createDictionaries();
     const { useSnapshot, same, validateSettings, persistConnection, persistBatch } = createSettingsState({ React });

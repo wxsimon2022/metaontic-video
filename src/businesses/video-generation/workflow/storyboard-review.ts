@@ -1,3 +1,4 @@
+import { captureScriptBody } from './script-capture.js';
 /** 监听当前会话的真实展示事件；审核提问不能仅凭 present 登记放行。 */
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -73,7 +74,7 @@ export function createStoryboardReviewGuard({ log = appendRequestLog } = {}) {
       state.messages.push(text);
       while(state.messages.length>1 && state.messages.join('').length>250000)state.messages.shift();
       // 捕获只使用最近一条完整脚本消息，不能将多版正文拼接落盘。
-      if (/^#\s+\S/m.test(text) && text.length >= 200) state.scriptText = text;
+      if (captureScriptBody(text)) state.scriptText = text;
       let storyboard = false;
       for (const match of text.matchAll(/!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^\s)]+))\s*\)/g)) {
         const target = match[1] || match[2];

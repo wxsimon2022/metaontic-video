@@ -5,7 +5,7 @@ import { ensureProjectDuration } from '../workflow/duration-choice.js';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolveSegmentPrompts } from '../workflow/planning.js';
 import path from 'node:path';
-import { createProject, readProject, writeProject, lockProject, productionFingerprint, normalizeProductionSpec, currentProductionApproval, scriptDigest, hasProjectImages } from '../workflow/project.js';
+import { createProject, readProject, writeProject, lockProject, productionFingerprint, matchesProductionApproval, normalizeProductionSpec, currentProductionApproval, scriptDigest, hasProjectImages } from '../workflow/project.js';
 import { characterChoiceGate } from '../workflow/character-choice.js';
 import { resumeDirOf } from '../workflow/resume.js';
 import { approvalPolicy } from '../workflow/approval.js';
@@ -224,6 +224,15 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
           resolveSegmentPrompts(spec.segmentPrompts, planning.steps.length);
         }
         const fingerprint = productionFingerprint(config, name, spec);
+        const nextAction = `直接调用${name}并带projectId和本次specification；工具付费审批承担制作确认，不再另问一次。`;
+        const approval = data.approved;
+        const board = data.storyboard;
+        if (approval?.scriptPath === scriptPath && approval.scriptHash === scriptHash && approval.name === name
+          && approval.resumeDir === resumeDirOf(spec.resume) && matchesProductionApproval(config, approval, name, spec)
+          && board?.projectId === data.id && board.scriptPath === scriptPath && board.scriptHash === scriptHash
+          && await scriptDigest(board.path).catch(()=>'') === board.imageHash) {
+          return { projectId:data.id, status:'approved', reused:true, nextAction };
+        }
         const gate = await reviewGuard.gate({ ...exec, name: 'ask_user_question', arguments: { requireStoryboard: true, requiredProjectId:data.id,requiredScriptPath:scriptPath,requiredScriptHash:scriptHash,requiredStoryboard:data.storyboard,requiredScriptText: scriptBody, questions: [{ id: 'script_review', question: '审核当前脚本' }] } });
         if (gate) {
           const board=data.storyboard;
@@ -248,7 +257,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         if(data.filmSource)assertCompiledProduction(data,JSON.parse(await readFile(data.filmSource.path,'utf8')),spec,resolveModel(config));
         data.approved = { scriptPath, scriptHash, fingerprint, specification: spec, name, resumeDir: resumeDirOf(spec.resume), reviewedAt: new Date().toISOString() };
         await writeProject(data);
-        return { projectId: data.id, status: 'approved',  nextAction: `直接调用${name}并带projectId和本次specification；工具付费审批承担制作确认，不再另问一次。` };
+        return { projectId: data.id, status: 'approved', nextAction };
       });
     },
   };

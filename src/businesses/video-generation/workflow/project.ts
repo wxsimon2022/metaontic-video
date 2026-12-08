@@ -8,6 +8,7 @@ export { readProject, writeProject, sessionOwner } from './project.repository.js
 import { ref, resolveResolution } from '../config.js';
 import { resolveBaseUrl, resolveModel, resolveSubmitPath } from '../providers/connection.js';
 import { resumeDirOf, readPauseFile } from './resume.js';
+import { resolveSegmentSeconds } from './planning.js';
 import { buildProjectPlanning, sameProductionPlan } from './project-spec.js';
 
 const locks = new Set<string>();
@@ -42,7 +43,8 @@ function legacyProductionFingerprint(config, name, args) {
 export function normalizeProductionSpec(config, name, args) {
  return {...args,ratio:args?.ratio ?? ref(config,'ratio','9:16'),resolution:resolveResolution(config,args||{}),
   generateAudio:args?.generateAudio ?? ref(config,'generateAudio',true),watermark:args?.watermark ?? ref(config,'watermark',false),
-  ...(name==='video_generate'?{productionStrategy:args?.productionStrategy ?? 'continuous_segments',mode:args?.mode ?? 'continuous'}:{mode:args?.mode ?? ref(config,'mode','continuous')})};
+  ...(name==='video_generate'?{productionStrategy:args?.productionStrategy ?? 'continuous_segments',mode:args?.mode ?? 'continuous',
+    ...(args?.productionStrategy==='independent_shots'?{}:{segmentSeconds:resolveSegmentSeconds(config,args?.segmentSeconds)})}:{mode:args?.mode ?? ref(config,'mode','continuous')})};
 }
 export function productionFingerprint(config,name,args) {
  return legacyProductionFingerprint(config,name,normalizeProductionSpec(config,name,args));

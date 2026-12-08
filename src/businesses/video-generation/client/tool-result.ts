@@ -70,7 +70,7 @@ const SUMMARY_CSS = `
   .mov-summary-text { margin-top: 6px; color: var(--dsw-alias-label-caption,#737b8b); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 `;
 
-export function createToolResultView({ h, MediaPreview, VideoTaskProgress }: any) {
+export function createToolResultView({ h, MediaPreview }: any) {
   /** 摘要卡片没有状态，直接算成节点返回，省一层组件。 */
   function summaryView(props: any) {
     const summary = toolSummary(props?.toolName, props?.block);
@@ -113,8 +113,7 @@ export function createToolResultView({ h, MediaPreview, VideoTaskProgress }: any
         h('p', { key: 'recovery', role: 'status', className: 'mov-summary-text' }, note),
       ]) : media;
     }
-    if (!['video_generate', 'video_extend'].includes(props.toolName)) return null;
-    return h(VideoTaskProgress, props);
+    return null;
   }
   return { ToolResultView };
 }
