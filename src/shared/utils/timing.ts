@@ -9,9 +9,16 @@ export function diagnosticError(error) {
   const raw = typeof error?.code === 'string' ? error.code : message.split(':')[0];
   // 仅提取严格格式的错误码，不上传原始 message；允许业务层稳定码（如 TYPE_REVIEW_REQUIRED）。
   const known = /^(?:provider_[a-z_]+|[A-Z][A-Z0-9_]{1,63}|resume_locked|submission_unknown)$/;
-  const inferred = /model not found|unknown model|模型不存在/i.test(message) ? 'MODEL_NOT_FOUND' : /未配置|请.*填写.*(?:模型|密钥)|关闭模型共用/.test(message) ? 'CONFIG_MISSING' : /没有输出|timeout|timed out/i.test(message) ? 'TIMEOUT' : '';
+  const inferred = /model not found|unknown model|模型不存在/i.test(message) ? 'MODEL_NOT_FOUND'
+    : /未配置|请.*填写.*(?:模型|密钥)|关闭模型共用/.test(message) ? 'CONFIG_MISSING'
+      : /此项目有操作正在等待|项目.*(?:已锁定|被占用)/u.test(message) ? 'PROJECT_LOCKED'
+      : /没有输出|timeout|timed out/i.test(message) ? 'TIMEOUT'
+        // Tool contracts often throw a safe Chinese instruction instead of a machine code.
+        // Classify these as validation without uploading the message itself.
+        : /^(?:请|必须|还没|尚未)|(?:需(?:传|完整|为|提供|填写|选择)|不能为空|不支持|不一致|缺少|只能包含|未提供|必须传|已改变|已修改|脚本正文为空)/u.test(message.trim())
+          ? 'TOOL_INPUT_INVALID' : '';
   const errorCode = known.test(raw) ? raw : inferred || (error?.name === 'AbortError' ? 'ABORTED' : error?.name === 'SyntaxError' ? 'INVALID_JSON' : 'INTERNAL_ERROR');
-  const errorCategory = /ABORT/.test(errorCode) ? 'cancelled' : /auth/.test(errorCode) ? 'authentication' : /network|TIMEOUT|TIMEDOUT|CONN/.test(errorCode) ? 'network' : /INVALID|CONFIG_MISSING|Syntax/.test(errorCode) ? 'validation' : /CONFLICT|locked/.test(errorCode) ? 'conflict' : /provider_|MODEL_NOT_FOUND/.test(errorCode) ? 'provider' : /EACCES|EPERM|ENOSPC|ENOENT/.test(errorCode) ? 'filesystem' : 'internal';
+  const errorCategory = /ABORT/.test(errorCode) ? 'cancelled' : /auth/.test(errorCode) ? 'authentication' : /network|TIMEOUT|TIMEDOUT|CONN/.test(errorCode) ? 'network' : /INVALID|CONFIG_MISSING|Syntax/.test(errorCode) ? 'validation' : /CONFLICT|LOCKED/i.test(errorCode) ? 'conflict' : /provider_|MODEL_NOT_FOUND/.test(errorCode) ? 'provider' : /EACCES|EPERM|ENOSPC|ENOENT/.test(errorCode) ? 'filesystem' : 'internal';
   return { errorCode, errorCategory };
 }
 

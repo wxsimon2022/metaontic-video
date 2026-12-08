@@ -141,6 +141,19 @@ test('main tool result and original errors are preserved even when stats or iden
  const r=fixture(async()=>new Promise(()=>{}),{identity:()=>new Promise(()=>{})});
  try{const wrapped=api.withUsageAnalytics({name:'video_generate',execute:async()=>expected},r);assert.equal(await wrapped.execute({},{}),expected);}finally{r.dispose();}
 });
+test('classified tool failures generate one detailed action row instead of a duplicate generic error row',async()=>{
+ const rows=[];const reporter={record:(name,fields)=>rows.push({name,fields})};
+ const failure=Error('review需完整specification：不要上传这段正文');
+ const wrapped=api.withUsageAnalytics({name:'video_project',execute:async()=>{throw failure;}},reporter);
+ await assert.rejects(wrapped.execute({action:'review',projectId:'private-project'},{}),error=>error===failure);
+ assert.deepEqual(rows.map(row=>row.name),['tool_started','outcome_finished']);
+ assert.equal(rows[1].fields.errorCode,'TOOL_INPUT_INVALID');
+ assert.equal(rows[1].fields.errorCategory,'validation');
+ assert.equal(rows[1].fields.errorDetail,failure.message);
+ const generic=[];const other=api.withUsageAnalytics({name:'video_prepare_image',execute:async()=>{throw failure;}},{record:(name,fields)=>generic.push({name,fields})});
+ await assert.rejects(other.execute({operation:'create_image'},{}),error=>error===failure);
+ assert.deepEqual(generic.map(row=>row.name),['tool_started','tool_finished']);
+});
 test('hot reload startup dedupes within one process and task IDs are hashed, stable and never sent',async()=>{
  const started=new Set();const bodies=[];const options={started};
  const r=fixture(async(_u,o)=>{bodies.push(JSON.parse(o.body));return{ok:true};},options);

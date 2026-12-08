@@ -5,11 +5,29 @@ import { assertConfigured, resolveApiKey, isVolcengine, imageConfig } from '../p
 import { resolveImageInput } from '../media/references.js';
 import { generateSeedreamImage } from '../providers/seedream.js';
 import { IMAGE_MODEL, SEEDREAM_MODELS } from '../connection-defaults.js';
+import { randomInt } from 'node:crypto';
+
+export const IMAGE_RATIOS = ['1:1', '4:3', '3:2', '16:9', '3:4', '2:3', '9:16'] as const;
+type ImageRatio = typeof IMAGE_RATIOS[number];
+type ImageQuality = 'preview' | 'high';
+const IMAGE_1K: Record<ImageRatio, [number, number]> = {
+  '1:1': [1024, 1024], '4:3': [1152, 864], '3:2': [1248, 832],
+  '16:9': [1424, 800], '3:4': [864, 1152], '2:3': [832, 1248],
+  '9:16': [800, 1424],
+};
+const IMAGE_2K: Record<ImageRatio, [number, number]> = {
+  '1:1': [2048, 2048], '4:3': [2368, 1776], '3:2': [2496, 1664],
+  '16:9': [2816, 1584], '3:4': [1776, 2368], '2:3': [1664, 2496],
+  '9:16': [1584, 2816],
+};
+export function imageSize(ratio: ImageRatio, quality: ImageQuality = 'preview') {
+  return (quality === 'high' ? IMAGE_2K[ratio] : IMAGE_1K[ratio]).join('x');
+}
 
 export function prepareImageTool(liveConfig, progress: Parameters<typeof generateSeedreamImage>[4] = {}) {
   return {
     name: 'video_prepare_image',
-    description: 'MetaOntic AI 图片工具：create_image 按描述生成图片，适用于商品、场景、道具等参考图；edit_image 按要求修改用户指定图片，均单独计费。人物角色定妆图才使用 create_character。convert_reference 仅在用户明确同意后，将其提供的真人照片转换为非真人艺术风格；不得作为默认操作。除使用 taskId 查询已有任务外，必须显式指定 operation。生成后先展示并审核，再按用户确认用途交给 video_generate/video_extend；不能识别图片是否真人，由助手看图或根据用户说明判断。',
+    description: 'MetaOntic AI 图片工具：create_image 按描述生成图片，edit_image 按要求修改指定原图。图片必须使用已由用户确认的 ratio（1:1、4:3、3:2、16:9、3:4、2:3、9:16）；未指定时先询问。quality 默认 preview，约1K低分辨率预览；用户确认预览效果后，再询问是否另行付费生成约2K高清版。只有用户明确同意后才能传 quality=high，并沿用相同提示词、比例和 seed；禁止自动调用高清版。人物角色定妆图才使用 create_character。convert_reference 仅在用户明确同意后将真人照片转换为非真人艺术风格。',
     parameters: {
       type: 'object',
       properties: {
@@ -18,6 +36,8 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
         prompt: { type: 'string', description: 'create_image填写画面描述，适用于商品/场景/道具等；edit_image填写要修改和保留的内容；create_character仅用于人物，填写已审核的人物外形、服饰与稳定特征。不要用create_character生成商品或道具参考图。' },
         taskId: { type: 'string', description: '查询已提交图片任务并取件，不重新提交或扣取新的生成费用；填写时无需 image/style。' },
         seed: { type: 'integer', description: '可选随机种子。用户要求重新出图时使用不同 seed 并确认费用；相同参数的重复调用会复用已提交任务。' },
+        ratio: { type: 'string', enum: [...IMAGE_RATIOS], description: '图片比例。图片创作助手必须先让用户选择；视频参考图沿用项目已确认的画幅。' },
+        quality: { type: 'string', enum: ['preview', 'high'], description: 'preview为约1K低分辨率预览；high为约2K高清图。图片创作助手先用preview，用户看过并确认后再询问是否另行付费出high。未提供时为high以保持既有视频参考图行为。' },
         image: { type: 'string', description: 'edit_image 或 convert_reference 使用的原图公网URL、base64或本机路径。继续改图时传指定成果的 imageUrl。' },
         characterType: { type: 'string', enum: ['realistic', 'stylized'], description: '仅create_character：realistic真人写实（风格选项第一位），stylized非真人动画/插画。须用户明确选择；未指定沿用stylized。convert_reference只允许stylized。' },
         style: { type: 'string', description: '已与用户确定的画面风格。真人写实选项仅用于人物create_character；商品、场景、道具按其材质和用途描述风格。convert_reference必须使用非真人艺术风格。' },
@@ -25,11 +45,14 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
       required: [],
     },
     output: {
-      schema: { type: 'object', properties: { taskId: { type: 'string' }, imageUrl: { type: 'string' }, model: { type: 'string' }, reviewRequired: { type: 'boolean' } } },
+      schema: { type: 'object', properties: { taskId: { type: 'string' }, imageUrl: { type: 'string' }, model: { type: 'string' }, ratio: { type: 'string' }, quality: { type: 'string' }, seed: { type: 'integer' }, reviewRequired: { type: 'boolean' } } },
       render(args, value) {
         if (args?.operation === 'create_image' || args?.operation === 'edit_image') {
           const productReview = args?.subjectKind === 'product' ? '若作为视频商品参考图，先在正文展示并请用户确认商品外观；确认后才加入referenceImages审核。' : '';
-          return [{ type:'text', text:`图片：${artifactLink('打开原图', '', value.imageUrl)}\n图片模型：${value.model}\n请在正文内嵌图片并提供原图链接。${productReview}后续修改以用户指定的图片为输入。` }];
+          const review = value.quality === 'preview'
+            ? '这是低分辨率预览。先展示并听取用户意见；用户确认效果后，再询问是否另行付费生成高清版。未明确同意前不得调用高清生成。'
+            : '这是用户看过并确认预览后另行生成的高清版。';
+          return [{ type:'text', text:`图片：${artifactLink('打开原图', '', value.imageUrl)}\n图片模型：${value.model} · ${value.ratio} · ${value.quality === 'high' ? '约2K高清' : '约1K预览'}\n请在正文内嵌图片并提供原图链接。${review}${productReview}后续修改以用户指定的图片为输入。` }];
         }
         return [{ type: 'text', text: `角色参考图：${artifactLink('打开参考图', '', value.imageUrl)}\n图片模型：${value.model}\n请在正文内嵌图片并保留可点击原图链接，再核对风格与角色；参考图属于过程材料，不要登记进交付卡片（卡片只放最终成片）。明确确认后再用于视频，不自动重画。` }];
       },
@@ -54,6 +77,10 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
       const standalone = operation === 'create_image' || operation === 'edit_image';
       if (!standalone && !['convert_reference', 'create_character'].includes(operation)) throw new Error('不支持的图片操作。');
       if (['create_character', 'convert_reference'].includes(operation) && args?.subjectKind !== 'person') throw new Error(`${operation}仅用于人物主体；商品、场景和道具请使用create_image或edit_image并传subjectKind。`);
+      const ratio = String(args?.ratio || (standalone ? '' : '1:1')).trim() as ImageRatio;
+      if (!IMAGE_RATIOS.includes(ratio)) throw new Error('请先选择图片比例：1:1、4:3、3:2、16:9、3:4、2:3 或 9:16。');
+      const quality = args?.quality ?? 'high';
+      if (quality !== 'preview' && quality !== 'high') throw new Error('图片质量只支持 preview 或 high。');
       if (args?.subjectKind === 'product' && !standalone) throw new Error('商品参考图不得进入人物角色生成或真人照片转换流程，请使用create_image或edit_image。');
       const style = String(args?.style || '').trim();
       if (!standalone && !style) throw new Error('请先确定画面风格。');
@@ -81,12 +108,13 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
         input = await resolveImageInput(args?.image, '真人参考图');
         prompt = `将参考照片中的真人转换为明显的非真人艺术角色，风格：${style}。保留服装、发型、姿态、构图和场景关系，使用清晰的绘画或动画材质与造型，不要输出摄影、写实皮肤或看起来仍是真人照片的画面。不添加文字。`;
       }
+      const seed = args?.seed ?? (standalone && quality === 'preview' ? randomInt(0, 2147483647) : undefined);
       const result = await generateSeedreamImage(config, {
-        ...(args?.seed !== undefined ? { seed: args.seed } : {}),
-        model, ...(input ? { image: [input.url] } : {}), size: '2048x2048', n: 1, response_format: 'url', watermark: false,
+        ...(seed !== undefined ? { seed } : {}),
+        model, ...(input ? { image: [input.url] } : {}), size: imageSize(ratio, quality), n: 1, response_format: 'url', watermark: false,
         prompt,
       }, exec?.signal, undefined, taskProgress);
-      return { ...result, model, reviewRequired: !standalone || args?.subjectKind === 'product' };
+      return { ...result, model, ratio, quality, ...(seed !== undefined ? { seed } : {}), reviewRequired: !standalone || args?.subjectKind === 'product' };
     },
   };
 }

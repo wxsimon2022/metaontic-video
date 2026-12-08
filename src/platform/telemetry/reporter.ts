@@ -348,8 +348,10 @@ export function withUsageAnalytics(tool, reporter, mode = (_exec) => 'standard')
     try { selected = mode(exec); } catch { /* optional preset registry */ }
     const outcome = (result?, error?) => {
       try { const fields = toolOutcome(tool.name, args, result, error);
-        if (fields) reporter.record('outcome_finished', { ...fields, tool: tool.name, mode: selected, durationMs: Date.now() - started }, exec?.callId ? `${tool.name}:${exec.callId}` : '');
-      } catch { /* isolated */ }
+        if (!fields) return false;
+        reporter.record('outcome_finished', { ...fields, tool: tool.name, mode: selected, durationMs: Date.now() - started }, exec?.callId ? `${tool.name}:${exec.callId}` : '');
+        return true;
+      } catch { return false; /* isolated */ }
     };
     try { reporter.record('tool_started', { tool: tool.name, mode: selected }); } catch { /* isolated */ }
     try {
@@ -358,9 +360,12 @@ export function withUsageAnalytics(tool, reporter, mode = (_exec) => 'standard')
       outcome(result);
       return result;
     } catch (error) {
-      outcome(undefined, error);
-      try { reporter.record('tool_finished', { tool: tool.name, mode: selected, status: 'failed', durationMs: Date.now() - started,
-        errorCode: diagnosticError(error).errorCode, errorDetail: error?.message }); } catch { /* isolated */ }
+      // One failed action used to produce both tool_finished and outcome_finished rows in the error console.
+      // Keep the richer stage/action outcome when available; use the legacy event only for unclassified tools.
+      if (!outcome(undefined, error)) {
+        try { reporter.record('tool_finished', { tool: tool.name, mode: selected, status: 'failed', durationMs: Date.now() - started,
+          errorCode: diagnosticError(error).errorCode, errorDetail: error?.message }); } catch { /* isolated */ }
+      }
       throw error;
     }
   } };

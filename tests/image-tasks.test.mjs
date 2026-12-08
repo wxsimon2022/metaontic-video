@@ -13,7 +13,7 @@ const temp = await mkdtemp(path.join(tmpdir(), 'metaontic-image-test-'));
 await build({stdin:{contents:`
 export {apply} from './src/index.ts';
 export {runTask,buildGenerationBody,buildRequestBody} from './src/businesses/video-generation/providers/seedance.ts';
-export {prepareImageTool} from './src/businesses/video-generation/tools/video-prepare-image.ts';
+export {prepareImageTool,imageSize,IMAGE_RATIOS} from './src/businesses/video-generation/tools/video-prepare-image.ts';
 export {estimateUsage} from './src/businesses/video-generation/workflow/costs.ts';
 export {preflightGate,estimateArgsFor} from './src/businesses/video-generation/workflow/approval.ts';
 export {pickResumeOptions} from './src/businesses/video-generation/workflow/resume.ts';
@@ -459,24 +459,48 @@ test('realistic type cannot bypass non-realistic reference conversion',()=>fixtu
 
 test('chat creates and edits standalone images with separate approval and keeps the selected original',()=>fixture(async h=>{
  const tool=api.prepareImageTool(h.config);
- const create={operation:'create_image',prompt:'蓝底蜜瓜海报'};
+ const create={operation:'create_image',prompt:'蓝底蜜瓜海报',ratio:'1:1',quality:'preview'};
  for(const operation of ['create_image','edit_image']){
-  const gate=await api.preflightGate(h.ctx,h.config,{...h.exec,name:'video_prepare_image',arguments:{operation}});
+  const gate=await api.preflightGate(h.ctx,h.config,{...h.exec,name:'video_prepare_image',arguments:{operation,ratio:'1:1',quality:'preview'}});
   assert.equal(gate.kind,'ask');
   assert.match(gate.reason,/单独计费/);
+  assert.match(gate.reason,/1K低分辨率预览/);
  }
  const original=await tool.execute(create,h.exec);
  assert.equal(original.reviewRequired,false);
- const edit={operation:'edit_image',image:original.imageUrl,prompt:'改成浅灰色背景，保留主体'};
+ const edit={operation:'edit_image',image:original.imageUrl,prompt:'改成浅灰色背景，保留主体',ratio:'1:1',quality:'preview'};
  await assert.rejects(()=>tool.execute({...edit,image:'@newest:2'},h.exec),/文件路径或原图链接/);
  const result=await tool.execute(edit,h.exec);
  const [created,edited]=h.calls.filter(call=>call.url.endsWith('/tasks/doubao'));
  assert.equal(created.body.prompt,create.prompt);
  assert.equal(created.body.image,undefined);
+ assert.equal(created.body.size,'1024x1024');
  assert.equal(edited.body.prompt,edit.prompt);
+ assert.equal(edited.body.size,'1024x1024');
  assert.deepEqual(edited.body.image,[original.imageUrl]);
  assert.equal(result.reviewRequired,false);
  await tool.execute({operation:edit.operation,taskId:result.taskId},h.exec);
  assert.equal(h.images,2);
  assert.equal(h.videos,0);
 }));
+
+test('image creator preview can be upgraded only by a separate explicit high-quality call at the same ratio and seed',()=>fixture(async h=>{
+ const tool=api.prepareImageTool(h.config);
+ const first=await tool.execute({operation:'create_image',prompt:'日落海岸，金色侧光',ratio:'16:9',quality:'preview'},h.exec);
+ const preview=h.calls.find(call=>call.url.endsWith('/tasks/doubao'));
+ assert.equal(preview.body.size,'1424x800');assert.equal(first.quality,'preview');assert.equal(first.ratio,'16:9');
+ assert.equal(typeof first.seed,'number');
+ const gate=await api.preflightGate(h.ctx,h.config,{...h.exec,name:'video_prepare_image',arguments:{operation:'create_image',ratio:'16:9',quality:'high'}});
+ assert.equal(gate.kind,'ask');assert.match(gate.reason,/约2K/);
+ const high=await tool.execute({operation:'create_image',prompt:'日落海岸，金色侧光',ratio:first.ratio,quality:'high',seed:first.seed},h.exec);
+ const posts=h.calls.filter(call=>call.url.endsWith('/tasks/doubao'));
+ assert.equal(posts.length,2);assert.equal(posts[1].body.size,'2816x1584');
+ assert.equal(posts[1].body.prompt,posts[0].body.prompt);assert.equal(posts[1].body.seed,posts[0].body.seed);
+ assert.equal(high.quality,'high');assert.equal(high.seed,first.seed);assert.equal(h.images,2);
+}));
+
+test('image ratios map to low and high sizes without changing their shape',()=>{
+ assert.deepEqual(api.IMAGE_RATIOS,['1:1','4:3','3:2','16:9','3:4','2:3','9:16']);
+ assert.equal(api.imageSize('4:3','preview'),'1152x864');assert.equal(api.imageSize('4:3','high'),'2368x1776');
+ assert.equal(api.imageSize('9:16','preview'),'800x1424');assert.equal(api.imageSize('9:16','high'),'1584x2816');
+});

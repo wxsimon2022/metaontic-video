@@ -42,6 +42,8 @@ export function approvalPolicy(ctx, exec) {
   }
 }
 
+const IMAGE_RATIOS = new Set(['1:1', '4:3', '3:2', '16:9', '3:4', '2:3', '9:16']);
+
 /**
  * 装 ffmpeg 前的确认：安装命令要在本机跑，必须让用户先看清楚是什么、再决定装不装。
  * （只检查不安装的调用直接放行，不用打扰用户。）
@@ -182,12 +184,22 @@ export async function preflightGate(ctx, config, exec) {
     if (['create_character', 'convert_reference'].includes(operation) && exec.arguments?.subjectKind !== 'person') {
       return { kind: 'deny', reason: '人物角色生成和真人照片转换必须明确标记subjectKind:"person"；商品、场景和道具不能进入该流程。未提交图片任务，也不会产生费用。' };
     }
+    if (['create_image', 'edit_image'].includes(operation)
+      && !IMAGE_RATIOS.has(String(exec.arguments?.ratio || '').trim())) {
+      return { kind: 'deny', reason: '请先让用户选择图片比例：1:1、4:3、3:2、16:9、3:4、2:3或9:16，再提交图片任务。未提交任务，也不会产生费用。' };
+    }
     if (approvalPolicy(ctx, exec) === 'never') return { kind: 'deny', reason: '当前权限模式无法进行图片调用确认。' };
     const creating = operation === 'create_character';
     if (operation === 'create_image' || operation === 'edit_image') {
+      const high = exec.arguments?.quality === 'high';
+      const detail = high
+        ? '这会使用约2K规格提交一张高清图片，按实际渠道调用单独计费。'
+        : exec.arguments?.quality === 'preview'
+          ? '先生成约1K低分辨率预览，按实际渠道调用单独计费；用户确认预览后还需另行询问是否生成高清版。'
+          : '生成约2K图片，按实际渠道调用单独计费。';
       return { kind:'ask', reason:operation === 'edit_image'
-        ? '调用 Seedream 根据指定原图和修改指令生成一张新图，图片按渠道实际调用单独计费。'
-        : '调用 Seedream 根据描述生成一张图，图片按渠道实际调用单独计费。' };
+        ? `调用 Seedream 根据指定原图和修改指令生成一张新图。${detail}`
+        : `调用 Seedream 根据描述生成一张图。${detail}` };
     }
     if (!creating && exec.arguments?.characterType === 'realistic') return { kind: 'deny', reason: '真人限制转换必须使用非真人风格，不能转换为真人写实。' };
     const characterLabel = exec.arguments?.characterType === 'realistic' ? '真人写实' : '非真人';

@@ -52,6 +52,8 @@ test('固定错误分类不泄露上游消息，也不把模型或配置错误�
   [Object.assign(Error('private'),{code:'provider_auth'}),'provider_auth','authentication'],
   [Object.assign(Error('private'),{code:'ETIMEDOUT'}),'ETIMEDOUT','network'],
   [Object.assign(Error('private'),{name:'SyntaxError'}),'INVALID_JSON','validation'],
+  [Error('review需完整specification：包含prompt和ratio'),'TOOL_INPUT_INVALID','validation'],
+  [Error('此项目有操作正在等待，请先完成当前操作。'),'PROJECT_LOCKED','conflict'],
   [Error('private'),'INTERNAL_ERROR','internal'],
  ]){
   const result=ctx.diagnosticError(error);assert.equal(result.errorCode,code);assert.equal(result.errorCategory,category);
