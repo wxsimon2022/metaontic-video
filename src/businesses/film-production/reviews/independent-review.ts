@@ -282,6 +282,64 @@ function normalizeReviewFields(report:any, input:any, issueRegistry:any={}) {
  }
 }
 
+/** Close only previously registered findings whose exact claim is disproved by current, machine-checkable artifact data. */
+export function reconcileDeterministicReviewIssues(report:any,input:any,issueRegistry:any={}) {
+ const scripts=input?.inputs?.script?.data||{};
+ const assets=input?.inputs?.assets?.data||{};
+ const shots=input?.inputs?.shots?.data?.shots||[];
+ const prompts=input?.inputs?.prompts?.data?.prompts||[];
+ const dialogue=scripts.dialogue||scripts.dialogue_lines||[];
+ const scenes=new Map((assets.scenes||[]).map((item:any)=>[item.scene_id,item]));
+ const states=new Map((assets.scene_states||[]).map((item:any)=>[item.scene_state_id,item]));
+ const characters=new Map((assets.characters||[]).map((item:any)=>[item.character_id,item]));
+ const resolve=(issue:any,evidence:string)=>{
+  const previous=issueRegistry[issue.issue_id];
+  if(!previous||!['CRITICAL','MAJOR'].includes(previous.severity)||!['CRITICAL','MAJOR'].includes(issue.severity)||issue.status==='VERIFIED')return false;
+  const ownerStage=({creative:'creative',screenwriter:'script',character:'assets',scene:'assets',storyboard:'shots','prompt-engineer':'prompts'} as any)[previous.responsible_agent];
+  if(!ownerStage||previous.reported_source_revisions?.[ownerStage]===input.reviewed_revisions?.[ownerStage])return false;
+  issue.status='RESOLVED';
+  issue.evidence=`${evidence}（本次核对版本：${JSON.stringify(input.reviewed_revisions)}）`;
+  return true;
+ };
+ for(const issue of report.issues||[]) {
+  if(issue.category==='DIALOGUE_ORDER') {
+   const shotId=String(issue.artifact_id||issue.location||'').match(/(?:prompts\.)?(sh[\w-]+)/)?.[1];
+   const shot=shots.find((item:any)=>item.shot_id===shotId);
+   const prompt=prompts.find((item:any)=>item.shot_id===shotId);
+   if(!shot||!prompt||!Array.isArray(shot.dialogue_refs)||shot.dialogue_refs.length<2)continue;
+   const lines=shot.dialogue_refs.map((id:string)=>dialogue.find((item:any)=>item.dialogue_id===id));
+   if(lines.some((line:any)=>!line?.exact_text||!line.speaker_id))continue;
+   let cursor=0,validOrder=true;
+   for(const line of lines) {
+    const index=prompt.prompt.indexOf(line.exact_text,cursor);
+    if(index<0){validOrder=false;break;}
+    const speaker=characters.get(line.speaker_id)?.name;
+    if(typeof speaker==='string'&&speaker.trim()) {
+     const cue=prompt.prompt.slice(Math.max(cursor,index-64),index);
+     if(!cue.includes(speaker)){validOrder=false;break;}
+    }
+    cursor=index+line.exact_text.length;
+   }
+   if(validOrder)resolve(issue,`确定性对白核验通过：${shotId} 的已提交提示词按镜头对白引用顺序逐字包含原台词，并在台词前标明对应说话人`);
+  }
+  if(issue.category==='SCENE_STATE_MAPPING') {
+   const sceneIds=[...new Set(String(issue.artifact_id||issue.location||'').match(/\bs[\w-]+\b/g)||[])];
+   if(!sceneIds.length)continue;
+   let valid=sceneIds.every((sceneId:string)=>{
+    const scene=scenes.get(sceneId),relevant=shots.filter((shot:any)=>shot.scene_id===sceneId);
+    if(!scene||!relevant.length)return false;
+    const defaultState=states.get(scene.scene_state_id);
+    if(!defaultState||defaultState.scene_id!==sceneId||defaultState.location_id!==scene.location_id)return false;
+    return relevant.every((shot:any)=>{
+     const state=states.get(shot.scene_state_id);
+     return !!state&&state.scene_id===sceneId&&state.location_id===shot.location_id;
+    });
+   });
+   if(valid)resolve(issue,`确定性场景状态核验通过：${sceneIds.join(', ')} 的默认状态均已登记；其镜头状态均属于对应场次并匹配镜头地点`);
+  }
+ }
+}
+
 function modelReviewInput(input:any) {
  // Artifact wrapper revisions are authoritative. Drafts can carry old self-reported root metadata.
  const inputs=Object.fromEntries(Object.entries(input.inputs).map(([stage,artifact]:[string,any])=>{
@@ -341,6 +399,7 @@ export async function runIndependentReview(config:any,state:any,options:any={}) 
   try{report=JSON.parse(result.script);}catch{throw Error('INVALID_INDEPENDENT_REVIEW_JSON');}
   if(!report||Array.isArray(report)||typeof report!=='object'||!report.scores||!Array.isArray(report.issues))throw Error('INVALID_INDEPENDENT_REVIEW_JSON');
   normalizeReviewFields(report,input,state.issue_registry||{});
+  reconcileDeterministicReviewIssues(report,input,state.issue_registry||{});
   normalizeReviewScores(report);
   normalizeDimensionReviewMetadata(report,input);
   const dimensionRepair=await completeMissingDimensionReview(config,batch,options,report);

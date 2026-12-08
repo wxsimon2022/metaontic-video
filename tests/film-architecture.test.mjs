@@ -85,6 +85,32 @@ test('独立审核不带聊天、作者自评与旧审核，输入摘要绑定�
  s.artifacts.script.revision++;s.approvals.script=s.artifacts.script.revision;assert.notEqual(a.digest,api.independentReviewInput(s).digest);
  s.approvals.creative=0;assert.throws(()=>api.independentReviewInput(s),/APPROVAL_REQUIRED/);
 });
+test('独立审核将已修复但被旧证据复活的问题按当前材料确定性标记为待复核',async()=>{
+ const s=ready();s.schema_version='3.1.0';
+ s.artifacts.script.data.scenes[0].beats=[{dialogue_ref:'d6'},{dialogue_ref:'d7'},{dialogue_ref:'d8'}];
+ s.artifacts.script.data.dialogue=[
+  {dialogue_id:'d6',speaker_id:'char_chen',scene_id:'s1',exact_text:'够了。'},
+  {dialogue_id:'d7',speaker_id:'char_lin',scene_id:'s1',exact_text:'大爷，多了。'},
+  {dialogue_id:'d8',speaker_id:'char_chen',scene_id:'s1',exact_text:'一个，不碍事。'},
+ ];
+ s.artifacts.assets.data={characters:[{character_id:'char_chen',name:'陈大爷'},{character_id:'char_lin',name:'林小满'}],scenes:[{scene_id:'s1',location_id:'loc_gate',scene_state_id:'st_s1'}],locations:[{location_id:'loc_gate'}],scene_states:[{scene_state_id:'st_s1',scene_id:'s1',location_id:'loc_gate'}],props:[]};
+ s.artifacts.shots.data.shots=[{shot_id:'sh04',scene_id:'s1',location_id:'loc_gate',scene_state_id:'st_s1',dialogue_refs:['d6','d7','d8'],character_ids:['char_chen','char_lin']}];
+ s.artifacts.prompts.data.prompts=[{shot_id:'sh04',prompt:'陈大爷先说：够了。林小满说：大爷，多了。陈大爷说：一个，不碍事。'}];
+ const old=api.sourceRevisions(s,'review');
+ s.artifacts.assets.revision++;s.artifacts.shots.revision++;s.artifacts.prompts.revision++;
+ const revisions=api.sourceRevisions(s,'review');
+ const issues=[
+  {issue_id:'old-dialogue',category:'DIALOGUE_ORDER',artifact_id:'prompts.sh04',description:'当前提示词对白顺序错误',location:'prompts.sh04',evidence:'旧版提示词把对白顺序颠倒',responsible_agent:'prompt-engineer',recheck_criteria:'核对提示词对白顺序',severity:'MAJOR',status:'OPEN'},
+  {issue_id:'old-state-map',category:'SCENE_STATE_MAPPING',artifact_id:'assets.scenes.s1',description:'当前场景状态未覆盖镜头',location:'assets.scenes.s1',evidence:'旧版场景表引用了其他状态',responsible_agent:'scene',recheck_criteria:'核对场景与镜头状态',severity:'MAJOR',status:'OPEN'},
+ ];
+ s.issue_registry=Object.fromEntries(issues.map(issue=>[issue.issue_id,{...issue,reported_source_revisions:old}]));
+ const raw=report(s);raw.review_status='REVISE_REQUIRED';raw.delivery_allowed=false;raw.issues=structuredClone(issues);
+ const result=await api.runIndependentReview({},s,{complete:async()=>({script:JSON.stringify(raw),model:'mock'})});
+ assert.deepEqual(result.issues.map(issue=>issue.status),['RESOLVED','RESOLVED']);
+ assert.match(result.issues[0].evidence,/确定性对白核验通过/);
+ assert.match(result.issues[1].evidence,/确定性场景状态核验通过/);
+ assert.deepEqual(result.reviewed_revisions,revisions);
+});
 test('实际独立请求支持断点复用；伪造执行标记不能提交审核',async()=>{
  const s=ready(),r=report(s),cache={};let calls=0;
  const options={cache,complete:async(_config,_brief,opts)=>{calls++;assert.equal(opts.taskMessages.length,2);assert.ok(!opts.taskMessages[1].content.includes('NEVER_SHARE_CHAT'));return {script:JSON.stringify(r),model:'mock',usage:{promptTokens:4}};},onCheckpoint:async(k,v)=>{cache[k]=v;}};
