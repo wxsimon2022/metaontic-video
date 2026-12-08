@@ -289,9 +289,9 @@ export function reconcileDeterministicReviewIssues(report:any,input:any,issueReg
  const shots=input?.inputs?.shots?.data?.shots||[];
  const prompts=input?.inputs?.prompts?.data?.prompts||[];
  const dialogue=scripts.dialogue||scripts.dialogue_lines||[];
- const scenes=new Map((assets.scenes||[]).map((item:any)=>[item.scene_id,item]));
- const states=new Map((assets.scene_states||[]).map((item:any)=>[item.scene_state_id,item]));
- const characters=new Map((assets.characters||[]).map((item:any)=>[item.character_id,item]));
+ const scenes=new Map<string,any>((assets.scenes||[]).map((item:any)=>[item.scene_id,item]));
+ const states=new Map<string,any>((assets.scene_states||[]).map((item:any)=>[item.scene_state_id,item]));
+ const characters=new Map<string,any>((assets.characters||[]).map((item:any)=>[item.character_id,item]));
  const resolve=(issue:any,evidence:string)=>{
   const previous=issueRegistry[issue.issue_id];
   if(!previous||!['CRITICAL','MAJOR'].includes(previous.severity)||!['CRITICAL','MAJOR'].includes(issue.severity)||issue.status==='VERIFIED')return false;
