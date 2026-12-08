@@ -46,7 +46,9 @@ test('an existing prompt registration reads current configuration on each reques
   assert.doesNotMatch(creationPrompt,/【分镜图必须实际可见】|· 真人图生视频：|· 续拍估价口径：|# Director Agent/);
   assert.match(creationPrompt,/用户提出修改先改稿/);
   assert.equal(section.text(other),before,'会话之间不串阶段');
-  await assert.rejects(tools.get('film_project').execute({action:'compile',projectId:created.project_id,expectedRevision:created.revision,ratio:'16:9',resolution:'720p'},current));
+  const blockedCompile=await tools.get('film_project').execute({action:'compile',projectId:created.project_id,expectedRevision:created.revision,ratio:'16:9',resolution:'720p'},current);
+  assert.equal(blockedCompile.blocked_action,'compile');
+  assert.equal(blockedCompile.nextTask.action,'submit');
   assert.equal(section.text(current),creationPrompt,'失败的编译不切换阶段');
   await tools.get('video_project').execute({action:'prepare',subjectType:'scenery',duration:30,ratio:'16:9',resolution:'720p'},current);
   assert.match(section.text(current),/· 续拍估价口径：/,'进入制作后恢复制作规则');
