@@ -44,3 +44,12 @@ test('审核等待期间进度变化不授予新一段权限',()=>fixture(async 
  await assert.rejects(h.review.review({resume:h.dir},h.exec),/进度已改变/);
  await assert.rejects(api.assertSegmentReviewed(h.exec,{resume:h.dir}),/结果审核/);
 }));
+
+test('分段确认等待超时返回可恢复暂停，不授权或重提下一段',()=>fixture(async h=>{
+ const review=api.createSegmentReview({get:()=>({ask:()=>new Promise(()=>{})})},{waitMs:5});
+ review.observe(h.exec.agent.session,{type:'assistant/message',data:{message:{content:[{type:'text',text:`[观看本段](<${h.file}>)`}]}}});
+ const result=await review.review({resume:h.dir},h.exec);
+ assert.equal(result.status,'paused');
+ assert.match(result.reason,/等待超时/);
+ await assert.rejects(api.assertSegmentReviewed(h.exec,{resume:h.dir}),/结果审核/);
+}));

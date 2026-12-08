@@ -33,7 +33,7 @@ export async function assertSegmentReviewed(exec, args) {
   const snap = await segmentSnapshot(dir);
   if (!await accepted(dir, snap.key, exec)) throw new Error('上一段视频尚未通过结果审核，未提交下一段。请先在正文展示本段视频的可点击链接，再调用video_project(action:review_segment,resume:原resumeDir)弹出结果确认窗；不能用文字问句或制作费用审批替代。');
 }
-export function createSegmentReview(ctx) {
+export function createSegmentReview(ctx, { waitMs = 540_000 } = {}) {
   const shown = new WeakMap<object, Set<string>>();
   function observe(session, event) {
     if (!session || event?.type !== 'assistant/message') return;
@@ -60,7 +60,18 @@ export function createSegmentReview(ctx) {
       const service = exec.agent?.ctx?.get?.('userQuestions') || ctx.get?.('userQuestions');
       if (typeof service?.ask !== 'function') return { status: 'pending', resumeDir: dir, reason: '结果确认弹窗不可用，未授权下一段，请恢复交互能力后重试审核。' };
       const id = 'segment_result_review';
-      const result = await service.ask({ agent: exec.agent, signal: exec.signal, ...(exec.callId ? { wait: { callId: exec.callId } } : {}), questions: [{ id, header: '分段结果确认', question: `请先看第${snap.done}段视频，效果是否可以？通过后才能进入下一段的费用确认。`, multiSelect: false, options: [{ label: '效果可以，继续下一段', description: '认可这段效果，随后单独确认下一段费用。' }, { label: '先暂停，暂不继续', description: '保留现有视频，不提交新任务；不满意可说明修改要求。' }] }] });
+      const controller = new AbortController();
+      const signal = exec.signal ? AbortSignal.any([exec.signal,controller.signal]) : controller.signal;
+      let timer: ReturnType<typeof setTimeout>;
+      let expired = false;
+      const deadline = new Promise<undefined>(resolve => {
+        timer = setTimeout(() => { expired = true; resolve(undefined); controller.abort(); }, waitMs);
+      });
+      let result;
+      try {
+        result = await Promise.race([deadline,service.ask({ agent: exec.agent, signal, ...(exec.callId ? { wait: { callId: exec.callId } } : {}), questions: [{ id, header: '分段结果确认', question: `请先看第${snap.done}段视频，效果是否可以？通过后才能进入下一段的费用确认。`, multiSelect: false, options: [{ label: '效果可以，继续下一段', description: '认可这段效果，随后单独确认下一段费用。' }, { label: '先暂停，暂不继续', description: '保留现有视频，不提交新任务；不满意可说明修改要求。' }] }] })]);
+      } finally { clearTimeout(timer); }
+      if (expired) return { status:'paused', resumeDir:dir, reason:'分段确认等待超时，已保留完成片段。用户回来后可重新打开本段确认；不重复生成。' };
       const answer = result?.answers?.find(a => a.id === id);
       const approved = !exec.signal?.aborted && !answer?.custom && answer?.selected?.length === 1 && answer.selected[0] === '效果可以，继续下一段';
       if (!approved) return { status: 'paused', resumeDir: dir, reason: '未通过本段结果审核，不提交下一段，不自动重做已完成视频。' };
