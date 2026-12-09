@@ -484,6 +484,18 @@ test('chat creates and edits standalone images with separate approval and keeps 
  assert.equal(h.videos,0);
 }));
 
+test('standalone image edits default to 1K preview and approval asks for preview first',()=>fixture(async h=>{
+ const tool=api.prepareImageTool(h.config);
+ const image='https://example.com/original.png';
+ const args={operation:'edit_image',image,prompt:'替换背景并保留主体',ratio:'4:3'};
+ const gate=await api.preflightGate(h.ctx,h.config,{...h.exec,name:'video_prepare_image',arguments:args});
+ assert.equal(gate.kind,'ask');
+ assert.match(gate.reason,/1K低分辨率预览/);
+ const result=await tool.execute(args,h.exec);
+ assert.equal(result.quality,'preview');
+ assert.equal(h.calls.find(call=>call.url.endsWith('/tasks/doubao')).body.size,'1152x864');
+}));
+
 test('image creator preview can be upgraded only by a separate explicit high-quality call at the same ratio and seed',()=>fixture(async h=>{
  const tool=api.prepareImageTool(h.config);
  const first=await tool.execute({operation:'create_image',prompt:'日落海岸，金色侧光',ratio:'16:9',quality:'preview'},h.exec);

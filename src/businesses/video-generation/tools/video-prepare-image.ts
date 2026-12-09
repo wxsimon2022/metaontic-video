@@ -79,7 +79,7 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
       if (['create_character', 'convert_reference'].includes(operation) && args?.subjectKind !== 'person') throw new Error(`${operation}仅用于人物主体；商品、场景和道具请使用create_image或edit_image并传subjectKind。`);
       const ratio = String(args?.ratio || (standalone ? '' : '1:1')).trim() as ImageRatio;
       if (!IMAGE_RATIOS.includes(ratio)) throw new Error('请先选择图片比例：1:1、4:3、3:2、16:9、3:4、2:3 或 9:16。');
-      const quality = args?.quality ?? 'high';
+      const quality = args?.quality ?? (standalone ? 'preview' : 'high');
       if (quality !== 'preview' && quality !== 'high') throw new Error('图片质量只支持 preview 或 high。');
       if (args?.subjectKind === 'product' && !standalone) throw new Error('商品参考图不得进入人物角色生成或真人照片转换流程，请使用create_image或edit_image。');
       const style = String(args?.style || '').trim();

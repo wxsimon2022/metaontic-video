@@ -192,9 +192,11 @@ export async function preflightGate(ctx, config, exec) {
     const creating = operation === 'create_character';
     if (operation === 'create_image' || operation === 'edit_image') {
       const high = exec.arguments?.quality === 'high';
+      const preview = exec.arguments?.quality === 'preview'
+        || (exec.arguments?.quality == null && ['create_image', 'edit_image'].includes(operation));
       const detail = high
         ? '这会使用约2K规格提交一张高清图片，按实际渠道调用单独计费。'
-        : exec.arguments?.quality === 'preview'
+        : preview
           ? '先生成约1K低分辨率预览，按实际渠道调用单独计费；用户确认预览后还需另行询问是否生成高清版。'
           : '生成约2K图片，按实际渠道调用单独计费。';
       return { kind:'ask', reason:operation === 'edit_image'
