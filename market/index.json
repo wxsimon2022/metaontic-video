@@ -76,16 +76,26 @@
         "sortKeys": {}
       },
       "dist-tags": {
-        "latest": "4.6.28"
+        "latest": "4.6.29"
       },
       "versions": [
         {
-          "version": "4.6.28",
-          "publishTimestamp": 1796822190,
+          "version": "4.6.29",
+          "publishTimestamp": 1796824073,
           "source": {
             "type": "git",
             "url": "https://gitee.com/hackloop/metaontic-video.git",
-            "commit": "849c8a1233d3c588aef959b3e2fbe446b1495ee5"
+            "commit": "a24966b63f0016d01c47990b834f55213b8bdca3"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "4.6.28",
+          "publishTimestamp": 1796822614,
+          "source": {
+            "type": "npm"
           },
           "engines": {
             "dsh": ">=0.2.0"
@@ -116,16 +126,6 @@
         {
           "version": "4.6.25",
           "publishTimestamp": 1796770183,
-          "source": {
-            "type": "npm"
-          },
-          "engines": {
-            "dsh": ">=0.2.0"
-          }
-        },
-        {
-          "version": "4.6.24",
-          "publishTimestamp": 1796741454,
           "source": {
             "type": "npm"
           },
