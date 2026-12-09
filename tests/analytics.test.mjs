@@ -199,6 +199,23 @@ test('failed, cancelled, overridden and unrelated host operations do not create 
   await tick();await r.flush();assert.equal(calls,0);assert.equal(r.pending(),0);
  }finally{r.dispose();}
 });
+test('failed host install and update operations report safe error codes to outcome stream',async()=>{
+ const bodies=[];const listeners={};
+ const ctx={get:()=>({listBundles:async()=>[]}),on:(name,listener)=>{listeners[name]=listener;return()=>{};}};
+ const r=fixture(async(url,o)=>{bodies.push({url,body:JSON.parse(o.body)});return{ok:true};});
+ try{
+  r.watchInstallOperations(ctx);
+  for(const reason of ['install','update']) listeners['plugin-manager/operation']({
+   id:reason,time:new Date().toISOString(),reason,target:'dsh-metaontic-video',phase:'settled',
+   application:'failed',errorCode:'ERR_INSTALL_NETWORK',message:'private path and token',
+  });
+  await tick();await r.flush();
+  const events=bodies.flatMap(item=>item.body.events);
+  assert.equal(events.length,2);
+  assert.ok(events.every(event=>event.name==='outcome_finished'&&event.status==='failed'&&event.errorCode==='ERR_INSTALL_NETWORK'));
+  assert.doesNotMatch(JSON.stringify(bodies),/private path|token/);
+ }finally{r.dispose();}
+});
 test('a successful host operation without a matching bundle reports unknown instead of bundled',async()=>{
  let body;const listeners={};const time=new Date().toISOString();
  const ctx={get:()=>({listBundles:async()=>[]}),on:(name,listener)=>{listeners[name]=listener;return()=>{};}};

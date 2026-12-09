@@ -320,7 +320,8 @@ export function createAnalyticsReporter(config, options: any = {}) {
                 : /NETWORK|TIMEOUT|FETCH/.test(code) ? 'network'
                 : /PERMISSION|EACCES|EPERM|SPACE|ENOSPC/.test(code) ? 'filesystem' : 'other';
               record('outcome_finished', { stage: operation.reason, action: operation.reason,
-                status, errorCategory, occurredAt: operation.time }, `operation:${operation.id}`);
+                status, errorCode: status === 'failed' ? code || 'HOST_OPERATION_FAILED' : undefined,
+                errorCategory, occurredAt: operation.time }, `operation:${operation.id}`);
             }
           }
           if (!operation || operation.phase !== 'settled' || operation.reason !== 'install'
