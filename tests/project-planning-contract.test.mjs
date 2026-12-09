@@ -140,6 +140,16 @@ test('普通项目拒绝超过 60 秒的 prepare', () => withHome(async (dir) =>
   await assert.rejects(() => tool.execute({ action: 'prepare', subjectType: 'scenery', duration: 61, ratio: '16:9', resolution: '480p' }, exec), /普通短片最长60秒/);
 }));
 
+test('video_script 按实际接入模式提示缺失的密钥', async () => {
+  for (const [config, message] of [
+    [{}, /MetaOntic AI API密钥/],
+    [{ imageUseVideoKey: false, metaonticApiKey: 'unused' }, /文本模型 API密钥/],
+    [{ connectionMode: 'volcengine', textApiKey: 'unused' }, /火山引擎 API密钥/],
+  ]) {
+    await assert.rejects(() => api.scriptTool(config).execute({}, {}), { code: 'CONFIG_MISSING', message });
+  }
+});
+
 test('video_script 使用项目计划并在上游截断时拒绝交付半截脚本', async () => withHome(async (dir) => {
   const config = { ...baseConfig, textModel: 'mock-text' };
   const { exec, tool } = projectFixture(dir, config);
@@ -150,7 +160,9 @@ test('video_script 使用项目计划并在上游截断时拒绝交付半截脚�
       model: 'mock-text',
       choices: [{ message: { content: scriptTable('| 1 | 夜色里的街道 | 10秒 |') }, finish_reason: 'length' }],
     });
-    await assert.rejects(() => api.scriptTool(config).execute({ projectId: prepared.projectId, idea: '夜色里的街道' }, exec), /截断/);
+    await assert.rejects(() => api.scriptTool(config).execute({ projectId: prepared.projectId, idea: '夜色里的街道' }, exec), {
+      code: 'SCRIPT_OUTPUT_TRUNCATED', message: /截断/,
+    });
   } finally {
     globalThis.fetch = oldFetch;
   }

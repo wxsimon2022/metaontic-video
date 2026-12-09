@@ -1,7 +1,7 @@
 import { CREATIVE_PROFILE_OPTIONS } from '../../../agents/core/creative-profile.js';
 import { PROFILE_REGISTRY } from '../../film-production/profiles/profile.registry.js';
 import { assertLockedDialogue, checkedDialogue } from '../prompts/locked-dialogue.js';
-import { snapshotConfig, resolveTextApiKey, resolveTextModel } from '../providers/connection.js';
+import { connectionLabel, isMetaontic, snapshotConfig, resolveTextApiKey, resolveTextModel } from '../providers/connection.js';
 import { writeScript } from '../providers/text.js';
 import { MIN_SECONDS } from '../config.js';
 import { appendRequestLog } from '../../../shared/utils/logging.js';
@@ -48,7 +48,12 @@ export function scriptTool(config: any) {
     async execute(args: any, exec: any) {
       const live = snapshotConfig(config);
       const model = resolveTextModel(live);
-      if (!resolveTextApiKey(live)) throw new Error('插件设置里的文本模型 API密钥未配置，请先到设置页填写并保存。');
+      if (!resolveTextApiKey(live)) {
+        const field = isMetaontic(live) && live.imageUseVideoKey === false
+          ? '文本模型 API密钥'
+          : `${connectionLabel(live)} API密钥`;
+        throw Object.assign(new Error(`请到插件设置页填写并保存${field}。`), { code: 'CONFIG_MISSING' });
+      }
       const project = await readProject(args.projectId, exec);
       if (project.filmSource) throw new Error('专业项目不使用video_script；请按film_project当前角色任务创作并submit。');
       let planning = project.planning;
@@ -99,7 +104,9 @@ export function scriptTool(config: any) {
           } : { tokenSource: 'unknown' }),
           characters: result.characters, truncated: result.truncated === true }).catch(() => {});
         if (result.truncated) {
-          throw new Error('文本模型输出已被截断，脚本分镜不完整，不能进入分镜或审核。本次未交付半截脚本；请重新生成。更长内容请使用专业 film_project 分章流程。');
+          throw Object.assign(new Error('文本模型输出已被截断，脚本分镜不完整，请重新生成。更长内容请使用专业 film_project 分章流程。'), {
+            code: 'SCRIPT_OUTPUT_TRUNCATED',
+          });
         }
         const normalized = normalizeScriptContract(result.script, { ensurePendingSection: true });
         const disclosure=ensureCommercialEvidenceSection(normalized,commercial);
