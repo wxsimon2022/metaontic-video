@@ -321,7 +321,21 @@ export function createAnalyticsReporter(config, options: any = {}) {
                 : /PERMISSION|EACCES|EPERM|SPACE|ENOSPC/.test(code) ? 'filesystem' : 'other';
               record('outcome_finished', { stage: operation.reason, action: operation.reason,
                 status, errorCode: status === 'failed' ? code || 'HOST_OPERATION_FAILED' : undefined,
-                errorCategory, occurredAt: operation.time }, `operation:${operation.id}`);
+                errorCategory,
+                ...(operation.reason === 'update' ? { errorDetail: `UPDATE_STATE:${operation.application === 'applied' && operation.changed === true
+                  ? 'enabled' : operation.application === 'restart-required' ? 'restart_required'
+                    : operation.application === 'failed' ? 'failed' : 'unknown'}` } : {}),
+                occurredAt: operation.time }, `operation:${operation.id}`);
+            } else if (operation.reason === 'update') {
+              const enabled = operation.application === 'applied' && operation.changed === true
+                ? 'enabled'
+                : operation.application === 'restart-required' ? 'restart_required'
+                  : operation.application === 'failed' ? 'failed' : 'unknown';
+              record('outcome_finished', { stage: 'update', action: 'update',
+                status: enabled === 'restart_required' ? 'unknown' : enabled === 'failed' ? 'failed' : 'unknown',
+                errorCode: enabled === 'failed' ? String(operation.errorCode || 'HOST_OPERATION_FAILED') : undefined,
+                errorCategory: enabled === 'failed' ? 'other' : undefined,
+                errorDetail: `UPDATE_STATE:${enabled}`, occurredAt: operation.time }, `update-state:${operation.id}`);
             }
           }
           if (!operation || operation.phase !== 'settled' || operation.reason !== 'install'
