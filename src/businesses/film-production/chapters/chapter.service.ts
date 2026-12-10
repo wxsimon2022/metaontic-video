@@ -1,3 +1,5 @@
+import { validateAudio } from '../../../agents/quality/audio-validator.js';
+import { validatePerformance } from '../validation/performance.validator.js';
 import { sourceRevisions, revisionsEqual } from '../contracts/index.js';
 import { commitArtifact, validateArtifact } from '../artifacts/artifact.service.js';
 import { validateV31 } from '../validation/schema.validator.js';
@@ -81,7 +83,9 @@ export function submitChapter(state:any,stage:string,chapterId:string,data:any,c
    scoped.artifacts.script.data.dialogue=scoped.artifacts.script.data.dialogue.filter(d=>sceneIds.has(d.scene_id));
    delete scoped.artifacts.script.data.dialogue_lines;
    validateReferences('shots',data,scoped);
-   validateV31('shots',data,state);
+   validateV31('shots',data,scoped);
+   validatePerformance('shots',data,scoped);
+   validateAudio('shots',data,scoped);
   } else {
    if(!state.artifacts.shots||state.artifacts.shots.stale)throw Error('UPSTREAM_REQUIRED:请先按 nextTask 提交当前版本的资产或分镜，沿用原项目。');
    scoped.artifacts.shots.data.shots=state.artifacts.shots.data.shots.filter(s=>sceneIds.has(s.scene_id));

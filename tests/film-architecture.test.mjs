@@ -73,6 +73,18 @@ test('章节预算、连续性、错章与旧版本均阻断',()=>{
  const stale=structuredClone(s);stale.approvals.creative=99;assert.throws(()=>api.submitChapter(stale,'script','1',piece('1'),continuity,stale.revision),/STALE/);
  assert.throws(()=>api.submitChapter(s,'script','1',piece('1'),continuity,0),/REVISION_CONFLICT/);
 });
+test('逐章分镜在返回部分保存前校验表演和声音',()=>{
+ let s=api.defineChapters(state(),[chapter('1'),chapter('2')],1);
+ for(const id of ['1','2'])s=api.submitChapter(s,'script',id,piece(id),continuity,s.revision);
+ s.approvals.script=s.artifacts.script.revision;
+ s.artifacts.assets={revision:s.revision,data:{characters:[{character_id:'c'}],scenes:[{scene_id:'s1'},{scene_id:'s2'}]}};
+ const shot={shot_id:'h1',chapter_id:'1',scene_id:'s1',start_ms:0,end_ms:15000,character_ids:['c']};
+ const submit=fields=>api.submitChapter(s,'shots','1',{shots:[{...shot,...fields}]},continuity,s.revision);
+ assert.throws(()=>submit({performance:{entry:[{character_id:'c',position:'门口'}],exit:[{character_id:'c',position:'桌边'}]}}),/PERFORMANCE_ACTOR_ACTION_REQUIRED:h1:c/);
+ assert.throws(()=>submit({sound_design:{strategy:'external'}}),/AUDIO_EXTERNAL_UNSUPPORTED/);
+ assert.equal(s.chapter_workbench.entries['1'].shots,undefined);
+ assert.equal(submit({sound_design:{strategy:'silent',cues:[]}}).status,'SHOTS_PARTIAL');
+});
 test('局部剧本修改重新渲染，仅替换目标实体并失效批准和下游',()=>{
  let s=api.defineChapters(state(),[chapter('1'),chapter('2')],1);for(const id of ['1','2'])s=api.submitChapter(s,'script',id,piece(id),continuity,s.revision);
  s.approvals.script=s.artifacts.script.revision;s.artifacts.assets={revision:99,data:{},stale:false};
