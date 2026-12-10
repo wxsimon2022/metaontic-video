@@ -10,7 +10,9 @@ export function reviseEntities(state: any, stage: string, replacements: any[], e
   const data=structuredClone(artifact.data);
   const changed=new Set<string>();
   for (const replacement of replacements) {
-    if (!fields[stage].includes(replacement.collection)) throw Error('INVALID_COLLECTION');
+    if (!fields[stage].includes(replacement?.collection)) {
+      throw Error(`INVALID_COLLECTION:${stage} 修订须传 {collection,entity}，collection 可用 ${fields[stage].join('、')}；entity 使用原 ID 并保留未修改字段，从 read 读取完整实体。`);
+    }
     const key=keys[replacement.collection];const id=replacement.entity?.[key];
     const index=data[replacement.collection].findIndex(v=>v[key]===id);
     if (index<0 || changed.has(`${replacement.collection}:${id}`)) throw Error('UNKNOWN_OR_DUPLICATE_ENTITY');

@@ -446,6 +446,9 @@ test('局部提示词改动只复审相关镜头与接缝，结构变化重新�
  const blocking={issue_id:'new',severity:'MAJOR',status:'OPEN',location:'s3',description:'漏对白',evidence:'核对原句',responsible_agent:'prompt-engineer',recheck_criteria:'补原句'};
  const reviewWithIssue=issue=>api.runIndependentReview({},s,{complete:async()=>({script:JSON.stringify({status:'PASS',evidence:'发现问题',issues:[issue]})})});
  assert.equal((await reviewWithIssue(blocking)).delivery_allowed,false);
+ const annotated=await reviewWithIssue({...blocking,location:'s3（14000–15000ms）'});
+ assert.equal(annotated.issues.find(issue=>issue.issue_id==='new').location,'s3');
+ await assert.rejects(reviewWithIssue({...blocking,location:'s3 与 s7'}),/INVALID_LOCAL_REVIEW_EVIDENCE/);
  await assert.rejects(reviewWithIssue({...blocking,location:'s7'}),/INVALID_LOCAL_REVIEW_EVIDENCE/);
  s.artifacts.shots.data.shots[3].start_ms++;
  const rereview=await api.runIndependentReview({},s,{complete:async(c,b,o)=>{
@@ -462,7 +465,7 @@ test('复审已定位的主要问题时未受影响的阻塞项保留，结果�
  s.artifacts.prompts.data.prompts=s.artifacts.shots.data.shots.map(row=>({...row,prompt:'原执行提示词'}));
  const issue=(id,location)=>({issue_id:id,severity:'MAJOR',status:'OPEN',location,description:'台词需要逐字保留',
   evidence:'缺少尾句',responsible_agent:'prompt-engineer',recheck_criteria:'核对最后一句'});
- const touched=issue('i1','shot3'), untouched=issue('i2','shot8');
+ const touched=issue('i1','shot3（144000–147000ms）'), untouched=issue('i2','shot8');
  const fail={...report(s),issues:[touched,untouched],review_status:'REVISE_REQUIRED',delivery_allowed:false,blocking_issue_count:2};
  const first=await api.runIndependentReview({},s,{complete:async()=>({script:JSON.stringify(fail)})});
  s.independent_review_receipt={input_revisions:api.sourceRevisions(s,'review'),report_digest:api.reportDigest(first)};
@@ -474,12 +477,16 @@ test('复审已定位的主要问题时未受影响的阻塞项保留，结果�
   const input=JSON.parse(opts.taskMessages[1].content);
   assert.deepEqual(input.open_issues.map(row=>row.issue_id),['i1']);
   assert.deepEqual(input.previous_review.issues.map(row=>row.issue_id),['i1']);
-  return {script:JSON.stringify({status:'PASS',evidence:'核对尾句',issues:[{...touched,status:'RESOLVED'}]})};
+  return {script:JSON.stringify({status:'PASS',evidence:'核对尾句',issues:[{...touched,location:'shot3（144000–148000ms）',status:'RESOLVED'}]})};
  };
  const result=await api.runIndependentReview({},s,{complete:changes});
  assert.equal(result.review_status,'REVISE_REQUIRED');
  assert.equal(result.delivery_allowed,false);
  assert.deepEqual(result.issues.map(row=>[row.issue_id,row.status]),[['i1','RESOLVED'],['i2','OPEN']]);
+ assert.equal(result.issues[0].location,touched.location);
+ await assert.rejects(api.runIndependentReview({},s,{complete:async()=>({script:JSON.stringify({
+  status:'PASS',evidence:'核对尾句',issues:[{...touched,location:'shot4',status:'RESOLVED'}],
+ })})}),/LOCAL_REVIEW_ISSUE_CONFLICT/);
  await assert.rejects(api.runIndependentReview({},s,{complete:async()=>({script:JSON.stringify({status:'PASS',evidence:'只写总结',issues:[]})})}),/LOCAL_REVIEW_ISSUE_OMITTED/);
 });
 
