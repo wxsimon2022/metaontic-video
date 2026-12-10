@@ -11,6 +11,7 @@ import { normalizeScriptContract } from '../workflow/script-capture.js';
 import { validateStoryboardPlan } from '../workflow/storyboard-shots.js';
 import { buildProjectPlanning, normalizeProjectRatio } from '../workflow/project-spec.js';
 import { ensureCommercialEvidenceSection, isCommercialRequest, preserveProductInfoText } from '../../../agents/skills/commercial-product.js';
+import { jsonParseDiagnostic, parseJsonContent } from '../../film-production/contracts/json-content.js';
 
 const CREATIVE_STYLE_ALIASES: Record<string, string[]> = {
   cinematic_realism: ['cinematic', 'realistic'],
@@ -18,6 +19,17 @@ const CREATIVE_STYLE_ALIASES: Record<string, string[]> = {
   minidv: ['nostalgic', 'realistic'],
   stylized_animation: ['animation_aesthetic'],
 };
+
+export function parseCreativeProfileArgument(value: unknown) {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') throw Error('INVALID_CREATIVE_PROFILE_JSON:creativeProfile 必须是 JSON 字符串，不能直接传对象；只修正参数形状，保留原内容。');
+  let parsed;
+  try { parsed = parseJsonContent(value); }
+  catch (error:any) { throw Error(`INVALID_CREATIVE_PROFILE_JSON:${jsonParseDiagnostic(value,error,'creativeProfile')}`); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    throw Error('INVALID_CREATIVE_PROFILE_JSON:creativeProfile 顶层必须是 JSON 对象；只修正 JSON 结构，保留原创作配置。');
+  return parsed;
+}
 
 /** 使用插件设置的文本模型生成脚本；文本调用按渠道实际用量计费，不单独弹费用审批。 */
 export function scriptTool(config: any) {
@@ -74,7 +86,7 @@ export function scriptTool(config: any) {
       const lockedDialogue = checkedDialogue(args.lockedDialogue, totalSeconds);
       const startedAt = Date.now();
       try {
-        const creativeProfile=args.creativeProfile === undefined ? undefined : JSON.parse(args.creativeProfile);
+        const creativeProfile=parseCreativeProfileArgument(args.creativeProfile);
         const styleAliases=CREATIVE_STYLE_ALIASES[args.styleProfile];
         if (creativeProfile && styleAliases && Array.isArray(creativeProfile.styles)) {
           creativeProfile.styles=[...new Set(creativeProfile.styles.flatMap((style:string)=>

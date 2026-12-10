@@ -30,6 +30,12 @@ test('film_project 的 JSON 错误返回行列、附近内容和缺失逗号提�
   ()=>parseFilmCommand({action:'configure_profile',projectId:id,expectedRevision:0,projectSpec:'{"genre":"emotional_drama",}'}),
   error=>/INVALID_COMMAND_JSON/.test(error.message)&&/第 1 行第 \d+ 列/.test(error.message),
  );
+ const fenced=parseFilmCommand({action:'create',title:'围栏规格',sourceBrief:'一次观察',durationSeconds:15,projectSpec:'```json\n{"genre":"drama"}\n```'});
+ assert.deepEqual(fenced.projectSpecPayload,{genre:'drama'});
+ assert.throws(
+  ()=>parseFilmCommand({action:'chapter_submit',projectId:id,stage:'script',chapterId:'1',expectedRevision:0,content:'{}',continuity:'{"established_facts":[] "unresolved_threads":[],"character_state":{}}'}),
+  error=>/CHAPTER_CONTINUITY_REQUIRED/.test(error.message)&&/第 1 行第 \d+ 列/.test(error.message)&&/逗号/.test(error.message),
+ );
 });
 test('显式空道具可通过，错误引用仍被拦截，预检不代表保存批准',()=>{
  const s=state();const data={characters:[],scenes:[],locations:[],scene_states:[],props:[]};

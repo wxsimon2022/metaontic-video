@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, writeFile, rename, rm } from 'node:fs/promises';
+import { parseJsonContent } from '../contracts/json-content.js';
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
@@ -11,9 +12,15 @@ export function operationUuid(value: unknown) {
   const h = operationDigest(value);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
+export function projectSpecFromArgs(args:any) {
+  if (args?.projectSpecPayload !== undefined) return args.projectSpecPayload;
+  if (!args?.projectSpec) return {};
+  if (typeof args.projectSpec === 'string') return parseJsonContent(args.projectSpec);
+  return args.projectSpec;
+}
 export function creationIdentity(owner: string, args: any) {
   const digest = operationDigest({ title: args.title, brief: args.sourceBrief, duration: args.durationSeconds,
-    projectSpec: args.projectSpec ? JSON.parse(args.projectSpec) : {}, ratio: args.ratio, resolution: args.resolution });
+    projectSpec: projectSpecFromArgs(args), ratio: args.ratio, resolution: args.resolution });
   return { digest, id: operationUuid({ owner, create: args.operationId || digest }) };
 }
 export async function readJson<T>(file: string, fallback: T): Promise<T> {

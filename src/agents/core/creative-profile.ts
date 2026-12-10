@@ -29,21 +29,36 @@ export const CREATIVE_PROFILE_SELECTION_GUIDANCE = 'creative_profile 是全片�
 
 type Selection = Partial<Record<Dimension, string[]>>;
 
+function canonicalDimensionKey(key:string) {
+  return (Object.keys(REGISTRY) as Dimension[]).find(candidate=>candidate.toLowerCase()===key.trim().toLowerCase()) ?? key;
+}
+
+function canonicalOptionId(dimension:Dimension, value:unknown) {
+  if (typeof value !== 'string') return value;
+  const text=value.trim();
+  return Object.keys(REGISTRY[dimension]).find(id=>id.toLowerCase()===text.toLowerCase()) ?? text;
+}
+
 function selections(input: unknown): Selection {
   if (input === undefined || input === null) return {};
   if (typeof input !== 'object' || Array.isArray(input)) throw Error('INVALID_CREATIVE_PROFILE');
   const result: Selection = {};
   const problems: string[] = [];
-  for (const [key, value] of Object.entries(input)) {
-    if (!Object.hasOwn(REGISTRY, key)) throw Error('UNKNOWN_CREATIVE_DIMENSION:' + key);
+  for (const [rawKey, value] of Object.entries(input)) {
+    const key = canonicalDimensionKey(rawKey);
+    if (!Object.hasOwn(REGISTRY, key)) throw Error('UNKNOWN_CREATIVE_DIMENSION:' + rawKey);
     const dimension = key as Dimension;
-    const values = [...new Set(Array.isArray(value) ? value : [value])];
+    const values = [...new Set(Array.isArray(value) ? value : [value])]
+      .map(id=>canonicalOptionId(dimension,id));
     const limit = CREATIVE_PROFILE_LIMITS[dimension];
     const invalid = values.some(id => typeof id !== 'string' || !Object.hasOwn(REGISTRY[dimension], id));
     if (invalid || values.length > limit) {
       const detail = values.length > limit ? `收到 ${values.length} 项，最多选择 ${limit} 项` : '包含未注册 ID 或非法值';
-      problems.push(`${key}：${detail}；可用 ID：${CREATIVE_PROFILE_OPTIONS[dimension].join(', ')}`);
-    } else if (values.length) result[dimension] = values;
+      const hint = dimension === 'genres'
+        ? '；不要把顶层 genre 的 drama/documentary/romance/thriller 直接复制到这里；仅需顶层题材时省略 genres，纪录片细分可用 portrait_documentary、rural_documentary、nature_documentary'
+        : '';
+      problems.push(`${key}：${detail}；可用 ID：${CREATIVE_PROFILE_OPTIONS[dimension].join(', ')}${hint}`);
+    } else if (values.length) result[dimension] = values as string[];
   }
   if (problems.length) throw Error(`INVALID_CREATIVE_SELECTION:${problems.join('；')}。同时修正上述维度，保留已确认的创作要求。`);
   return result;
@@ -69,7 +84,10 @@ export function resolveCreativeProfile(input: unknown, context: {
   const shots = selected.cinematography || [];
   const genres = selected.genres || [];
   const duration = Number(context.durationMs);
-  if (styles.length && context.primaryStyle && styles[0] !== context.primaryStyle)
+  const primaryStyle=typeof context.primaryStyle==='string'
+    ? Object.keys(VISUAL_STYLES).find(id=>id.toLowerCase()===context.primaryStyle!.trim().toLowerCase()) ?? context.primaryStyle
+    : context.primaryStyle;
+  if (styles.length && primaryStyle && styles[0] !== primaryStyle)
     throw Error('CREATIVE_PROFILE_CONFLICT:主视觉风格冲突，style_profile 与 creative_profile.styles 首项必须使用相同的注册 ID；没有共同 ID 时仅提交一处主风格。');
   if (shots.includes('fixed') && shots.some(id => CINEMATOGRAPHY_PROFILES[id].movement))
     throw Error('CREATIVE_PROFILE_CONFLICT:固定机位与移动运镜同时用于同一范围，请明确选其一或分别指定镜头。');
@@ -81,7 +99,7 @@ export function resolveCreativeProfile(input: unknown, context: {
   if (shots.some(id => CINEMATOGRAPHY_PROFILES[id].movement) &&
       context.hardConstraints?.some(value => /^(固定机位|不运镜|禁止运镜)[。！!]?$/u.test(value.trim())))
     throw Error('CREATIVE_PROFILE_CONFLICT:已锁定固定机位，不能使用移动运镜。');
-  const legacyGenre = context.workType && legacyGenres[context.workType];
+  const legacyGenre = context.workType && legacyGenres[String(context.workType).toUpperCase()];
   const richness = duration > 0 && duration <= 10000 ? 'simple' : duration > 60000 ? 'deep' : 'standard';
   return {
     version: CREATIVE_PROFILE_REVISION,

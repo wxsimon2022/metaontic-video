@@ -4,7 +4,7 @@ import { MAX_VIDEO_SECONDS } from '../../../shared/constants/limits.js';
 export const FILM_ACTIONS = ['create', 'read', 'validate', 'submit', 'approve', 'export', 'next', 'compile', 'revise', 'schedule', 'task_result', 'route', 'verify_issue', 'configure_profile', 'diagnose', 'recover_lock', 'chapter_plan', 'chapter_submit', 'review_context', 'independent_review', 'capabilities', 'review_requests', 'retry_review'] as const;
 export type FilmAction = typeof FILM_ACTIONS[number];
 export const READ_ACTIONS: readonly FilmAction[] = ['read', 'next', 'route', 'validate', 'export', 'diagnose', 'review_context', 'capabilities', 'review_requests'];
-interface BaseCommand { action: FilmAction; projectId?: string; expectedRevision?: number; responseMode?: 'compact' | 'full'; stage?: Stage }
+interface BaseCommand { action: FilmAction; projectId?: string; expectedRevision?: number; responseMode?: 'compact' | 'full'; stage?: Stage; projectSpecPayload?: any; continuityPayload?: any }
 export type FilmCommand = BaseCommand & (
   { action: 'create'; title: string; sourceBrief: string; durationSeconds: number; operationId?: string; projectSpec?: string; ratio?: string; resolution?: string } |
   { action: 'submit' | 'validate' | 'revise' | 'chapter_plan' | 'chapter_submit' | 'configure_profile' | 'verify_issue'; content?: string; projectSpec?: string; continuity?: string; payload: any } |
@@ -26,15 +26,19 @@ export function parseFilmCommand(raw: any): FilmCommand & Record<string, any> {
   if (args.action === 'create') {
     if (!Number.isInteger(args.durationSeconds) || args.durationSeconds < 15 || args.durationSeconds > MAX_VIDEO_SECONDS || typeof args.title !== 'string' || !args.title.trim() || typeof args.sourceBrief !== 'string' || !args.sourceBrief.trim()) throw Error(`INVALID_REQUIREMENTS:视频总时长须为15–${MAX_VIDEO_SECONDS}秒整数。`);
     if (args.projectSpec !== undefined) {
+      if (typeof args.projectSpec !== 'string') throw Error('INVALID_PROJECT_SPEC_JSON:projectSpec 必须是 JSON 字符串，不能直接传对象；只修正参数形状，保留原内容。');
       let spec; try { spec = parseJsonContent(args.projectSpec); } catch (error:any) { throw Error(`INVALID_PROJECT_SPEC_JSON:${jsonParseDiagnostic(args.projectSpec,error,'projectSpec')}`); }
       if (!spec || typeof spec !== 'object' || Array.isArray(spec)) throw Error('INVALID_PROJECT_SPEC_JSON');
+      args.projectSpecPayload = spec;
     }
   }
   if (args.action === 'chapter_submit') {
     if (typeof args.chapterId !== 'string' || !args.chapterId.trim()) throw Error('CHAPTER_ID_REQUIRED:chapter_submit必须在工具参数顶层传chapterId，使用当前章节任务chapter.chapter_id。');
+    if (typeof args.continuity !== 'string') throw Error('CHAPTER_CONTINUITY_REQUIRED:chapter_submit必须传continuity JSON字符串，包含established_facts数组、unresolved_threads数组、character_state对象。');
     let continuity;
-    try { continuity = parseJsonContent(args.continuity); } catch { throw Error('CHAPTER_CONTINUITY_REQUIRED:chapter_submit必须传continuity JSON字符串，包含established_facts数组、unresolved_threads数组、character_state对象。'); }
+    try { continuity = parseJsonContent(args.continuity); } catch (error:any) { throw Error(`CHAPTER_CONTINUITY_REQUIRED:${jsonParseDiagnostic(args.continuity,error,'continuity')} continuity必须包含established_facts数组、unresolved_threads数组、character_state对象；只记录已知事实。`); }
     if (!continuity || typeof continuity !== 'object' || Array.isArray(continuity) || !Array.isArray(continuity.established_facts) || !Array.isArray(continuity.unresolved_threads) || !continuity.character_state || typeof continuity.character_state !== 'object' || Array.isArray(continuity.character_state)) throw Error('CHAPTER_CONTINUITY_REQUIRED:continuity必须包含established_facts数组、unresolved_threads数组、character_state对象；只记录已知事实。');
+    args.continuityPayload = continuity;
   }
   if (args.action === 'task_result' && (typeof args.taskKey !== 'string' || !args.taskKey || !['running', 'completed', 'failed'].includes(args.taskStatus))) throw Error('INVALID_TASK_RESULT');
   if (args.action === 'verify_issue' && (typeof args.issueId !== 'string' || !args.issueId)) throw Error('ISSUE_ID_REQUIRED');

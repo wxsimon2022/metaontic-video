@@ -5,10 +5,19 @@ import { PROFILE_REGISTRY as REGISTRY } from './profile.registry.js';
 export const DIMENSION_FIELDS = ['genre','format','purpose','style_profile','tone'] as const;
 /** 创意细分 ID 与专业四维注册表并非同一组选项；仅规范化语义明确、无歧义的旧/跨表写法。 */
 const DIMENSION_ALIASES: Partial<Record<Dimension, Record<string, string>>> = {
- genre: { short_drama: 'drama', emotional_drama: 'drama' },
+ genre: {
+  short_drama: 'drama',
+  emotional_drama: 'drama',
+  portrait_documentary: 'documentary',
+  rural_documentary: 'documentary',
+  nature_documentary: 'documentary',
+ },
 };
 export function canonicalDimensionId(dim: Dimension, id: string) {
- return DIMENSION_ALIASES[dim]?.[id] ?? id;
+ const text=id.trim();
+ const lower=text.toLowerCase();
+ const aliased=DIMENSION_ALIASES[dim]?.[lower] ?? lower;
+ return Object.keys(REGISTRY[dim]).find(candidate=>candidate.toLowerCase()===aliased.toLowerCase()) ?? text;
 }
 /** 在写入项目前规范化已知别名，避免合法意图因两套注册表混用而失败。 */
 export function normalizeDimensionFields(spec: any): any {
@@ -36,7 +45,7 @@ export function resolveDimensions(spec:any={}) {
   if(!Object.hasOwn(REGISTRY[dim],id)) {
    // 历史 genre 是自由文本，保留其元数据，不冒充已解析策略。
    if(dim==='genre'&&!spec.dimension_profile_revision){warnings.push('LEGACY_GENRE_UNRESOLVED');continue;}
-   const hint=dim==='genre'?'；若这是创意细分类型，请放入 creative_profile.genres，顶层 genre 只接受上述四维 ID':'';
+   const hint=dim==='genre'?'；若这是创意细分类型，请放入 creative_profile.genres，顶层 genre 只接受上述四维 ID；纪录片细分 portrait_documentary、rural_documentary、nature_documentary 会自动归一为 documentary':'';
    throw Error(`UNKNOWN_PROFILE_DIMENSION:${dim}:收到无效选项 ${JSON.stringify(rawId)}；可用 ID：${Object.keys(REGISTRY[dim]).join(', ')}${hint}`);
   }
   const selected=REGISTRY[dim][id];
@@ -45,8 +54,10 @@ export function resolveDimensions(spec:any={}) {
  const conflicts:string[]=[];
  const creativeGenres = [spec.creative_profile?.genres].flat();
  const documentary = creativeGenres.some(id => ['portrait_documentary','rural_documentary','nature_documentary','interview'].includes(id));
- const fact=profiles.genre?.id==='documentary'||profiles.format?.id==='interview'||spec.work_type==='DOCUMENTARY'||documentary;
- if(fact&&spec.narrative_mode==='FICTION')conflicts.push('纪录或真实访谈不能将虚构材料标为真实事实；重现请明确标注并选择 MIXED。');
+ const workType=typeof spec.work_type==='string'?spec.work_type.trim().toUpperCase():spec.work_type;
+ const narrativeMode=typeof spec.narrative_mode==='string'?spec.narrative_mode.trim().toUpperCase():spec.narrative_mode;
+ const fact=profiles.genre?.id==='documentary'||profiles.format?.id==='interview'||workType==='DOCUMENTARY'||documentary;
+ if(fact&&narrativeMode==='FICTION')conflicts.push('纪录或真实访谈不能将虚构材料标为真实事实；重现请明确标注并选择 MIXED。');
  if(profiles.style_profile?.id==='stylized_animation'&&fact)warnings.push('动画重现必须标 DRAMATIZATION，不能声称为真实拍摄。');
  return {status:conflicts.length?'PROFILE_CONFLICT':Object.keys(profiles).length?'RESOLVED':'UNSELECTED',revision:'1',profiles,tone:spec.tone||null,visual_style:spec.visual_style||null,warnings,conflicts,fact_provenance_required:fact,available_profiles:availableDimensions()};
 }

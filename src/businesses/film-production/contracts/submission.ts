@@ -1,20 +1,13 @@
 import { normalizeScript } from '../scripts/script.document.js';
 import { validateArtifact } from '../artifacts/artifact.service.js';
 import { STAGE_ARRAYS, ITEM_ARRAYS } from './fields.js';
-import { parseJsonContent } from './json-content.js';
+import { jsonParseDiagnostic, parseJsonContent } from './json-content.js';
 /** 仅检查候选，不写材料、不改变修订或批准，更不补造剧情道具。 */
 export function checkSubmission(state:any,stage:string,content:unknown) {
  const text=typeof content==='string'?content:'';
  let data:any;
  try {data=typeof content==='string'?parseJsonContent(content):content;} catch(error:any) {
-  const match=String(error?.message||'').match(/(?:position|at)\s+(\d+)/i);
-  const position=match?Math.min(Number(match[1]),text.length):text.length;
-  const before=text.slice(0,position);
-  const line=before.split('\n').length;
-  const column=position-(before.lastIndexOf('\n')+1)+1;
-  const excerpt=text.slice(Math.max(0,position-32),Math.min(text.length,position+32)).replace(/[\r\n\t]+/g,' ');
-  const detail=excerpt?` 错误附近：${JSON.stringify(excerpt)}。`:'';
-  return {valid:false,error_code:'INVALID_ARTIFACT_JSON',issues:[{path:'content',message:`材料不是合法 JSON（第 ${line} 行，第 ${column} 列，字符位置 ${position}）。检查该位置附近的括号、逗号、引号或代码围栏；只修正 JSON 结构，保留原有创作内容。${detail}`}],expectedRevision:state.revision};
+  return {valid:false,error_code:'INVALID_ARTIFACT_JSON',issues:[{path:'content',message:jsonParseDiagnostic(text,error,'content')}],expectedRevision:state.revision};
  }
  const arrays=STAGE_ARRAYS[stage]||[];
  if(!data||typeof data!=='object'||Array.isArray(data))return {valid:false,error_code:'INVALID_ARTIFACT',issues:[{path:'content',message:'材料顶层必须是 JSON 对象。'}],expectedRevision:state.revision};

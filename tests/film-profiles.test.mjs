@@ -107,6 +107,10 @@ test('真实工具创建、审批、改类型及重读保存一致，旧批准�
   api.filmDirectorBusiness.apply(runtime);
   let s=await tool.execute({action:'create',title:'河岸观察',sourceBrief:'只看水波',durationSeconds:15,projectSpec:JSON.stringify({work_type:'LIFESTYLE'})},exec);
   const id=s.project_id;const p=api.resolveProfile(s.project_spec);
+  const fenced=await tool.execute({action:'create',title:'围栏规格',sourceBrief:'记录一次观察',durationSeconds:15,projectSpec:'```json\n{"work_type":"documentary","narrative_mode":"observational","genre":"RURAL_DOCUMENTARY"}\n```',operationId:'fenced'},exec);
+  assert.equal(fenced.project_spec.work_type,'DOCUMENTARY');
+  assert.equal(fenced.project_spec.narrative_mode,'OBSERVATIONAL');
+  assert.equal(fenced.project_spec.genre,'documentary');
   const repeated=await tool.execute({action:'create',title:'河岸观察',sourceBrief:'只看水波',durationSeconds:15,projectSpec:JSON.stringify({work_type:'LIFESTYLE'})},exec);
   assert.equal(repeated.project_id,id);assert.equal(repeated.reused,true);
   const another=await tool.execute({action:'create',title:'河岸观察',sourceBrief:'只看水波',durationSeconds:15,projectSpec:JSON.stringify({work_type:'LIFESTYLE'}),operationId:'separate'},exec);
@@ -199,8 +203,21 @@ test('四维冲突、未知配置与修订拒绝，历史自由题材保留但�
  const emotional=api.createProjectSpec('情感短剧','一次关系决定',15000,{genre:'emotional_drama',format:'micro_drama'});
  assert.equal(emotional.genre,'drama');
  assert.equal(api.resolveDimensions({genre:'emotional_drama'}).profiles.genre.id,'drama');
+ assert.equal(api.resolveDimensions({genre:'RURAL_DOCUMENTARY'}).profiles.genre.id,'documentary');
+ const normalized=api.createProjectSpec('观察','河岸记录',15000,{work_type:'documentary',narrative_mode:'observational',genre:'DOCUMENTARY',format:'SHORT_FILM',purpose:'EDUCATION',style_profile:'CINEMATIC',creative_profile:{GENRES:['COMEDY'],STYLES:['CINEMATIC']}});
+ assert.equal(normalized.work_type,'DOCUMENTARY');
+ assert.equal(normalized.narrative_mode,'OBSERVATIONAL');
+ assert.equal(normalized.genre,'documentary');
+ assert.equal(normalized.format,'short_film');
+ assert.equal(normalized.purpose,'education');
+ assert.equal(normalized.style_profile,'cinematic');
+ assert.deepEqual(normalized.creative_profile.genres,['comedy']);
+ assert.deepEqual(normalized.creative_profile.styles,['cinematic']);
+ assert.equal(api.resolveProfile({...normalized,work_type:'documentary'}).id,'DOCUMENTARY');
+ assert.equal(api.profileRevision('documentary'),'1');
  const s=state();s.revision=3;
  assert.equal(api.configureProfile(s,{genre:'emotional_drama'},3).project_spec.genre,'drama');
+ assert.equal(api.configureProfile(s,{work_type:'documentary',narrative_mode:'observational'},3).project_spec.work_type,'DOCUMENTARY');
  const legacy=api.resolveDimensions({genre:'旧自由文本题材'});assert.deepEqual(legacy.profiles,{});assert.ok(legacy.warnings.includes('LEGACY_GENRE_UNRESOLVED'));
 });
 test('增量修改四维保留材料并失效批准，重复配置无操作，允许清除维度',()=>{

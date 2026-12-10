@@ -1,7 +1,7 @@
 import { CREATIVE_PROFILE_OPTIONS, CREATIVE_PROFILE_SELECTION_GUIDANCE } from '../../agents/core/creative-profile.js';
 import { FILM_ACTIONS, READ_ACTIONS, parseFilmCommand } from './contracts/commands.js';
 import { createFilmPresentationGuard } from './approvals/presentation.guard.js';
-import { creationIdentity, readJson, atomicJson, journaledReview, reviewRequestSummary, authorizeReviewRetry, ReviewRequestUncertainError } from './projects/operation.repository.js';
+import { creationIdentity, projectSpecFromArgs, readJson, atomicJson, journaledReview, reviewRequestSummary, authorizeReviewRetry, ReviewRequestUncertainError } from './projects/operation.repository.js';
 import { bindCompiledProject } from './workflows/compile.handler.js';
 import { boundedTask, scopedInputs } from './roles/context.composer.js';
 import { capabilityChannel,readCapabilityObservations } from '../video-generation/providers/capability-observations.js';
@@ -96,7 +96,7 @@ export const filmDirectorBusiness: BusinessModule = {
               return respond(existing, nextTask(existing), args.responseMode || 'compact', { reused: true });
             }
             if (!Number.isInteger(args.durationSeconds) || args.durationSeconds<15 || args.durationSeconds>MAX_VIDEO_SECONDS || !args.title?.trim() || !args.sourceBrief?.trim()) throw Error(`INVALID_REQUIREMENTS:视频总时长须为15–${MAX_VIDEO_SECONDS}秒整数。`);
-            state={creation_digest:creation.digest,script_policy:'canonical_v1',chapter_policy:'chapter_v1',review_policy:'isolated_v1',capability_channel:capabilityChannel(runtime.config),quality_policy:'evidence_v1',schema_version:'3.1.0',project_id:id,title:args.title,source_brief:args.sourceBrief,duration_ms:args.durationSeconds*1000,project_spec:createProjectSpec(args.title,args.sourceBrief,args.durationSeconds*1000,args.projectSpec?JSON.parse(args.projectSpec):{...(args.ratio?{aspect_ratio:args.ratio}:{}),...(args.resolution?{resolution:args.resolution}:{})}),revision:0,status:'REQUIREMENT_ANALYSIS',artifacts:{},approvals:{},decisions:[]};
+            state={creation_digest:creation.digest,script_policy:'canonical_v1',chapter_policy:'chapter_v1',review_policy:'isolated_v1',capability_channel:capabilityChannel(runtime.config),quality_policy:'evidence_v1',schema_version:'3.1.0',project_id:id,title:args.title,source_brief:args.sourceBrief,duration_ms:args.durationSeconds*1000,project_spec:createProjectSpec(args.title,args.sourceBrief,args.durationSeconds*1000,args.projectSpec!==undefined?projectSpecFromArgs(args):{...(args.ratio?{aspect_ratio:args.ratio}:{}),...(args.resolution?{resolution:args.resolution}:{})}),revision:0,status:'REQUIREMENT_ANALYSIS',artifacts:{},approvals:{},decisions:[]};
           } else state=JSON.parse(await readFile(file,'utf8'));
           const originalState=JSON.stringify(state);
           const executionContext=()=>{
@@ -164,7 +164,7 @@ export const filmDirectorBusiness: BusinessModule = {
           }
           if (['revise','schedule','task_result','verify_issue','configure_profile','chapter_plan','chapter_submit','independent_review'].includes(args.action) && state.revision!==args.expectedRevision) throw Error('REVISION_CONFLICT');
           if(args.action==='chapter_plan')state=defineChapters(state,args.payload,args.expectedRevision);
-          if(args.action==='chapter_submit')state=submitChapter(state,args.stage,args.chapterId,args.payload,JSON.parse(args.continuity||'null'),args.expectedRevision);
+          if(args.action==='chapter_submit')state=submitChapter(state,args.stage,args.chapterId,args.payload,args.continuityPayload,args.expectedRevision);
           if(['independent_review','compile'].includes(args.action)&&channelChanged)throw Error('CHANNEL_CHANGED_RECONFIGURE_PROFILE:渠道地址已变化，调用configure_profile确认当前target_model并重新审核资产与分镜');
           if(args.action==='independent_review') {
             const currentTask=taskFor();

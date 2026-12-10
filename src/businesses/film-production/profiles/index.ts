@@ -14,22 +14,37 @@ import type { FilmProfile } from './types.js';
 const REGISTRY: Record<string,FilmProfile> = Object.fromEntries([drama,comedy,lifestyle,documentary,commercial,promotional].map(p=>[p.id,p]));
 export const WORK_TYPES = Object.keys(REGISTRY);
 export const NARRATIVE_MODES = ['FICTION','OBSERVATIONAL','EXPLANATORY','DEMONSTRATION','POETIC','MIXED'];
+const workTypeLookup = new Map(WORK_TYPES.map(id=>[id.toLowerCase(),id]));
+const narrativeModeLookup = new Map(NARRATIVE_MODES.map(id=>[id.toLowerCase(),id]));
+export function canonicalWorkType(value:unknown) {
+ if(typeof value!=='string')return value;
+ const text=value.trim();
+ return workTypeLookup.get(text.toLowerCase())??text;
+}
+export function canonicalNarrativeMode(value:unknown) {
+ if(typeof value!=='string')return value;
+ const text=value.trim();
+ return narrativeModeLookup.get(text.toLowerCase())??text;
+}
 export function availableProfiles() {return Object.values(REGISTRY).map(p=>({work_type:p.id,label:p.label,profile_revision:p.revision,strategy:p.strategy}));}
 export function resolveProfile(spec:any): FilmProfile | null {
   if(!spec?.work_type) return null;
-  if(!Object.hasOwn(REGISTRY,spec.work_type))throw Error('UNKNOWN_WORK_TYPE');
-  const profile=REGISTRY[spec.work_type];
+  const workType=canonicalWorkType(spec.work_type);
+  if(typeof workType!=='string'||!Object.hasOwn(REGISTRY,workType))throw Error(`UNKNOWN_WORK_TYPE:收到无效选项 ${JSON.stringify(spec.work_type)}；可用 ID：${WORK_TYPES.join(', ')}`);
+  const profile=REGISTRY[workType];
   if(spec.profile_revision!==profile.revision)throw Error('UNSUPPORTED_PROFILE_REVISION');
   return structuredClone(profile);
 }
 export function profileRevision(workType:string) {
-  if(!Object.hasOwn(REGISTRY,workType))throw Error('UNKNOWN_WORK_TYPE');
-  return REGISTRY[workType].revision;
+  const id=canonicalWorkType(workType);
+  if(typeof id!=='string'||!Object.hasOwn(REGISTRY,id))throw Error(`UNKNOWN_WORK_TYPE:收到无效选项 ${JSON.stringify(workType)}；可用 ID：${WORK_TYPES.join(', ')}`);
+  return REGISTRY[id].revision;
 }
 /** 普通脚本写作交Markdown；复用同一配置，不冒充专业项目的审批和JSON提交。 */
 const taskSpecificProfiles = `按用户任务选择专业分支：${talkingHead}；动作或舞蹈写支撑脚、重心、发力路径、节拍与停稳，取景保全肢体和参考身份；自由创作按原想法选择结构，不强加上述分支。`;
 function cinematicProfile(workType?: string) {
- return [workType && cinematicGenres[workType], taskSpecificProfiles].filter(Boolean).join('\n');
+ const id=canonicalWorkType(workType);
+ return [typeof id==='string'&&cinematicGenres[id], taskSpecificProfiles].filter(Boolean).join('\n');
 }
 export function writingProfileInstructions(workType?:string) {
   if(!workType)return '作品类型未指定：尊重想法中的内容形式，不默认剧情、强加人物冲突或反转。' + cinematicProfile();

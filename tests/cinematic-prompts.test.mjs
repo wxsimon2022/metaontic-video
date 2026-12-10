@@ -13,7 +13,7 @@ const { outputFiles } = await build({
     export { cinematicRules } from './src/agents/contracts/cinematic-rules.ts';
     export { roleInstructions } from './src/businesses/film-production/roles/index.ts';
     export { scriptPrompt, writeScript } from './src/businesses/video-generation/providers/text.ts';
-    export { scriptTool } from './src/businesses/video-generation/tools/video-script.ts';
+    export { scriptTool, parseCreativeProfileArgument } from './src/businesses/video-generation/tools/video-script.ts';
     export { checkedDialogue, assertLockedDialogue } from './src/businesses/video-generation/prompts/locked-dialogue.ts';
     export { buildGenerationPrompt, buildExtensionPrompt } from './src/businesses/video-generation/prompts/generation.ts';
     export { availableDimensions, hasContentProfile } from './src/businesses/film-production/profiles/profile.resolver.ts';
@@ -131,6 +131,17 @@ test('same video type supports independently selected styles in quick text compo
     assert.ok(prompt.includes('【视觉风格 ' + id + '】'));
   }
   assert.throws(() => api.scriptPrompt({ ...brief, style_profile: 'missing' }), /UNKNOWN_PROFILE_DIMENSION/);
+  const mixedCase = api.scriptPrompt({ ...brief, style_profile: 'CINEMATIC' });
+  assert.ok(mixedCase.includes('【视觉风格 cinematic】'));
+});
+
+test('普通脚本的 creativeProfile JSON 错误返回行列和缺失逗号提示', () => {
+  assert.deepEqual(api.parseCreativeProfileArgument('{"genres":["COMEDY"],"styles":["CINEMATIC"]}'), { genres: ['COMEDY'], styles: ['CINEMATIC'] });
+  assert.throws(
+    () => api.parseCreativeProfileArgument('{"genres":["comedy" "drama"]}'),
+    error => /INVALID_CREATIVE_PROFILE_JSON/.test(error.message) && /第 1 行第 \d+ 列/.test(error.message) && /逗号/.test(error.message),
+  );
+  assert.throws(() => api.parseCreativeProfileArgument('[]'), /INVALID_CREATIVE_PROFILE_JSON.*顶层必须是 JSON 对象/);
 });
 
 test('professional style is an independent dimension and style-only revision retains approvals', () => {

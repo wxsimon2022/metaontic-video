@@ -1,7 +1,14 @@
 import { CREATIVE_PROFILE_REVISION, resolveCreativeProfile } from '../../../agents/core/creative-profile.js';
 import { DIMENSION_FIELDS, assertDimensions, normalizeDimensionFields } from '../profiles/profile.resolver.js';
-import { WORK_TYPES, NARRATIVE_MODES, profileRevision, resolveProfile } from '../profiles/index.js';
+import { WORK_TYPES, NARRATIVE_MODES, canonicalWorkType, canonicalNarrativeMode, profileRevision, resolveProfile } from '../profiles/index.js';
 const FIELDS=['production_strategy','genre','aspect_ratio','resolution','language','visual_style','target_audience','distribution_channel','target_model','work_type','narrative_mode','format','purpose','style_profile','tone'];
+function normalizeEnums(input:any) {
+ if(!input||typeof input!=='object'||Array.isArray(input))return input;
+ const next={...input};
+ if(next.work_type!==undefined)next.work_type=canonicalWorkType(next.work_type);
+ if(next.narrative_mode!==undefined)next.narrative_mode=canonicalNarrativeMode(next.narrative_mode);
+ return next;
+}
 function selectedCreativeProfile(spec: any, durationMs?: number) {
  return resolveCreativeProfile(spec.creative_profile, {
   durationMs, primaryStyle: spec.style_profile, workType: spec.work_type,
@@ -15,14 +22,15 @@ function validateTargetModel(value:any) {
 /** 原始需求永远保留；未指定规格明确为UNKNOWN，不能替用户确认。 */
 export function createProjectSpec(title:string,idea:string,duration:number,input:any={}) {
   if(!input||typeof input!=='object'||Array.isArray(input))throw Error('INVALID_PROJECT_SPEC');
+  input=normalizeEnums(input);
   if(Object.keys(input).some(k=>!FIELDS.includes(k)&&!['hard_constraints','soft_preferences','references','creative_profile'].includes(k)))throw Error('UNKNOWN_PROJECT_SPEC_FIELD');
   for(const key of FIELDS)if(input[key]!==undefined&&(typeof input[key]!=='string'||!input[key].trim()))throw Error(`INVALID_PROJECT_SPEC:${key}`);
   if(input.aspect_ratio && !['16:9','9:16'].includes(input.aspect_ratio))throw Error('INVALID_PROJECT_SPEC:aspect_ratio');
   if(input.resolution && !['480p','720p'].includes(input.resolution))throw Error('INVALID_PROJECT_SPEC:resolution');
   if(input.production_strategy && !['continuous_segments','independent_shots'].includes(input.production_strategy))throw Error('INVALID_PRODUCTION_STRATEGY');
   validateTargetModel(input.target_model);
-  if(input.work_type && !WORK_TYPES.includes(input.work_type))throw Error('UNKNOWN_WORK_TYPE');
-  if(input.narrative_mode && !NARRATIVE_MODES.includes(input.narrative_mode))throw Error('UNKNOWN_NARRATIVE_MODE');
+  if(input.work_type && !WORK_TYPES.includes(input.work_type))throw Error(`UNKNOWN_WORK_TYPE:收到无效选项 ${JSON.stringify(input.work_type)}；可用 ID：${WORK_TYPES.join(', ')}`);
+  if(input.narrative_mode && !NARRATIVE_MODES.includes(input.narrative_mode))throw Error(`UNKNOWN_NARRATIVE_MODE:收到无效选项 ${JSON.stringify(input.narrative_mode)}；可用 ID：${NARRATIVE_MODES.join(', ')}`);
   for(const key of ['hard_constraints','soft_preferences','references'])if(input[key]!==undefined&&(!Array.isArray(input[key])||input[key].some(v=>typeof v!=='string'||!v.trim())))throw Error(`INVALID_PROJECT_SPEC:${key}必须是非空字符串数组，例如[\"保留用户原台词\"]；没有要求时省略或用[]，不能传一段文字或对象。`);
   input=normalizeDimensionFields(input);
   const dimensionSelected=['genre','format','purpose','style_profile'].some(k=>input[k]!==undefined);
@@ -38,11 +46,12 @@ export function configureProfile(state:any,input:any,expected:number) {
   const scope=input?.change_scope;
   if(scope!==undefined&&!['visual_only','story'].includes(scope))throw Error('INVALID_CHANGE_SCOPE');
   if(input && typeof input==='object'&&!Array.isArray(input)) {input={...input};delete input.change_scope;}
+  input=normalizeEnums(input);
   if(scope==='visual_only' && Object.keys(input||{}).some(k=>!['visual_style','style_profile','tone','creative_profile'].includes(k)))throw Error('VISUAL_SCOPE_CONFLICT');
   const allowed=['production_strategy','work_type','narrative_mode','visual_style','target_model','creative_profile',...DIMENSION_FIELDS];
   if(!input||typeof input!=='object'||Array.isArray(input)||!Object.keys(input).length||Object.keys(input).some(k=>!allowed.includes(k)))throw Error('INVALID_PROFILE_SELECTION');
-  if(input.work_type!==undefined&&!WORK_TYPES.includes(input.work_type))throw Error('INVALID_PROFILE_SELECTION');
-  if(input.narrative_mode!==undefined&&!NARRATIVE_MODES.includes(input.narrative_mode))throw Error('UNKNOWN_NARRATIVE_MODE');
+  if(input.work_type!==undefined&&!WORK_TYPES.includes(input.work_type))throw Error(`INVALID_PROFILE_SELECTION:work_type 收到无效选项 ${JSON.stringify(input.work_type)}；可用 ID：${WORK_TYPES.join(', ')}`);
+  if(input.narrative_mode!==undefined&&!NARRATIVE_MODES.includes(input.narrative_mode))throw Error(`UNKNOWN_NARRATIVE_MODE:收到无效选项 ${JSON.stringify(input.narrative_mode)}；可用 ID：${NARRATIVE_MODES.join(', ')}`);
   for(const [key,value] of Object.entries(input))if(key!=='creative_profile'&&!(value===null&&[...DIMENSION_FIELDS,'visual_style','target_model'].includes(key as any))&&(typeof value!=='string'||!value.trim()))throw Error(`INVALID_PROJECT_SPEC:${key}`);
   if(input.production_strategy && !['continuous_segments','independent_shots'].includes(input.production_strategy))throw Error('INVALID_PRODUCTION_STRATEGY');
   validateTargetModel(input.target_model);
