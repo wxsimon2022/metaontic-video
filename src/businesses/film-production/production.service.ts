@@ -121,7 +121,10 @@ export const filmDirectorBusiness: BusinessModule = {
                 tool_arguments:{action:'prepare',projectId:production.videoProjectId},
                 instructions:'制作计划已经绑定。使用 video_project prepare 确认角色图路线；尚未取得明确答复时保留待确认，费用确认前不可提交视频。'};
             }
-            return boundedTask({...task,...(task.model_profile?{model_profile:currentCapabilities()}:{}),execution_plan:executionContext(),channel_changed:channelChanged});
+            const submissionArgs=task.action==='submit'?{
+              action:'submit',projectId:state.project_id,stage:task.stage,expectedRevision:state.revision,responseMode:'compact',
+            }:undefined;
+            return boundedTask({...task,...(submissionArgs?{tool_arguments:submissionArgs}:{}),...(task.model_profile?{model_profile:currentCapabilities()}:{}),execution_plan:executionContext(),channel_changed:channelChanged});
           };
 
           if(args.action==='capabilities')return currentCapabilities();

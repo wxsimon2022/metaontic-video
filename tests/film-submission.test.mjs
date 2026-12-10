@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
-const result=await build({stdin:{contents:"export * from './src/businesses/film-production/contracts/submission.ts'; export * from './src/businesses/film-production/contracts/commands.ts'; export * from './src/businesses/film-production/validation/continuity.validator.ts';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node'});
-const {checkSubmission,parseFilmCommand,validateReferences}=await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+const result=await build({stdin:{contents:"export * from './src/businesses/film-production/contracts/submission.ts'; export * from './src/businesses/film-production/scripts/script.document.ts'; export * from './src/businesses/film-production/contracts/commands.ts'; export * from './src/businesses/film-production/validation/continuity.validator.ts';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'node'});
+const {checkSubmission,parseFilmCommand,validateReferences,normalizeScript}=await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 const state=()=>({revision:5,schema_version:'3.1.0',duration_ms:15000,artifacts:{script:{data:{characters:[],scenes:[],dialogue:[]}}},approvals:{script:2}});
 test('多余字符与缺失资产数组在预检集中返回，不改变状态或猜测道具',()=>{
  const s=state(),before=structuredClone(s);
@@ -81,4 +81,24 @@ test('已批准的画外旁白可用于同场无人镜头，跨场和未登记�
  assert.throws(()=>validateReferences('shots',{shots:[{...shot,scene_id:'s2'}]},s),/sh01.*s2.*line.*s1/);
  speaker.role='LEAD';
  assert.throws(()=>validateReferences('shots',{shots:[shot]},s),/sh01.*line.*speaker/);
+});
+
+test('镜头省略章节和地点时沿用场次及状态，明确填写的冲突值仍由校验拦截',()=>{
+ const project=state();
+ project.artifacts.script.data.scenes=[{scene_id:'SC1',chapter_id:'CH1'}];
+ project.artifacts.assets={data:{characters:[],scenes:[{scene_id:'SC1',location_id:'LOC1',scene_state_id:'SS1'}],
+  locations:[{location_id:'LOC1'}],scene_states:[{scene_id:'SC1',scene_state_id:'SS1',location_id:'LOC1'}],props:[]}};
+ const shot={shot_id:'S1',scene_id:'SC1',scene_state_id:'SS1',start_ms:0,end_ms:15000,
+  narrative_purpose:'铺垫',character_ids:[],prop_ids:[],costume_ids:[],dialogue_refs:[]};
+ const input={shots:[shot]};
+ const normalized=normalizeScript(project,'shots',input);
+ assert.deepEqual(normalized.shots[0],{...shot,chapter_id:'CH1',location_id:'LOC1',duration_ms:15000});
+ assert.equal(shot.chapter_id,undefined);
+ assert.equal(checkSubmission(project,'shots',input).valid,true);
+ assert.match(checkSubmission(project,'shots',{shots:[{...shot,chapter_id:'wrong'}]}).issues[0].message,/SHOT_CHAPTER_MISMATCH/);
+});
+
+test('提示词提交遗漏材料时，错误指向顶层 artifact 和下一步参数',()=>{
+ assert.throws(()=>parseFilmCommand({action:'submit',stage:'prompts',projectId:'123e4567-e89b-12d3-a456-426614174000',expectedRevision:13}),
+  /JSON_CONTENT_REQUIRED:submit\(prompts\).*nextTask.tool_arguments.*artifact/);
 });

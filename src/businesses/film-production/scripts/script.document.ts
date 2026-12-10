@@ -27,8 +27,20 @@ export function renderScript(data:ScriptData,title='影视剧本') {
 
 export function normalizeScript(state:any,stage:string,value:any) {
  if(state.schema_version==='3.1.0'&&stage==='shots'&&Array.isArray(value?.shots)) {
-  const shots=value.shots.map((shot:any)=>shot?.duration_ms===undefined&&Number.isSafeInteger(shot?.start_ms)&&Number.isSafeInteger(shot?.end_ms)&&shot.end_ms>shot.start_ms
-   ? {...shot,duration_ms:shot.end_ms-shot.start_ms} : shot);
+  const scenes=new Map<string,any>((state.artifacts.script?.data?.scenes||[]).map(scene=>[scene.scene_id,scene]));
+  const states=new Map<string,any>((state.artifacts.assets?.data?.scene_states||[]).map(entry=>[entry.scene_state_id,entry]));
+  const shots=value.shots.map((shot:any)=>{
+   if(!shot||typeof shot!=='object'||Array.isArray(shot))return shot;
+   const scene=scenes.get(shot.scene_id);
+   const locationState=states.get(shot.scene_state_id);
+   const locationMatches=locationState&&(locationState.scene_id===undefined||locationState.scene_id===shot.scene_id);
+   return {...shot,
+    ...(shot.chapter_id===undefined&&typeof scene?.chapter_id==='string'?{chapter_id:scene.chapter_id}:{}),
+    ...(shot.location_id===undefined&&locationMatches&&typeof locationState.location_id==='string'?{location_id:locationState.location_id}:{}),
+    ...(shot.duration_ms===undefined&&Number.isSafeInteger(shot.start_ms)&&Number.isSafeInteger(shot.end_ms)&&shot.end_ms>shot.start_ms
+     ? {duration_ms:shot.end_ms-shot.start_ms}:{}),
+   };
+  });
   return {...value,shots};
  }
  if(state.schema_version==='3.1.0'&&stage==='prompts'&&Array.isArray(value?.prompts)) {
