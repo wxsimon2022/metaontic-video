@@ -14,6 +14,7 @@ import { channelCapabilities } from '../video-generation/providers/capabilities.
 import { withFilmDiagnostics } from './validation/budget.validator.js';
 import { availableDimensions, hasContentProfile } from './profiles/profile.resolver.js';
 import { approvalPreview, approvalPage } from './approvals/approval.presenter.js';
+import { parseJsonContent } from './contracts/json-content.js';
 import { checkSubmission } from './contracts/submission.js';
 import { deriveCreativeInteraction, projectResponse } from './production.responses.js';
 import { resolveModel } from '../video-generation/providers/connection.js';
@@ -151,7 +152,18 @@ export const filmDirectorBusiness: BusinessModule = {
           }
           if (args.action === 'validate') {
             if(!STAGES.includes(args.stage))throw Error('INVALID_STAGE');
-            return checkSubmission(state,args.stage,args.artifact ?? args.content);
+            const checked=checkSubmission(state,args.stage,args.artifact ?? args.content);
+            if(checked.valid&&args.stage==='shots'&&state.schema_version==='3.1.0') {
+              const execution=executionContext();
+              if(execution.strategy==='continuous_segments') {
+                const candidate=args.artifact ?? parseJsonContent(args.content);
+                try {assertShotSegmentBoundaries(candidate.shots,execution.segments);}
+                catch(error) {
+                  return {valid:false,error_code:'SHOT_SPLIT_REQUIRES_STORYBOARD_REVISION',issues:[{path:'shots',message:String(error.message)}],expectedRevision:state.revision};
+                }
+              }
+            }
+            return checked;
           }
           if (args.action === 'next') {
             const task=taskFor();
@@ -215,9 +227,11 @@ export const filmDirectorBusiness: BusinessModule = {
             const currentTask=taskFor();
             if(currentTask.action!=='compile')return respond(state,currentTask,args.responseMode||'compact',{blocked_action:'compile',message:'项目材料尚未达到编译条件；请按返回的 nextTask 完成待审核或待复核事项后再编译。'});
             if(state.project_spec?.target_model && state.project_spec.target_model!=='generic' && state.project_spec.target_model!==resolveModel(runtime.config)) throw Error('PROJECT_SPEC_MISMATCH:target_model。项目模型与当前制作配置不同；先 read 查看 execution_plan.model_name，再用 configure_profile 的 projectSpec.target_model 更新项目并重审模型相关材料；若要改实际调用模型，请到插件设置。不要填写占位文字或直接修改项目文件。');
-            const plan=compileProduction(state,estimatePlan(runtime.config,'video_generate',{duration:state.duration_ms/1000}),args.ratio,args.resolution,currentCapabilities());
+            const ratio=args.ratio ?? state.project_spec?.aspect_ratio;
+            const resolution=args.resolution ?? state.project_spec?.resolution;
+            const plan=compileProduction(state,estimatePlan(runtime.config,'video_generate',{duration:state.duration_ms/1000}),ratio,resolution,currentCapabilities());
             if(state.production?.source_revision===state.revision && state.production.model_name && state.production.model_name!==resolveModel(runtime.config))throw Error('MODEL_CHANGED_RECOMPILE:请configure_profile明确当前target_model并重审模型相关材料。');
-            if (!state.production || state.production.source_revision!==state.revision || state.production.ratio!==args.ratio || state.production.resolution!==args.resolution || !state.production.plan_digest) {
+            if (!state.production || state.production.source_revision!==state.revision || state.production.ratio!==ratio || state.production.resolution!==resolution || !state.production.plan_digest) {
               state.production=await bindCompiledProject(state,plan,exec,file,resolveModel(runtime.config));
             }
           }

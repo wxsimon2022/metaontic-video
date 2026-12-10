@@ -111,7 +111,7 @@ function checkShot(shot: any, script: any, assets: any, previous?: any) {
     const after = exit.find(actor => actor.character_id === before.character_id);
     if (after && differs(before, after, ['position', 'posture', 'gaze', 'gaze_target_id']) &&
         !beats.some(beat => beat.actor_id === before.character_id))
-      throw Error('PERFORMANCE_ACTOR_ACTION_REQUIRED:' + id + ':' + before.character_id);
+      throw Error(`PERFORMANCE_ACTOR_ACTION_REQUIRED:${id}:${before.character_id}。进出镜状态发生变化时，把对应动作写入 performance.beats，填写 actor_id=${before.character_id}、镜头内相对 start_ms/end_ms 和 action；写在 entry/exit 的 action 不计入。情绪变化还需填写 performance.emotion_trigger。`);
     if (before.costume_id && after?.costume_id && before.costume_id !== after.costume_id && !current.costume_change_reason)
       throw Error('PERFORMANCE_COSTUME_CHANGE_REQUIRED:' + id + ':' + before.character_id);
     if (before.emotion && after?.emotion && before.emotion !== after.emotion &&

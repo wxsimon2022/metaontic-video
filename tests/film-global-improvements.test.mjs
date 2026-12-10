@@ -136,7 +136,7 @@ test('new professional project completes approved evidence chain and persists co
  const runtime={config:{model,connectionMode:'metaontic',metaonticApiKey:'mock-only',baseUrl:'https://review.invalid'},tools:{register(_,t){tool=t;}},ctx:{on(_event,listener){observe=listener;},get(){return {ask:async()=>{asked();await new Promise(r=>unlock=r);return {answers:[{id:'film_approval',selected:['批准本版']}]};}};}}};
  const exec={agent:{session:{id:'global-project'}}};api.filmDirectorBusiness.apply(runtime);
  try {
-  let state=await tool.execute({action:'create',title:'递杯',sourceBrief:'两个地点的一次关照',durationSeconds:15,projectSpec:JSON.stringify({genre:'drama',target_model:model,production_strategy:'independent_shots'})},exec);
+  let state=await tool.execute({action:'create',title:'递杯',sourceBrief:'两个地点的一次关照',durationSeconds:15,projectSpec:JSON.stringify({genre:'drama',target_model:model,production_strategy:'independent_shots',aspect_ratio:'16:9',resolution:'480p'})},exec);
   const projectId=state.project_id;
   const submit=async(stage,data)=>{state=await tool.execute({action:'submit',projectId,expectedRevision:state.revision,stage,content:JSON.stringify(data)},exec);};
   await submit('creative',{theme:'关照',logline:'递杯再接受',structure:[{section_id:'s',purpose:'递杯表达关照',visual_evidence:['杯子被接受'],duration_ms:15000}],must_preserve:[],assumptions:[]});
@@ -173,7 +173,7 @@ test('new professional project completes approved evidence chain and persists co
   state=await tool.execute({action:'independent_review',projectId,expectedRevision:state.revision},exec);
   assert.equal(reviewCalls,2);
 
-  state=await tool.execute({action:'compile',projectId,expectedRevision:state.revision,ratio:'16:9',resolution:'480p'},exec);
+  state=await tool.execute({action:'compile',projectId,expectedRevision:state.revision},exec);
   assert.equal(state.production.strategy,'independent_shots');
   assert.equal(state.nextTask.action,'prepare_production');
   assert.equal(state.nextTask.videoProjectId,state.production.videoProjectId);

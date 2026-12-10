@@ -62,7 +62,9 @@ export function parseFilmCommand(raw: any): FilmCommand & Record<string, any> {
   const jsonField = args.action === 'configure_profile' ? 'projectSpec'
     : ['submit', 'revise', 'chapter_plan', 'chapter_submit', 'verify_issue'].includes(args.action) ? 'content' : null;
   if (jsonField) {
-    if (typeof args[jsonField] !== 'string') throw Error('JSON_CONTENT_REQUIRED');
+    if (typeof args[jsonField] !== 'string') {
+      throw Error(`JSON_CONTENT_REQUIRED:${args.action} 必须在工具参数顶层传 ${jsonField} JSON 字符串。${jsonField==='projectSpec'?'项目规格写入 projectSpec，使用当前项目与修订。':''}`);
+    }
     try { args.payload = parseJsonContent(args[jsonField]); } catch (error:any) {
       const code=args.action==='submit'?'INVALID_ARTIFACT_JSON':'INVALID_COMMAND_JSON';
       throw Error(`${code}:${jsonParseDiagnostic(args[jsonField],error,`${args.action} 的 ${jsonField}`)}`);

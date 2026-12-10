@@ -119,3 +119,18 @@ test('a local quote edit preserves the other line and marks only its shot for do
   assert.equal(result.approvals.creative,1);
   assert.equal(result.approvals.script,undefined);
 });
+
+test('actor transition points to a timed beat when action was placed on the exit state', () => {
+  const shot = {
+    shot_id: 'SH08', start_ms: 0, end_ms: 4000, character_ids: ['C1'],
+    performance: {
+      entry: [{character_id: 'C1', position: '厨房口'}],
+      exit: [{character_id: 'C1', position: '桌边', action: '走到桌边坐下'}],
+    },
+  };
+  const state = {artifacts: {}};
+  assert.throws(() => api.validatePerformance('shots', {shots: [shot]}, state),
+    /PERFORMANCE_ACTOR_ACTION_REQUIRED:SH08:C1.*performance\.beats.*actor_id=C1/);
+  shot.performance.beats = [{actor_id: 'C1', start_ms: 0, end_ms: 3500, action: '走到桌边坐下'}];
+  api.validatePerformance('shots', {shots: [shot]}, state);
+});
