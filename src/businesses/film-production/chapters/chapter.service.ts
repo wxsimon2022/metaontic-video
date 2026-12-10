@@ -5,7 +5,7 @@ import { commitArtifact, validateArtifact } from '../artifacts/artifact.service.
 import { validateV31 } from '../validation/schema.validator.js';
 import { validateReferences } from '../validation/continuity.validator.js';
 import { validateTimeline } from '../validation/timeline.validator.js';
-import { renderScript } from '../scripts/script.document.js';
+import { normalizeScript, renderScript } from '../scripts/script.document.js';
 import { promptMetrics } from '../roles/context.composer.js';
 const STAGES=['script','shots','prompts'];
 export function defineChapters(state:any,plan:any[],expected:number) {
@@ -69,6 +69,7 @@ export function submitChapter(state:any,stage:string,chapterId:string,data:any,c
  if(stage==='script'&&state.artifacts.script&&!state.artifacts.script.stale)throw Error('CHAPTER_REQUIRES_SCRIPT_REVISION');
  if(!continuity||typeof continuity!=='object'||Array.isArray(continuity)||!Array.isArray(continuity.established_facts)||!Array.isArray(continuity.unresolved_threads)||!continuity.character_state||typeof continuity.character_state!=='object'||Array.isArray(continuity.character_state))throw Error('CHAPTER_CONTINUITY_REQUIRED');
  const scoped=structuredClone(state);scoped.duration_ms=chapter.duration_ms;
+ if(stage==='shots'||stage==='prompts')data=normalizeScript(state,stage,data);
  if(stage==='script') {
   data={...data,chapters:[{chapter_id:chapter.chapter_id,title:chapter.title,duration_ms:chapter.duration_ms,scene_ids:(data.scenes||[]).map(s=>s.scene_id)}]};
   if(!Array.isArray(data.scenes)||data.scenes.some(s=>s.chapter_id!==chapterId))throw Error('CHAPTER_SCENE_MISMATCH');

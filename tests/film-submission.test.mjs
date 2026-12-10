@@ -102,3 +102,16 @@ test('提示词提交遗漏材料时，错误指向顶层 artifact 和下一步�
  assert.throws(()=>parseFilmCommand({action:'submit',stage:'prompts',projectId:'123e4567-e89b-12d3-a456-426614174000',expectedRevision:13}),
   /JSON_CONTENT_REQUIRED:submit\(prompts\).*nextTask.tool_arguments.*artifact/);
 });
+
+test('提示词复用当前镜头的地点、状态和时长，保留手填冲突及失效稿校验',()=>{
+ const project=state();
+ project.artifacts.shots={data:{shots:[{shot_id:'S1',location_id:'LOC1',scene_state_id:'SS1',duration_ms:15000}]}};
+ const prompt={shot_id:'S1',generation_mode:'text_to_video',dialogue_refs:[],prompt:'暮色中的河岸'};
+ const input={prompts:[prompt]};
+ const normalized=normalizeScript(project,'prompts',input);
+ assert.deepEqual(normalized.prompts[0],{...prompt,location_id:'LOC1',scene_state_id:'SS1',duration_ms:15000});
+ assert.equal(prompt.location_id,undefined);
+ assert.equal(normalizeScript(project,'prompts',{prompts:[{...prompt,location_id:'wrong'}]}).prompts[0].location_id,'wrong');
+ project.artifacts.shots.stale=true;
+ assert.equal(normalizeScript(project,'prompts',input),input);
+});

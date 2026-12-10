@@ -27,8 +27,8 @@ export function renderScript(data:ScriptData,title='影视剧本') {
 
 export function normalizeScript(state:any,stage:string,value:any) {
  if(state.schema_version==='3.1.0'&&stage==='shots'&&Array.isArray(value?.shots)) {
-  const scenes=new Map<string,any>((state.artifacts.script?.data?.scenes||[]).map(scene=>[scene.scene_id,scene]));
-  const states=new Map<string,any>((state.artifacts.assets?.data?.scene_states||[]).map(entry=>[entry.scene_state_id,entry]));
+  const scenes=new Map<string,any>((state.artifacts.script?.data?.scenes||[]).map((scene:{scene_id:string;chapter_id?:string})=>[scene.scene_id,scene]));
+  const states=new Map<string,any>((state.artifacts.assets?.data?.scene_states||[]).map((entry:{scene_state_id:string;scene_id?:string;location_id?:string})=>[entry.scene_state_id,entry]));
   const shots=value.shots.map((shot:any)=>{
    if(!shot||typeof shot!=='object'||Array.isArray(shot))return shot;
    const scene=scenes.get(shot.scene_id);
@@ -44,9 +44,20 @@ export function normalizeScript(state:any,stage:string,value:any) {
   return {...value,shots};
  }
  if(state.schema_version==='3.1.0'&&stage==='prompts'&&Array.isArray(value?.prompts)) {
-  const shots=new Map<string,{duration_ms:number}>((state.artifacts?.shots?.data?.shots||[]).map((shot:any)=>[shot.shot_id,{duration_ms:shot.duration_ms}]));
-  const prompts=value.prompts.map((prompt:any)=>{const duration=shots.get(prompt?.shot_id)?.duration_ms;return prompt?.duration_ms===undefined&&Number.isSafeInteger(duration)
-   ? {...prompt,duration_ms:duration} : prompt;});
+  const approvedShots=state.artifacts?.shots;
+  if(!approvedShots||approvedShots.stale)return value;
+  const shots=new Map<string,{duration_ms:number;location_id?:string;scene_state_id?:string}>(
+   (approvedShots.data?.shots||[]).map((shot:any)=>[shot.shot_id,shot]));
+  const prompts=value.prompts.map((prompt:any)=>{
+   if(!prompt||typeof prompt!=='object'||Array.isArray(prompt))return prompt;
+   const shot=shots.get(prompt.shot_id);
+   if(!shot)return prompt;
+   return {...prompt,
+    ...(prompt.duration_ms===undefined&&Number.isSafeInteger(shot.duration_ms)?{duration_ms:shot.duration_ms}:{}),
+    ...(prompt.location_id===undefined&&typeof shot.location_id==='string'?{location_id:shot.location_id}:{}),
+    ...(prompt.scene_state_id===undefined&&typeof shot.scene_state_id==='string'?{scene_state_id:shot.scene_state_id}:{}),
+   };
+  });
   return {...value,prompts};
  }
  if(stage!=='script'||state.script_policy!=='canonical_v1')return value;

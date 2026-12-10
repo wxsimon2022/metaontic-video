@@ -1,3 +1,4 @@
+import { normalizeScript } from './scripts/script.document.js';
 import { CREATIVE_PROFILE_OPTIONS, CREATIVE_PROFILE_SELECTION_GUIDANCE } from '../../agents/core/creative-profile.js';
 import { FILM_ACTIONS, READ_ACTIONS, parseFilmCommand } from './contracts/commands.js';
 import { createFilmPresentationGuard } from './approvals/presentation.guard.js';
@@ -121,8 +122,9 @@ export const filmDirectorBusiness: BusinessModule = {
                 tool_arguments:{action:'prepare',projectId:production.videoProjectId},
                 instructions:'制作计划已经绑定。使用 video_project prepare 确认角色图路线；尚未取得明确答复时保留待确认，费用确认前不可提交视频。'};
             }
-            const submissionArgs=task.action==='submit'?{
-              action:'submit',projectId:state.project_id,stage:task.stage,expectedRevision:state.revision,responseMode:'compact',
+            const submissionArgs=['submit','chapter_submit'].includes(task.action)?{
+              action:task.action,projectId:state.project_id,stage:task.stage,expectedRevision:state.revision,responseMode:'compact',
+              ...(task.action==='chapter_submit'?{chapterId:task.chapter.chapter_id}:{}),
             }:undefined;
             return boundedTask({...task,...(submissionArgs?{tool_arguments:submissionArgs}:{}),...(task.model_profile?{model_profile:currentCapabilities()}:{}),execution_plan:executionContext(),channel_changed:channelChanged});
           };
@@ -164,7 +166,7 @@ export const filmDirectorBusiness: BusinessModule = {
             if(checked.valid&&args.stage==='shots'&&state.schema_version==='3.1.0') {
               const execution=executionContext();
               if(execution.strategy==='continuous_segments') {
-                const candidate=args.artifact ?? parseJsonContent(args.content);
+                const candidate=normalizeScript(state,args.stage,args.artifact ?? parseJsonContent(args.content));
                 try {assertContinuousShotPlan(candidate.shots,execution.segments);}
                 catch(error) {
                   const message=String(error.message);
@@ -260,7 +262,7 @@ export const filmDirectorBusiness: BusinessModule = {
             const execution = executionContext();
             if (execution.strategy === 'continuous_segments') {
               const saved=state.artifacts.shots;
-              const shots=args.action==='chapter_submit' && saved?.revision!==state.revision ? args.payload.shots : saved.data.shots;
+              const shots=args.action==='chapter_submit' && saved?.revision!==state.revision ? state.chapter_workbench.entries[args.chapterId].shots.data.shots : saved.data.shots;
               assertContinuousShotPlan(shots,execution.segments);
             }
           }
