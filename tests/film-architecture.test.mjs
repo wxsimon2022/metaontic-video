@@ -57,6 +57,28 @@ test('统一创作上下文按阶段依赖裁剪，并以确定性规则选择�
  assert.equal(api.resolveCreativeMode({durationMs:15000,characters:1,scenes:1,locations:1}).mode,'QUICK');
  assert.equal(api.resolveCreativeMode({durationMs:90000,characters:2}).mode,'PROFESSIONAL');
 });
+test('220 秒分镜任务保留结构化剧本和分段线索，避免重复正文挤占上下文',()=>{
+ const project=ready();project.duration_ms=220000;
+ const script=project.artifacts.script.data;
+ script.document_source='structured_script_v1';
+ script.screenplay='重复投影'.repeat(23000);
+ const inputs=api.buildStageContext(project,'shots','storyboard').inputs;
+ assert.deepEqual(inputs.script.data.scenes,script.scenes);
+ assert.deepEqual(inputs.script.data.dialogue,script.dialogue);
+ assert.equal(inputs.script.data.screenplay,undefined);
+ assert.ok(script.screenplay.length>80000);
+ const execution_plan={segments:[{end_ms:15000},{end_ms:220000}]};
+ const submission_contract=api.submissionContract('shots');
+ const blocked=api.boundedTask({
+  stage:'shots',expectedRevision:8,execution_plan,submission_contract,inputs:project.artifacts,
+ });
+ assert.equal(blocked.action,'scope_required');
+ assert.equal(blocked.inputs,undefined);
+ assert.deepEqual(blocked.execution_plan,execution_plan);
+ assert.deepEqual(blocked.submission_contract,submission_contract);
+ script.document_source='legacy';
+ assert.equal(api.buildStageContext(project,'shots','storyboard').inputs.script.data.screenplay,script.screenplay);
+});
 test('逐章保存不冒充整片完成，恢复指向未写章，汇总后才允许剧本审批',()=>{
  let s=api.defineChapters(state(),[chapter('1'),chapter('2')],1);
  s=api.submitChapter(s,'script','1',piece('1'),continuity,s.revision);

@@ -49,6 +49,7 @@ export function boundedTask(task: any, budget = CONTEXT_CHARACTER_BUDGET) {
    { count: value.length, sample_ids: value.slice(0, 20).map(item => item?.shot_id || item?.scene_id || item?.chapter_id || item?.character_id || item?.prop_id || item?.location_id).filter(Boolean) }]))]));
  return { action: 'scope_required', status: 'blocked', stage: task.stage, project_id: task.project_id,
   expectedRevision: task.expectedRevision, input_revisions: task.input_revisions,
+  submission_contract: task.submission_contract, execution_plan: task.execution_plan,
   context_metrics: { ...promptMetrics(task.instructions || '', task.inputs || {}), budget_status: 'CHAPTER_OR_SCOPE_REQUIRED', actual_characters: serialized.length, budget_characters: budget },
   available_entities: entities, reason: '当前任务材料超过上下文预算，未发送完整输入，也未截断创作内容。',
   next_action: task.stage === 'script' ? '沿原项目使用chapter_plan/chapter_submit分章保存；单章仍超限时细化章节。'
@@ -61,6 +62,9 @@ export function assertReviewBudget(instructions: string, input: unknown, budget 
 export function scopedInputs(state:any,stage:string,role:string,entityIds:string[]=[]) {
  const deps={creative:[],script:['creative'],assets:['script'],shots:['script','assets'],prompts:['script','assets','shots'],review:['creative','script','assets','shots','prompts']}[stage]||[];
  const inputs:any=Object.fromEntries([...new Set([...deps,stage])].filter(s=>state.artifacts[s]).map(s=>[s,structuredClone(state.artifacts[s])]));
+ // Canonical screenplay is a rendering of the scenes and dialogue already in this snapshot.
+ const scriptData=inputs.script?.data;
+ if(scriptData?.document_source==='structured_script_v1'&&state.script_policy==='canonical_v1')delete scriptData.screenplay;
  if(!entityIds.length)return inputs;
  const shots=state.artifacts.shots?.data.shots||[];
  const selected=shots.filter(s=>entityIds.includes(s.shot_id)||entityIds.includes(s.scene_id)||s.character_ids?.some(id=>entityIds.includes(id))||s.prop_ids?.some(id=>entityIds.includes(id)));

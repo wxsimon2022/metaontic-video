@@ -143,7 +143,11 @@ export const filmDirectorBusiness: BusinessModule = {
             if(args.stage) {
               if(!STAGES.includes(args.stage))throw Error('INVALID_STAGE');
               presentation.remember(exec?.agent?.session,state);
-              if(args.entityIds?.length) return boundedTask({action:'read',project_id:id,stage:args.stage,revision:state.revision,expectedRevision:state.revision,complete:false,inputs:scopedInputs(state,args.stage,'director',args.entityIds)});
+              if(args.entityIds?.length) return boundedTask({
+                action:'read',project_id:id,stage:args.stage,revision:state.revision,expectedRevision:state.revision,complete:false,
+                ...(['shots','prompts'].includes(args.stage)?{execution_plan:executionContext()}:{}),
+                inputs:scopedInputs(state,args.stage,'director',args.entityIds),
+              });
               const material=approvalPage(args.stage,state.artifacts[args.stage],args.materialPart || 1);
               const result={project_id:id,revision:state.revision,status:state.status,stage:args.stage,artifact:state.artifacts[args.stage]||null,...material,approvals:state.approvals};
               return JSON.stringify(result).length<=80000 ? result : {...boundedTask({action:'read',stage:args.stage,project_id:id,expectedRevision:state.revision,inputs:{[args.stage]:state.artifacts[args.stage]}}),...material};
