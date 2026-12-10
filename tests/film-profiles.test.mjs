@@ -196,6 +196,11 @@ test('四维冲突、未知配置与修订拒绝，历史自由题材保留但�
  assert.throws(()=>api.createProjectSpec('x','y',15000,{format:'unknown'}),/UNKNOWN_PROFILE_DIMENSION/);
  assert.throws(()=>api.resolveDimensions({genre:'comedy',dimension_profile_revision:'99'}),/PROFILE_REVISION/);
  assert.throws(()=>api.createProjectSpec('x','y',15000,{purpose:'__proto__'}),/UNKNOWN_PROFILE_DIMENSION/);
+ const emotional=api.createProjectSpec('情感短剧','一次关系决定',15000,{genre:'emotional_drama',format:'micro_drama'});
+ assert.equal(emotional.genre,'drama');
+ assert.equal(api.resolveDimensions({genre:'emotional_drama'}).profiles.genre.id,'drama');
+ const s=state();s.revision=3;
+ assert.equal(api.configureProfile(s,{genre:'emotional_drama'},3).project_spec.genre,'drama');
  const legacy=api.resolveDimensions({genre:'旧自由文本题材'});assert.deepEqual(legacy.profiles,{});assert.ok(legacy.warnings.includes('LEGACY_GENRE_UNRESOLVED'));
 });
 test('增量修改四维保留材料并失效批准，重复配置无操作，允许清除维度',()=>{

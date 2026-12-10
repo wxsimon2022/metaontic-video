@@ -24,7 +24,8 @@ export const CREATIVE_PROFILE_LIMITS: Record<Dimension, number> = {
 };
 export const CREATIVE_PROFILE_SELECTION_GUIDANCE = 'creative_profile 是全片主导配置。各维度的不同 ID 数量上限：'
   + JSON.stringify(CREATIVE_PROFILE_LIMITS)
-  + '。细分风格、叙事手法、机位及情绪可留在创作需求或对应场次与分镜。若同时提供 style_profile 和 creative_profile.styles，styles 首项必须与 style_profile 使用同一个已注册 ID；没有共同 ID 时仅提交一处主风格。';
+  + '。细分风格、叙事手法、机位及情绪可留在创作需求或对应场次与分镜。若同时提供 style_profile 和 creative_profile.styles，styles 首项必须与 style_profile 使用同一个已注册 ID；没有共同 ID 时仅提交一处主风格。'
+  + '注意：顶层 genre/format/purpose/style_profile 使用专业四维注册表，creative_profile.genres 使用创意细分表；emotional_drama、short_drama 等细分只能放入 creative_profile.genres，专业项目顶层 genre 使用 drama。';
 
 type Selection = Partial<Record<Dimension, string[]>>;
 

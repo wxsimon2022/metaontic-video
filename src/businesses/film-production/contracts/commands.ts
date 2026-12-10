@@ -1,5 +1,5 @@
 import type { Stage } from './types.js';
-import { parseJsonContent } from './json-content.js';
+import { jsonParseDiagnostic, parseJsonContent } from './json-content.js';
 import { MAX_VIDEO_SECONDS } from '../../../shared/constants/limits.js';
 export const FILM_ACTIONS = ['create', 'read', 'validate', 'submit', 'approve', 'export', 'next', 'compile', 'revise', 'schedule', 'task_result', 'route', 'verify_issue', 'configure_profile', 'diagnose', 'recover_lock', 'chapter_plan', 'chapter_submit', 'review_context', 'independent_review', 'capabilities', 'review_requests', 'retry_review'] as const;
 export type FilmAction = typeof FILM_ACTIONS[number];
@@ -26,7 +26,7 @@ export function parseFilmCommand(raw: any): FilmCommand & Record<string, any> {
   if (args.action === 'create') {
     if (!Number.isInteger(args.durationSeconds) || args.durationSeconds < 15 || args.durationSeconds > MAX_VIDEO_SECONDS || typeof args.title !== 'string' || !args.title.trim() || typeof args.sourceBrief !== 'string' || !args.sourceBrief.trim()) throw Error(`INVALID_REQUIREMENTS:视频总时长须为15–${MAX_VIDEO_SECONDS}秒整数。`);
     if (args.projectSpec !== undefined) {
-      let spec; try { spec = parseJsonContent(args.projectSpec); } catch { throw Error('INVALID_PROJECT_SPEC_JSON'); }
+      let spec; try { spec = parseJsonContent(args.projectSpec); } catch (error:any) { throw Error(`INVALID_PROJECT_SPEC_JSON:${jsonParseDiagnostic(args.projectSpec,error,'projectSpec')}`); }
       if (!spec || typeof spec !== 'object' || Array.isArray(spec)) throw Error('INVALID_PROJECT_SPEC_JSON');
     }
   }
@@ -47,7 +47,7 @@ export function parseFilmCommand(raw: any): FilmCommand & Record<string, any> {
     }
     if (typeof args.artifact === 'string') {
       try { args.artifact = parseJsonContent(args.artifact); }
-      catch { throw Error('INVALID_ARTIFACT_JSON:artifact 未能解析为完整 JSON。请使用顶层对象，保留原材料与当前项目修订。'); }
+      catch (error:any) { throw Error(`INVALID_ARTIFACT_JSON:${jsonParseDiagnostic(args.artifact,error,'artifact')}`); }
     }
     if (!args.artifact || typeof args.artifact !== 'object' || Array.isArray(args.artifact)) {
       throw Error('INVALID_ARTIFACT_ARGUMENT:artifact 必须是顶层对象。');
@@ -60,11 +60,8 @@ export function parseFilmCommand(raw: any): FilmCommand & Record<string, any> {
   if (jsonField) {
     if (typeof args[jsonField] !== 'string') throw Error('JSON_CONTENT_REQUIRED');
     try { args.payload = parseJsonContent(args[jsonField]); } catch (error:any) {
-      if(args.action!=='submit')throw Error(`INVALID_COMMAND_JSON:${args.action} 的 ${jsonField} 无法解析。保留原项目与内容，检查字符串转义及括号配对。`);
-      const match=String(error?.message||'').match(/(?:position|at)\s+(\d+)/i);
-      const position=match?Math.min(Number(match[1]),args[jsonField].length):args[jsonField].length;
-      const before=args[jsonField].slice(0,position),line=before.split('\n').length,column=position-(before.lastIndexOf('\n')+1)+1;
-      throw Error(`INVALID_ARTIFACT_JSON:第 ${line} 行第 ${column} 列附近 JSON 格式无效；只修正括号、逗号、引号或代码围栏，保留原创作内容。`);
+      const code=args.action==='submit'?'INVALID_ARTIFACT_JSON':'INVALID_COMMAND_JSON';
+      throw Error(`${code}:${jsonParseDiagnostic(args[jsonField],error,`${args.action} 的 ${jsonField}`)}`);
     }
     const array = ['revise', 'chapter_plan'].includes(args.action);
     if (!args.payload || typeof args.payload !== 'object' || Array.isArray(args.payload) !== array) throw Error(`INVALID_COMMAND_PAYLOAD:${args.action}的${jsonField}必须是${array ? 'JSON数组' : 'JSON对象'}字符串，不带Markdown围栏；只修正参数形状，保留原内容与项目。`);

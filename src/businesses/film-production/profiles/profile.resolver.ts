@@ -3,6 +3,25 @@ import type { Dimension } from './profile.definition.js';
 import { PROFILE_REGISTRY as REGISTRY } from './profile.registry.js';
 
 export const DIMENSION_FIELDS = ['genre','format','purpose','style_profile','tone'] as const;
+/** 创意细分 ID 与专业四维注册表并非同一组选项；仅规范化语义明确、无歧义的旧/跨表写法。 */
+const DIMENSION_ALIASES: Partial<Record<Dimension, Record<string, string>>> = {
+ genre: { short_drama: 'drama', emotional_drama: 'drama' },
+};
+export function canonicalDimensionId(dim: Dimension, id: string) {
+ return DIMENSION_ALIASES[dim]?.[id] ?? id;
+}
+/** 在写入项目前规范化已知别名，避免合法意图因两套注册表混用而失败。 */
+export function normalizeDimensionFields(spec: any): any {
+ let normalized = spec;
+ for (const dim of Object.keys(REGISTRY) as Dimension[]) {
+  if (typeof spec?.[dim] !== 'string') continue;
+  const id = canonicalDimensionId(dim, spec[dim]);
+  if (id === spec[dim]) continue;
+  if (normalized === spec) normalized = { ...spec };
+  normalized[dim] = id;
+ }
+ return normalized;
+}
 export function availableDimensions() {
  return Object.fromEntries(Object.entries(REGISTRY).map(([dim,items])=>[dim,Object.entries(items).map(([id,v])=>({id,label:v.label,revision:'1'}))]));
 }
@@ -10,12 +29,15 @@ export function resolveDimensions(spec:any={}) {
  const profiles:any={};const warnings:string[]=[];
  if(spec.dimension_profile_revision!=null&&spec.dimension_profile_revision!=='1')throw Error('UNSUPPORTED_DIMENSION_PROFILE_REVISION');
  for(const dim of Object.keys(REGISTRY) as Dimension[]) {
-  const id=spec[dim];if(id==null)continue;
-  if(typeof id!=='string'||!id.trim())throw Error(`INVALID_PROFILE_DIMENSION:${dim}`);
+  const rawId=spec[dim];if(rawId==null)continue;
+  if(typeof rawId!=='string'||!rawId.trim())throw Error(`INVALID_PROFILE_DIMENSION:${dim}`);
+  const id=canonicalDimensionId(dim,rawId);
+  if(id!==rawId)warnings.push(`DIMENSION_ALIAS_NORMALIZED:${dim}:${rawId}->${id}`);
   if(!Object.hasOwn(REGISTRY[dim],id)) {
    // 历史 genre 是自由文本，保留其元数据，不冒充已解析策略。
    if(dim==='genre'&&!spec.dimension_profile_revision){warnings.push('LEGACY_GENRE_UNRESOLVED');continue;}
-   throw Error(`UNKNOWN_PROFILE_DIMENSION:${dim}:收到无效选项 ${JSON.stringify(id)}；可用 ID：${Object.keys(REGISTRY[dim]).join(', ')}`);
+   const hint=dim==='genre'?'；若这是创意细分类型，请放入 creative_profile.genres，顶层 genre 只接受上述四维 ID':'';
+   throw Error(`UNKNOWN_PROFILE_DIMENSION:${dim}:收到无效选项 ${JSON.stringify(rawId)}；可用 ID：${Object.keys(REGISTRY[dim]).join(', ')}${hint}`);
   }
   const selected=REGISTRY[dim][id];
   profiles[dim]={id,revision:'1',label:selected.label,criterion:selected.criterion};

@@ -20,6 +20,17 @@ test('只去掉外围 JSON 代码围栏和 BOM，不修补 JSON 正文',()=>{
  assert.equal(checkSubmission(state(),'assets',fenced).valid,true);
  assert.equal(checkSubmission(state(),'assets',`\`\`\`json\n{"characters":[],}\n\`\`\``).error_code,'INVALID_ARTIFACT_JSON');
 });
+test('film_project 的 JSON 错误返回行列、附近内容和缺失逗号提示',()=>{
+ const id='123e4567-e89b-12d3-a456-426614174000';
+ assert.throws(
+  ()=>parseFilmCommand({action:'create',title:'关系变化',sourceBrief:'一次决定',durationSeconds:15,projectSpec:'{"genre":"drama" "format":"short_film"}'}),
+  error=>/INVALID_PROJECT_SPEC_JSON/.test(error.message)&&/第 1 行第 \d+ 列/.test(error.message)&&/附近为/.test(error.message)&&/逗号/.test(error.message),
+ );
+ assert.throws(
+  ()=>parseFilmCommand({action:'configure_profile',projectId:id,expectedRevision:0,projectSpec:'{"genre":"emotional_drama",}'}),
+  error=>/INVALID_COMMAND_JSON/.test(error.message)&&/第 1 行第 \d+ 列/.test(error.message),
+ );
+});
 test('显式空道具可通过，错误引用仍被拦截，预检不代表保存批准',()=>{
  const s=state();const data={characters:[],scenes:[],locations:[],scene_states:[],props:[]};
  const good=checkSubmission(s,'assets',JSON.stringify(data));assert.equal(good.valid,true);assert.equal(good.expectedRevision,5);

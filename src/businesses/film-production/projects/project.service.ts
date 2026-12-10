@@ -1,5 +1,5 @@
 import { CREATIVE_PROFILE_REVISION, resolveCreativeProfile } from '../../../agents/core/creative-profile.js';
-import { DIMENSION_FIELDS, assertDimensions } from '../profiles/profile.resolver.js';
+import { DIMENSION_FIELDS, assertDimensions, normalizeDimensionFields } from '../profiles/profile.resolver.js';
 import { WORK_TYPES, NARRATIVE_MODES, profileRevision, resolveProfile } from '../profiles/index.js';
 const FIELDS=['production_strategy','genre','aspect_ratio','resolution','language','visual_style','target_audience','distribution_channel','target_model','work_type','narrative_mode','format','purpose','style_profile','tone'];
 function selectedCreativeProfile(spec: any, durationMs?: number) {
@@ -24,6 +24,7 @@ export function createProjectSpec(title:string,idea:string,duration:number,input
   if(input.work_type && !WORK_TYPES.includes(input.work_type))throw Error('UNKNOWN_WORK_TYPE');
   if(input.narrative_mode && !NARRATIVE_MODES.includes(input.narrative_mode))throw Error('UNKNOWN_NARRATIVE_MODE');
   for(const key of ['hard_constraints','soft_preferences','references'])if(input[key]!==undefined&&(!Array.isArray(input[key])||input[key].some(v=>typeof v!=='string'||!v.trim())))throw Error(`INVALID_PROJECT_SPEC:${key}必须是非空字符串数组，例如[\"保留用户原台词\"]；没有要求时省略或用[]，不能传一段文字或对象。`);
+  input=normalizeDimensionFields(input);
   const dimensionSelected=['genre','format','purpose','style_profile'].some(k=>input[k]!==undefined);
   assertDimensions({...input,dimension_profile_revision:dimensionSelected?'1':null});
   const creative = selectedCreativeProfile(input, duration);
@@ -45,6 +46,7 @@ export function configureProfile(state:any,input:any,expected:number) {
   for(const [key,value] of Object.entries(input))if(key!=='creative_profile'&&!(value===null&&[...DIMENSION_FIELDS,'visual_style','target_model'].includes(key as any))&&(typeof value!=='string'||!value.trim()))throw Error(`INVALID_PROJECT_SPEC:${key}`);
   if(input.production_strategy && !['continuous_segments','independent_shots'].includes(input.production_strategy))throw Error('INVALID_PRODUCTION_STRATEGY');
   validateTargetModel(input.target_model);
+  input=normalizeDimensionFields(input);
   const old=state.project_spec || {};
   const spec={...old,...input};
   spec.profile_revision=spec.work_type?profileRevision(spec.work_type):null;
