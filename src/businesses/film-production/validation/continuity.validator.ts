@@ -1,9 +1,25 @@
 import { sourceRevisions } from '../contracts/index.js';
 function registry(items: any, key: string) {
   if (!Array.isArray(items)) throw Error(`INVALID_REGISTRY:${key}`);
-  const ids=items.map(v=>v?.[key]);
-  if(ids.some(id=>typeof id!=='string'||!id.trim())||new Set(ids).size!==ids.length) throw Error(`INVALID_REGISTRY_ID:${key}`);
-  return new Map(items.map(v=>[v[key],v]));
+  const rows=new Map<string,any>();
+  const firstIndexes=new Map<string,number>();
+  const problems:string[]=[];
+  for(const [index,item] of items.entries()) {
+    const id=item?.[key];
+    if(typeof id!=='string'||!id.trim()) {
+      problems.push(`第 ${index+1} 项缺少有效的 ${key}`);
+    } else if(firstIndexes.has(id)) {
+      problems.push(`编号 ${id} 在第 ${firstIndexes.get(id)!+1}、${index+1} 项重复`);
+    } else {
+      firstIndexes.set(id,index);
+      rows.set(id,item);
+    }
+  }
+  if(problems.length) {
+    const hint=key==='location_id'?'同一物理地点在 locations 只登记一次。不同时间、灯光和道具状态写入 scene_states，引用原 location_id。':'保留原有引用，核对登记项编号后再提交。';
+    throw Error(`INVALID_REGISTRY_ID:${key}：${problems.slice(0,8).join('；')}${problems.length>8?`等 ${problems.length} 处`:''}。${hint}`);
+  }
+  return rows;
 }
 function refs(ids: any, map: Map<any,any>, kind: string) {
   if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!map.has(id))) throw Error(`INVALID_REFERENCE:${kind}`);

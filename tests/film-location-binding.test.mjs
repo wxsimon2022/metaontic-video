@@ -28,3 +28,14 @@ test('同一地点的不同场次仍须使用各自状态，错误列出当前�
   /SHOT_SCENE_STATE_MISMATCH:镜头 k1 属于场次 s1，状态 other 属于场次 s2.*已登记的状态：primary/);
  assert.doesNotThrow(()=>validateReferences('shots',shot('grass','primary'),project));
 });
+
+test('同一地点重复登记时指出编号和两项位置，可共用地点登记不同场景状态',()=>{
+ const project=state();
+ const assets=project.artifacts.assets.data;
+ assets.locations.push({location_id:'grass'});
+ assert.throws(()=>validateReferences('assets',assets,project),
+  /INVALID_REGISTRY_ID:location_id.*grass 在第 1、4 项重复.*scene_states/);
+ assets.locations.pop();
+ assets.scene_states.push({scene_state_id:'grassNight',location_id:'grass',scene_id:'s1'});
+ assert.doesNotThrow(()=>validateReferences('assets',assets,project));
+});
