@@ -3,21 +3,8 @@ version: '1.0'
 name: 流水线-202611021547
 displayName: MetaOnticVideo-版本发布
 triggers:
-  # 开启自动触发
-  trigger: auto
-  push:
-    branches:
-      # 精确匹配：向 master 提交（含分支合并、PR 合并）后触发
-      precise:
-        - master
-    tags:
-      # 仅 ci- 演练标签自动触发，正式标签由 GitHub Actions 同步。
-      prefix:
-        - ci-
-  pr:
-    branches:
-      precise:
-        - master
+  # 正式发版与镜像由 GitHub Actions 完成；Gitee Go 仅保留手动补录。
+  trigger: manual
 stages:
   - name: stage-build-test
     displayName: 安装依赖、构建与测试
