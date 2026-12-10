@@ -16,7 +16,7 @@ test('只把 Gitee 附件配额错误识别为可自动清理的情形', () => {
   assert.equal(isGiteeQuotaError(new Error('Gitee POST /releases/1/attach_files: HTTP 500')), false);
 });
 
-test('配额清理按仓库保留最近 8 个正式版，只清理更旧的发行版', async () => {
+test('配额清理按仓库保留最近 5 个正式版，只清理更旧的发行版', async () => {
   const versions = Array.from({ length: 10 }, (_, index) => `v4.0.${index + 1}`);
   const client = {
     slug: 'hackloop/metaontic-video',
@@ -25,14 +25,14 @@ test('配额清理按仓库保留最近 8 个正式版，只清理更旧的发�
   };
   let applied;
   const plan = await recoverGiteeQuota({ client, token: 'test', protectedTags: ['v4.0.10'], apply: async args => { applied = args; }, log() {} });
-  assert.deepEqual(plan.keep.map(item => item.tag).sort(), versions.slice(2).sort());
-  assert.deepEqual(plan.remove.map(item => item.tag).sort(), ['v4.0.1', 'v4.0.2']);
+  assert.deepEqual(plan.keep.map(item => item.tag).sort(), versions.slice(5).sort());
+  assert.deepEqual(plan.remove.map(item => item.tag).sort(), versions.slice(0,5));
   assert.equal(applied.gitee, client);
   assert.equal(applied.local, null, '自动清理不删除本地标签');
 });
 
 test('发行版不超过保留数量时不执行删除', async () => {
-  const versions = Array.from({ length: 8 }, (_, index) => `v4.0.${index + 1}`);
+  const versions = Array.from({ length: 5 }, (_, index) => `v4.0.${index + 1}`);
   let applied = false;
   const plan = await recoverGiteeQuota({
     client: { listReleases: async () => versions.map(release), listTags: async () => versions },
@@ -73,7 +73,7 @@ test('Gitee 版本包上传遇到配额错误时先清理再重试同一成品',
     const result = await publishGitee({
       token: 'test', tag, archive, notes: 'release notes', request,
       retry: { attempts: 2, delayMs: 0 },
-      quotaCleanup: async options => { cleanups += 1; assert.equal(options.keep, 8); assert.deepEqual(options.protectedTags, [tag]); },
+      quotaCleanup: async options => { cleanups += 1; assert.equal(options.keep, 5); assert.deepEqual(options.protectedTags, [tag]); },
       log() {},
     });
     assert.match(result, new RegExp(`${tag}$`));
@@ -101,7 +101,7 @@ test('固定最新包上传遇到配额错误时同样自动清理后重试', as
   };
   const result = await publishGiteeStableAlias({
     token: 'test', tag: 'v4.2.2', request,
-    quotaCleanup: async options => { cleanups += 1; assert.equal(options.keep, 8); },
+    quotaCleanup: async options => { cleanups += 1; assert.equal(options.keep, 5); },
     log() {},
   });
   assert.match(result.url, /download\/latest\/metaontic-video.tgz$/);

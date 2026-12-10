@@ -1,12 +1,12 @@
 /**
  * Gitee 企业附件配额耗尽时，按仓库发布规范自动回收最旧的正式版。
  *
- * 规则：每个仓库独立保留最近 8 个正式版；删除发行版必须同时删除对应远端标签；
+ * 规则：Gitee 保留最近 5 个正式版；删除发行版必须同时删除对应远端标签；
  * 本地标签不由这里删除，避免另一个发布仓库仍保留该版本时链接失效。
  */
 import { applyCleanup, createGiteeClient, formatPlan, planCleanup } from './clean-releases.mjs';
 
-export const GITEE_QUOTA_KEEP = 8;
+export const GITEE_QUOTA_KEEP = 5;
 
 /** Gitee 返回的配额错误可能是 400 正文、Error.message 或上传包装后的文本。 */
 export function isGiteeQuotaError(error) {
