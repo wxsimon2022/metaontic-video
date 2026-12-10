@@ -26,7 +26,7 @@ import { recordApprovalDecision } from './approvals/approval.service.js';
 import { artifactManifest, renderDeliverables } from './artifacts/artifact.repository.js';
 import { INTENTS, routeIntent } from './roles/index.js';
 import { reviseEntities, scheduleTask, taskResult } from './artifacts/artifact.version.js';
-import { nextTask, compileProduction, assertShotSegmentBoundaries } from './workflows/workflow.engine.js';
+import { nextTask, compileProduction, assertContinuousShotPlan } from './workflows/workflow.engine.js';
 import { estimatePlan } from '../video-generation/workflow/costs.js';
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises';
@@ -157,9 +157,10 @@ export const filmDirectorBusiness: BusinessModule = {
               const execution=executionContext();
               if(execution.strategy==='continuous_segments') {
                 const candidate=args.artifact ?? parseJsonContent(args.content);
-                try {assertShotSegmentBoundaries(candidate.shots,execution.segments);}
+                try {assertContinuousShotPlan(candidate.shots,execution.segments);}
                 catch(error) {
-                  return {valid:false,error_code:'SHOT_SPLIT_REQUIRES_STORYBOARD_REVISION',issues:[{path:'shots',message:String(error.message)}],expectedRevision:state.revision};
+                  const message=String(error.message);
+                  return {valid:false,error_code:message.split(':',1)[0],issues:[{path:'shots',message}],expectedRevision:state.revision};
                 }
               }
             }
@@ -249,7 +250,11 @@ export const filmDirectorBusiness: BusinessModule = {
           }
           if (['submit', 'chapter_submit', 'revise'].includes(args.action) && args.stage === 'shots' && state.schema_version === '3.1.0') {
             const execution = executionContext();
-            if (execution.strategy === 'continuous_segments') assertShotSegmentBoundaries(args.action === 'chapter_submit' ? args.payload.shots : state.artifacts.shots.data.shots, execution.segments);
+            if (execution.strategy === 'continuous_segments') {
+              const saved=state.artifacts.shots;
+              const shots=args.action==='chapter_submit' && saved?.revision!==state.revision ? args.payload.shots : saved.data.shots;
+              assertContinuousShotPlan(shots,execution.segments);
+            }
           }
           if (args.action === 'approve') {
             const artifact=state.artifacts[args.stage];

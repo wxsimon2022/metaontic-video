@@ -237,6 +237,15 @@ test('制作编译禁止把完整镜头与对白切在两次生成中',()=>{
  state.project_spec=api.createProjectSpec('作品','故事',15000,{aspect_ratio:'9:16',resolution:'720p'});
  assert.throws(()=>api.compileProduction(state,[{seconds:15}],'16:9','720p'),/PROJECT_SPEC_MISMATCH/);
 });
+test('连续生成段拒绝跨地点并指出冲突镜头，地点切换可以落在切点',()=>{
+ const shots=[
+  {shot_id:'SH01',start_ms:0,end_ms:15000,location_id:'kitchen'},
+  {shot_id:'SH02',start_ms:15000,end_ms:30000,location_id:'balcony'},
+ ];
+ assert.throws(()=>api.assertContinuousShotPlan(shots,[{end_ms:30000}]),
+  /MULTI_LOCATION_SEGMENT_REQUIRES_REPLAN:第 1 段.*SH01=kitchen、SH02=balcony/);
+ assert.doesNotThrow(()=>api.assertContinuousShotPlan(shots,[{end_ms:15000},{end_ms:30000}]));
+});
 test('磁盘排他锁阻止其他进程写同一项目，释放后可恢复',async()=>{
  const {mkdtemp,rm}=await import('node:fs/promises');const {tmpdir}=await import('node:os');const path=await import('node:path');const {spawnSync}=await import('node:child_process');
  const dir=await mkdtemp(path.join(tmpdir(),'film-lock-'));
