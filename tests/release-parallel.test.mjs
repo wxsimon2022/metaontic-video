@@ -99,3 +99,15 @@ test('npm publisher lock prevents concurrent attempts for one version', async ()
     unblock(); await first;
   } finally { rmSync(common.out, { recursive: true, force: true }); }
 });
+
+test('npm 提交确认后无需等镜像，续跑复用同一份已确认记录', async () => {
+  const common = {...fixture(), submissionOnly:true};
+  let uploads=0;
+  try {
+    const verify=()=>assert.fail('已确认的提交不应继续查询镜像或下载');
+    await publishNpmChannel(common,{publish:async()=>{uploads++;},verify});
+    await publishNpmChannel(common,{publish:()=>assert.fail('不应重复上传'),verify});
+    assert.equal(uploads,1);
+    assert.equal(JSON.parse(readFileSync(path.join(common.out,'npm-submission.json'))).status,'submitted');
+  } finally {rmSync(common.out,{recursive:true,force:true});}
+});

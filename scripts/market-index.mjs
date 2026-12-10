@@ -68,10 +68,17 @@ for (const tag of tags) {
   const version = tag.replace(/^v/, '');
   const [commit, timestamp] = git('log', '-1', '--format=%H %ct', tag).split(' ');
   const published = await npmPublishTime(version);
+  let submitted=false;
+  if(!skipRegistry&&published===undefined) {
+    try {
+      const receipt=JSON.parse(readFileSync(join(root,'.local','releases',version,'npm-submission.json'),'utf8'));
+      submitted=receipt.version===version&&/^[a-f0-9]{64}$/.test(receipt.sha256)&&['submitted','verified'].includes(receipt.status);
+    } catch(error) {if(error.code!=='ENOENT')throw error;}
+  }
   versions.push({
     version,
     publishTimestamp: published ?? Number(timestamp),
-    source: published === undefined ? { type: 'git', url: REPOSITORY, commit } : { type: 'npm' },
+    source: published === undefined && !submitted ? { type: 'git', url: REPOSITORY, commit } : { type: 'npm' },
     engines,
   });
 }

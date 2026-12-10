@@ -58,8 +58,8 @@ const help = `一键发布（准备好完整说明与指南后执行）：
 默认或 --all：本地打包，GitHub 双平台检查后发布 GitHub 和 npm，再由 GitHub Actions 同步同一份成品到 Gitee。
 历史 Gitee 单端补发可用 --local；Gitee Go 保留手动补发。
 需要同时同步 GitHub（含双平台安装校验）时加 --both，或 --github <地址>；--both 走本机收尾，不要与 --pipeline 同时用。
---all 一键发布 Gitee、GitHub、npm 并校验中国镜像同步；需 npm 发布凭据，与 --pipeline / --github-only 互斥。
-GitHub 与 npm 使用同一份成品，通过核对后才调度 Gitee 镜像；失败同版本续跑，已完成端仅核验。
+--all 只核对 GitHub 正式版及 npm 提交结果，由 GitHub Actions 同步 Gitee；需 npm 发布凭据。
+GitHub 与 npm 使用同一份成品；GitHub 校验通过且 npm 提交确认后调度 Gitee 镜像。
 可选：--gitee <Gitee仓库地址> --branch master
 --dry-run 只显示范围与计划，不写文件、不改版本、不提交、不联网发布。
 --github-only 仅推送 GitHub 标签并发布 GitHub Release，不写入 Gitee。
@@ -104,7 +104,7 @@ export async function main(argv) {
   const github=repository(opts.github,'github.com'),gitee=repository(opts.gitee,'gitee.com');
   const includeGithub=opts.targets!=='gitee';
   const githubOnly=opts.targets==='github';
-  const channel=opts.all?'GitHub + npm / 中国镜像，流水线同步 Gitee':githubOnly?'仅 GitHub':includeGithub?'Gitee + GitHub':'仅 Gitee';
+  const channel=opts.all?'GitHub + npm，流水线同步 Gitee':githubOnly?'仅 GitHub':includeGithub?'Gitee + GitHub':'仅 Gitee';
   // Current workflow mirrors to this configured Gitee repository. Reject silently publishing elsewhere.
   if(gitee.slug!=='hackloop/metaontic-video')throw Error('当前CI绑定hackloop/metaontic-video，变更目标前请同步CI镜像配置');
   process.chdir(root);
@@ -151,7 +151,7 @@ export async function main(argv) {
     const route=pipeline
       ? '提交/标签 → 推送标签 → Gitee Go 流水线按标签构建、测试、打包 → 发布 Gitee Release 并归档制品库'
       : (includeGithub?'打包/核对 → 提交/标签 → 推送 → 等待双平台CI → 核对两处附件':'打包/核对 → 提交/标签 → 推送 → 上传并核对 Gitee Release 附件');
-    console.log(`\nDRY RUN（${channel}）：计划检查 → 构建/测试 → ${route}${opts.all ? ' → GitHub/npm 发布与中国镜像核对 → GitHub Actions 同步 Gitee' : ''}。`);printLinks();return;
+    console.log(`\nDRY RUN（${channel}）：计划检查 → 构建/测试 → ${route}${opts.all ? ' → GitHub 核对与 npm 提交确认 → 调度 Gitee 镜像' : ''}。`);printLinks();return;
   }
   // 最新正式版以发布渠道为准：Gitee 单仓发布时不能依赖 GitHub Release 列表。
   const latestOfficial=async()=>{
@@ -173,7 +173,7 @@ export async function main(argv) {
     return tags.length?tags.reduce((a,b)=>newer(b.slice(1),a.slice(1))?b:a):undefined;
   };
   if(includeGithub)run('gh',['auth','status']);
-  const giteeLatest=githubOnly?undefined:await latestOfficial();
+  const giteeLatest=githubOnly||opts.all?undefined:await latestOfficial();
   const githubLatest=includeGithub
     ? JSON.parse(gh('release','list','--repo',github.slug,'--exclude-drafts','--exclude-pre-releases','--limit','1','--json','tagName'))[0]?.tagName
     : undefined;
@@ -193,7 +193,7 @@ export async function main(argv) {
   } else {
     if(exists)throw Error('标签已存在，禁止覆盖；如仅重试发布请使用--resume');
     run(process.execPath,['scripts/check-active-video.mjs']);
-    const base=latest||local;
+    const base=opts.all&&latest&&newer(local.slice(1),latest.slice(1))?local:latest||local;
     console.log(`实际待发布范围 ${base}..HEAD：\n${git('log',`${base}..HEAD`,'--oneline')}`);
     // Refuse a changed guide without a refreshed PDF; explicit review also covers unchanged guides.
     const before=run('git',['show',`${base}:MetaOnticVideo使用说明书.md`],{capture:true,optional:true});
@@ -241,7 +241,7 @@ export async function main(argv) {
     }
     run('git',['diff','--check']);
     const body=publicReleaseNotes(version,plan.items);
-    const verification=releaseVerification(includeGithub,promoLine,pipeline);
+    const verification=releaseVerification(includeGithub,promoLine,pipeline)+(opts.all?'- 核对 GitHub 正式版成品，确认 npm 接收；Gitee 镜像由 GitHub Actions 异步完成。\n':'');
     const notes=path.join(out,'release-notes.txt');writeFileSync(notes,body);
     writeFileSync(`docs/engineering/release-${version}.md`,`# ${tag} 发布核对\n\n实际基线：${base}。\n\n${body}\n${verification}\n指南核对：${plan.guideReview}\n`);
     run('git',['add','-A']);run('git',['commit','-m',`release: ${tag}`]);run('git',['tag','-a',tag,'-F',notes]);
@@ -322,7 +322,7 @@ export async function main(argv) {
     const stagedDigest=createHash('sha256').update(readFileSync(path.join(stagedDir,assets[0]))).digest('hex');
     if(stagedDigest!==localDigest)throw Error('双平台已检验成品与本地成品不一致，停止三端发布');
     await runReleaseChannels({
-      common:{version,tag,archive,out,sha256:localDigest,notes:notesText,githubRepo:github.slug,workflowId:workflow.databaseId,expectedSha:git('rev-parse',`${tag}^{commit}`)},
+      common:{version,tag,archive,out,sha256:localDigest,notes:notesText,githubRepo:github.slug,workflowId:workflow.databaseId,expectedSha:git('rev-parse',`${tag}^{commit}`),submissionOnly:true},
       channels:['github','npm'],
     });
     run(process.execPath,['scripts/market-index.mjs']);
@@ -343,8 +343,7 @@ export async function main(argv) {
       }
     }
     if(!mirror)throw Error('GitHub/npm 已公开，尚未找到本版 Gitee 镜像流水线；同版本续跑');
-    if(mirror.conclusion!=='success')run('gh',['run','watch',String(mirror.databaseId),'--repo',github.slug,'--exit-status','--interval','10']);
-    console.log('GitHub、npm 和中国镜像已核对，Gitee 流水线已同步同一成品。');printLinks();return;
+    console.log(`GitHub 正式版已核对，npm 提交已确认。Gitee 镜像流水线：${github.web}/actions/runs/${mirror.databaseId}`);printLinks();return;
   }
   const watched=run('gh',['run','watch',String(workflow.databaseId),'--exit-status','--interval','10','--repo',github.slug],{optional:true});
   const release=run('gh',['release','view',tag,'--repo',github.slug,'--json','assets,isPrerelease,body'],{capture:true,optional:true});

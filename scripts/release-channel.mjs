@@ -14,21 +14,20 @@ function gh(args, optional = false) {
   return result.stdout.trim();
 }
 async function publishGithub(config) {
-  const { tag, githubRepo: repo, workflowId, expectedSha, archive, out, notes, sha256 } = config;
+  const { tag, githubRepo: repo, workflowId, expectedSha, archive, notes, sha256 } = config;
   const checked = JSON.parse(gh(['run', 'view', String(workflowId), '--repo', repo, '--json', 'headSha,status,jobs']));
   if (!platformCheckState(checked, expectedSha)) throw Error('双平台检查未完成，不能公开 GitHub 正式版');
-  const { publishStableAlias } = await import('./publish-stable-alias.mjs');
-  // This worker publishes GitHub directly, rather than making the other channels
-  // wait for the hosted publication job. Both paths verify and reuse the bytes.
-  publishStableAlias({ tag, archive, repo });
-  const release = JSON.parse(gh(['release', 'view', tag, '--repo', repo, '--json', 'isDraft,isPrerelease,assets,body']));
-  if (release.isDraft || release.isPrerelease || release.body.trim() !== notes.trim()) throw Error('GitHub 正式版状态或说明不一致');
-  const dir = path.join(out, 'verify-github-parallel'); mkdirSync(dir, { recursive: true });
-  const versioned = path.basename(archive);
-  for (const name of [versioned, 'metaontic-video.tgz']) {
-    if (!release.assets.some(asset => asset.name === name)) throw Error(`GitHub 缺少 ${name}`);
-    gh(['release', 'download', tag, '--repo', repo, '--pattern', name, '--dir', dir, '--clobber']);
-    if (digest(readFileSync(path.join(dir, name))) !== sha256) throw Error('GitHub 成品摘要不一致');
+  const releasePath=`repos/${repo}/releases/tags/${tag}`;
+  let release=JSON.parse(gh(['api',releasePath],true)||'null');
+  if(!release||release.draft) {
+    const { publishStableAlias } = await import('./publish-stable-alias.mjs');
+    publishStableAlias({ tag, archive, repo });
+    release=JSON.parse(gh(['api',releasePath]));
+  }
+  if(release.draft||release.prerelease||release.body?.trim()!==notes.trim())throw Error('GitHub 正式版状态或说明不一致');
+  for(const name of [path.basename(archive),'metaontic-video.tgz']) {
+    const asset=release.assets?.find(row=>row.name===name&&row.state==='uploaded');
+    if(!asset||asset.digest!==`sha256:${sha256}`)throw Error(`GitHub 附件 ${name} 缺失或摘要不一致`);
   }
 }
 
@@ -40,22 +39,27 @@ export async function publishNpmChannel(config, { publish, verify, wait = ms => 
   mkdirSync(lock);
   try {
     writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, version: config.version, sha256: config.sha256 }) + '\n', { mode: 0o600 });
+    const record = status => writeFileSync(receipt, JSON.stringify({ version: config.version, sha256: config.sha256, status }) + '\n', { mode: 0o600 });
     if (existsSync(receipt)) {
       const prior = JSON.parse(readFileSync(receipt, 'utf8'));
       if (prior.version !== config.version || prior.sha256 !== config.sha256) throw Error('npm 提交记录与成品不一致');
+      if (config.submissionOnly && ['submitted','verified'].includes(prior.status)) return;
     } else {
       // Written before the mutation: a lost response must not cause duplicate publishing.
       writeFileSync(receipt, JSON.stringify({ version: config.version, sha256: config.sha256, status: 'attempted' }) + '\n', { mode: 0o600, flag: 'wx' });
-      try { await publish(); } catch { /* Verify public state below; never replay a possibly accepted PUT. */ }
+      try {
+        await publish();
+        if (config.submissionOnly) { record('submitted'); return; }
+      } catch { /* Verify public state below; never replay a possibly accepted PUT. */ }
     }
     for (let i = 0; i < attempts; i++) {
       if (await verify()) {
-        writeFileSync(receipt, JSON.stringify({ version: config.version, sha256: config.sha256, status: 'verified' }) + '\n', { mode: 0o600 });
+        record('verified');
         return;
       }
       if (i + 1 < attempts) await wait(5000);
     }
-    throw Error('npm／中国镜像尚未公开同一成品；保留提交记录，续跑仅核验，不重复上传');
+    throw Error(`${config.submissionOnly?'npm 提交结果尚未确认':'npm／中国镜像尚未公开同一成品'}；保留提交记录，续跑仅核验，不重复上传`);
   } finally { rmSync(lock, { recursive: true }); }
 }
 
@@ -72,6 +76,22 @@ export async function publishChannel(config) {
   }
   const { publishNpmRelease } = await import('./publish-npm-release.mjs');
   const { syncNpmMirror } = await import('./sync-npm-mirror.mjs');
+  if (config.submissionOnly) {
+    const { main: publishNpm } = await import('./publish-npm.mjs');
+    const integrity='sha512-'+createHash('sha512').update(bytes).digest('base64');
+    return publishNpmChannel(config, {
+      publish: () => publishNpmRelease({ name:manifest.name,version,archive,
+        publish: args => publishNpm(args,process.env,{waitForMirror:false}),sync: async()=>{} }),
+      verify: async () => {
+        try {
+          const response=await fetch(`https://registry.npmjs.org/${encodeURIComponent(manifest.name)}/${version}`,{signal:AbortSignal.timeout(15000)});
+          if(!response.ok)return false;
+          const current=await response.json();
+          return current.name===manifest.name&&current.version===version&&current.dist?.integrity===integrity;
+        } catch {return false;}
+      },
+    });
+  }
   return publishNpmChannel(config, {
     publish: () => publishNpmRelease({ name: manifest.name, version, archive }),
     verify: async () => {

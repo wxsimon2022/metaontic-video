@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { GITEE_QUOTA_KEEP, isGiteeQuotaError, recoverGiteeQuota } from './gitee-quota.mjs';
 import { isValidStableTag } from './version.mjs';
@@ -8,7 +9,7 @@ const root = 'https://gitee.com/hackloop/metaontic-video';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 // 从已公开版本包复制原字节，避免本机与流水线重复打包造成两份不同成品。
-export async function publishGiteeStableAlias({ token, tag, request = fetch, quotaKeep = GITEE_QUOTA_KEEP, quotaCleanup = recoverGiteeQuota, log = console.log }) {
+export async function publishGiteeStableAlias({ token, tag, archive, request = fetch, quotaKeep = GITEE_QUOTA_KEEP, quotaCleanup = recoverGiteeQuota, log = console.log }) {
   if (!token) throw new Error('Missing GITEE_TOKEN.');
   if (!isValidStableTag(tag)) throw new Error('A stable version tag is required.');
   async function api(path, body) {
@@ -37,6 +38,7 @@ export async function publishGiteeStableAlias({ token, tag, request = fetch, quo
   if (!list.some(item => (item.name || item.file_name) === sourceName)) throw new Error('Published version package is missing.');
   const source = await download(sourceName);
   const sha256 = digest(source);
+  if (archive && digest(await readFile(archive)) !== sha256) throw new Error('Gitee version archive SHA-256 differs from the supplied artifact.');
   if (!list.some(item => (item.name || item.file_name) === 'metaontic-video.tgz')) {
     let quotaRecovered = false;
     for (;;) {

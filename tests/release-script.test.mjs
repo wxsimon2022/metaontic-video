@@ -43,29 +43,20 @@ test('release dry run changes no files, tags or git index and starts no publicat
   const env={...process.env,METAONTIC_PROMO_PATH:path.join(dir,'no-promo','index.html')};
   const result=spawnSync(process.execPath,[path.join(dir,'scripts/release.mjs'),'1.0.1','--notes',path.join(dir,'plan.json'),'--dry-run'],{encoding:'utf8',timeout:10000,env});
   assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/DRY RUN/);assert.match(result.stdout,/metaontic-video-1.0.1.tgz/);
-  // 默认只发 Gitee：不碰 GitHub，也不会打印 GitHub 的发布页与附件地址。
-  assert.match(result.stdout,/仅 Gitee/);assert.doesNotMatch(result.stdout,/github\.com/);
-  // 默认在本机打包并直接发布 Gitee Release，不把打包交给流水线。
-  assert.match(result.stdout,/上传并核对 Gitee Release 附件/);
-  assert.doesNotMatch(result.stdout,/Gitee Go 流水线按标签构建、测试、打包/);
-  // --local 是默认路径的同义写法。
+  assert.match(result.stdout,/GitHub \+ npm，流水线同步 Gitee/);
+  assert.match(result.stdout,/GitHub 核对与 npm 提交确认 → 调度 Gitee 镜像/);
   const local=spawnSync(process.execPath,[path.join(dir,'scripts/release.mjs'),'1.0.1','--notes',path.join(dir,'plan.json'),'--dry-run','--local'],{encoding:'utf8',timeout:10000,env});
   assert.equal(local.status,0,local.stderr);assert.match(local.stdout,/上传并核对 Gitee Release 附件/);
-  // --pipeline（或 --ci）才交给流水线：本机只推标签，打包、发布与制品库归档都在流水线上。
   for (const flag of ['--pipeline','--ci']) {
    const piped=spawnSync(process.execPath,[path.join(dir,'scripts/release.mjs'),'1.0.1','--notes',path.join(dir,'plan.json'),'--dry-run',flag],{encoding:'utf8',timeout:10000,env});
-   assert.equal(piped.status,0,piped.stderr);assert.match(piped.stdout,/Gitee Go 流水线按标签构建、测试、打包/);assert.match(piped.stdout,/归档制品库/);
-   assert.doesNotMatch(piped.stdout,/上传并核对 Gitee Release 附件/);
+   assert.notEqual(piped.status,0);assert.match(piped.stderr,/Gitee Go 自动发版已停用/);
   }
-  // 两条发布路径不能同时用：流水线发布与本机发布只能选一边。
-  const conflict=spawnSync(process.execPath,[path.join(dir,'scripts/release.mjs'),'1.0.1','--notes',path.join(dir,'plan.json'),'--dry-run','--ci','--local'],{encoding:'utf8',timeout:10000,env});
-  assert.notEqual(conflict.status,0);assert.match(conflict.stderr,/不能同时用/);
   const both=spawnSync(process.execPath,[path.join(dir,'scripts/release.mjs'),'1.0.1','--notes',path.join(dir,'plan.json'),'--dry-run','--both'],{encoding:'utf8',timeout:10000,env});
   assert.equal(both.status,0,both.stderr);assert.match(both.stdout,/Gitee \+ GitHub/);assert.match(both.stdout,/github\.com\/wxsimon2022\/metaontic-video\/releases\/tag\/v1\.0\.1/);
   const all=spawnSync(process.execPath,[path.join(dir,'scripts/release.mjs'),'1.0.1','--notes',path.join(dir,'plan.json'),'--dry-run','--all'],{encoding:'utf8',timeout:10000,env});
-  assert.equal(all.status,0,all.stderr);assert.match(all.stdout,/Gitee \+ GitHub \+ npm \/ 中国镜像/);assert.match(all.stdout,/中国镜像同步核对/);
+  assert.equal(all.status,0,all.stderr);assert.match(all.stdout,/GitHub \+ npm，流水线同步 Gitee/);assert.match(all.stdout,/npm 提交确认/);
   const invalidAll=spawnSync(process.execPath,[path.join(dir,'scripts/release.mjs'),'1.0.1','--all','--pipeline','--dry-run'],{encoding:'utf8',timeout:10000,env});
-  assert.notEqual(invalidAll.status,0);assert.match(invalidAll.stderr,/--all 不能与 --pipeline/);
+  assert.notEqual(invalidAll.status,0);assert.match(invalidAll.stderr,/Gitee Go 自动发版已停用/);
   assert.equal(git('status','--porcelain'),before);assert.equal(git('tag'),tags);assert.equal(git('rev-parse','HEAD'),head);assert.equal(await readFile(path.join(dir,'package.json'),'utf8'),pkg);
  }finally{await rm(dir,{recursive:true,force:true});}
 });

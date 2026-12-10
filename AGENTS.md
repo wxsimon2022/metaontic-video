@@ -13,7 +13,7 @@
 - 仅发布正式版，使用 `X.Y.Z` 与 `releaseNotes.prerelease: false`，两仓均不得标记预发布。插件在设置页或工作台检查到更高正式版后后台自动更新，不提供版本选择或降级；排除草稿与预发布，安装必须固定对应版本 npm 包，不允许回退默认分支。每个版本自动提交一次，通信结果不明不自动重放，失败保留手动更新入口。
 - 正式版本号使用 `X.Y.Z`：第一、二位范围为 0–9，第三位范围为 0–99。严格遵守[版本号规则](docs/engineering/versioning.md)：默认每次只升第三位；第三位未到 99 时不得升第一、二位；第三位到 99 后才进第二位并将第三位归零；第二位到 9 且第三位到 99 后才进第一位。不得因功能规模、兼容性调整或个人习惯跳号，`scripts/release.mjs` 会强制校验。
 - 标签（tag）的附注和发行版（Release）正文仅包含版本标题及面向用户的“新增”“优化”，不写构建、测试、校验、CI、平台实测覆盖、未验证范围或宣传页同步等验证信息。所有验证结果与限制统一记录在 `docs/engineering/release-<版本>.md`；不得为调整说明强制覆盖已公开标签。
-- 发版默认只发 Gitee，并在本机打包后直接创建 Release、上传核对成品：`scripts/release.mjs` 默认做本地准备（版本与更新内容、CHANGELOG、README、指南核对、构建与测试）、打包、提交、打标签、推送，再用本机 `GITEE_TOKEN` 发布 Gitee Release。想交给流水线打包发布时加 `--pipeline`（`--ci` 同义）：本机只做准备并推标签，成品打包、制品库归档与 Gitee Release 都由 Gitee Go 流水线按标签完成，本机不需要 `GITEE_TOKEN`；`--both`（要双平台安装校验证据时）走本机收尾，不与 `--pipeline` 同用。标签无论如何都会触发流水线：它只在同标签还没有同名附件时才发布，已有附件时只核对、不覆盖，不会出现两份成品混用。正式版发完 Gitee Release 后，流水线会把标签推到 GitHub，GitHub 侧镜像同一份 `.tgz`（不重新打包）并跑 Windows/macOS 安装检查后发布；这一步依赖 Gitee 流水线变量 `GITHUB_TOKEN`（细粒度令牌、contents:write、勾选私密），未配置时只跳过并提示。仅 Gitee 发布时必须在 `docs/engineering/release-<版本>.md` 写明未运行 GitHub 双平台 CI、Windows 只有构建与打包层面的保证。
+- 默认发版在本机产出唯一成品，经 GitHub Actions 对该成品运行 Windows/macOS 安装与升级检查后发布 GitHub 和 npm。确认 npm 官方源已接受上传后，发布命令调度 GitHub Actions 的 sync-gitee 流水线，将 GitHub 正式版的原标签、说明和成品同步到 Gitee；流水线核对附件 SHA-256，不重新打包。GitHub Actions 使用仓库 Secret GITEE_TOKEN，可用仓库变量 GITEE_USERNAME 指定令牌登录名。Gitee Go 自动运行仅构建及归档制品，原反向镜像已停用。发布验收只核对 GitHub 正式版成品和 npm 提交结果。Gitee 镜像由流水线处理，本机仅确认任务调度；中国镜像传播不阻塞发版。Gitee 镜像失败按同一标签重跑，空间不足时按本文件顶部规定自动清理。
 - 发版只走到推送标签、发布 Release 与核对附件为止：不再把成品安装到本地，也不额外做热加载或重启确认；安装到本地仅在用户明确要求时执行。
 - 每次版本更新只同步本地根目录 `MetaOnticVideo使用说明书.md`：逐项核对本次全部变更涉及的配置、操作步骤、默认行为及常见问题，删除过时说明，确保指南与当前版本一致；指南仅面向用户使用，不得加入插件版本号、适用版本、版本更新内容、更新日志、发布说明或发布核对记录；配图也遵守此约定。PDF 是本地归档副本，发版不生成、修改或纳入插件包；保留原文件。适用版本和本次核对结果仅记录在 `docs/engineering/release-<版本>.md`，更新内容统一放在 CHANGELOG 及包内 releaseNotes，README 不展示版本更新条目。发布前检查 Markdown 指南已同步到本地，但 Markdown、PDF 与配图均不得加入仓库或插件包。
 
@@ -27,7 +27,7 @@
 
 - README 首页安装说明仅保留在线安装链接，不放下载、解压或本地路径安装步骤；详细安装方式留在使用说明书。
 
-- 所有面向用户的安装入口与安装说明（包括 README、宣传文章、插件市场介绍及使用说明）统一优先推荐中国镜像源安装。首选步骤是在 Harness「插件 → 添加插件」中直接输入包名 `dsh-metaontic-video`；中国大陆网络由 DSH 自动优先选择 `registry.npmmirror.com`，无需用户手动填写镜像地址。Gitee 与 GitHub 的 `.tgz` 链接只作为备用，并排在包名安装方式之后。插件市场 `npm` 来源同样由 DSH 自动选择 registry，不在索引中硬编码地址。发版前核实 npm 官方包和中国镜像的正式版及成品完整性一致。README 首页仍只放在线安装方式；详细步骤留在使用说明书。
+- 所有面向用户的安装入口与安装说明（包括 README、宣传文章、插件市场介绍及使用说明）统一优先推荐中国镜像源安装。首选步骤是在 Harness「插件 → 添加插件」中直接输入包名 `dsh-metaontic-video`；中国大陆网络由 DSH 自动优先选择 `registry.npmmirror.com`，无需用户手动填写镜像地址。Gitee 与 GitHub 的 `.tgz` 链接只作为备用，并排在包名安装方式之后。插件市场 `npm` 来源同样由 DSH 自动选择 registry，不在索引中硬编码地址。npm 发版以官方源接收提交为准，中国镜像独立传播，由宿主按镜像真实可用版本提供安装和更新。README 首页仍只放在线安装方式；详细步骤留在使用说明书。
 
 - 所有版本更新检测统一遵守 [版本更新检测规范](docs/engineering/version-update-standard.md)：普通检查更新、侧栏提示和最低版本策略只能读取中国镜像 `registry.npmmirror.com`；浏览器必须经宿主同源接口；不得检查 npm 官方源、Gitee/GitHub Release、仓库 raw/package.json 或其他渠道。最低版本策略随正式包发布。
 

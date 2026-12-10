@@ -92,7 +92,7 @@ export function parseArgs(argv) {
   return { version, otp, dryRun };
 }
 
-export async function main(argv = process.argv.slice(2), env = process.env) {
+export async function main(argv = process.argv.slice(2), env = process.env, { waitForMirror = true } = {}) {
   const { version: requested, otp, dryRun } = parseArgs(argv);
   const version = requested ?? JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
 
@@ -156,6 +156,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     return;
   }
   console.log(`\n已将成品包 v${version} 发布到 npmjs。`);
+  if (!waitForMirror) return;
   await syncNpmMirror({name:manifest.name,version});
   console.log('同步完成后，DSH 里 npm 来源的市场条目在大陆会经 registry.npmmirror.com 安装。');
   console.log('记得重跑 npm run market:index，把该版本切换为 npm 来源。');

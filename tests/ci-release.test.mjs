@@ -127,27 +127,22 @@ test('手动运行流水线：RELEASE_TAG 指标签、RELEASE_NOTES 指发版描
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test('流水线发版接在 Gitee Go 流水线的打包步骤后面，只对 v 标签发布', async () => {
-  const workflow = await readFile(new URL('../.workflow/MetaOnticVideo.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /node scripts\/ci-release\.mjs --dist dist --tag "\$TAG"/);
-  assert.match(workflow, /if \[ -n "\$TAG" \] && \[ "\$\{TAG#v\}" != "\$TAG" \]/);
-  assert.doesNotMatch(workflow, /GITEE_TOKEN:\s*\S+/, '令牌不写进流水线文件，只在流水线变量里配置');
-  // 手动运行时可以填标签与发版描述：变量在流水线里可填，步骤里按填写的值发布。
-  assert.match(workflow, /RELEASE_TAG:\n\s+type: TEXT/);
-  assert.match(workflow, /RELEASE_NOTES:\n\s+type: TEXT/);
-  assert.match(workflow, /if \[ -n "\$RELEASE_TAG" \]; then echo "手动填写的标签：\$RELEASE_TAG"; TAG="\$RELEASE_TAG"; fi/);
-  // 成品要进制品库长期留档：只声明 artifacts 只是当次运行的暂存构建物，必须有「上传制品」步骤。
-  assert.match(workflow, /- name: PLUGIN_PACKAGE\n\s+path:\n\s+- \.\/dist/);
-  assert.match(workflow, /- step: publish@general_artifacts/);
-  assert.match(workflow, /dependArtifact: PLUGIN_PACKAGE/);
-  assert.match(workflow, /artifactName: metaontic-video/);
-  assert.match(workflow, /dependsOn: build_test/);
-  // 正式版发完 Gitee Release 后把标签推到 GitHub：令牌走 GIT_ASKPASS，不能出现在命令行与日志里。
-  assert.match(workflow, /if \[ -z "\$TAG" \] \|\| \[ "\$\{TAG#v\}" = "\$TAG" \]; then echo "本次不是正式版标签，不同步 GitHub"/);
-  assert.match(workflow, /elif \[ -z "\$GITHUB_TOKEN" \]; then echo "没有配置 GITHUB_TOKEN/);
-  assert.match(workflow, /GIT_ASKPASS=\/tmp\/gh-askpass\.sh GIT_TERMINAL_PROMPT=0 git push "\$GHURL" "\$REF"/);
-  assert.match(workflow, /github\.com\/wxsimon2022\/metaontic-video\.git/);
-  assert.doesNotMatch(workflow, /github\.com[^"\n]*\$GITHUB_TOKEN/, '令牌不能直接拼进推送地址');
+test('Gitee Go 自动运行只留制品，GitHub 流水线校验原成品后同步', async () => {
+  const gitee = await readFile(new URL('../.workflow/MetaOnticVideo.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(gitee, /^\s*- v$/m);
+  assert.match(gitee, /if \[ -n "\$RELEASE_TAG" \]; then.*node scripts\/ci-release\.mjs/);
+  assert.doesNotMatch(gitee, /github\.com\/wxsimon2022\/metaontic-video\.git/);
+  assert.match(gitee, /- step: publish@general_artifacts/);
+  assert.match(gitee, /dependArtifact: PLUGIN_PACKAGE/);
+  const mirror = await readFile(new URL('../.github/workflows/sync-gitee.yml', import.meta.url), 'utf8');
+  assert.match(mirror, /gh release download "\$RELEASE_TAG"/);
+  assert.match(mirror, /sha256sum -c dist\/archive.sha256/);
+  assert.match(mirror, /GIT_ASKPASS="\$askpass" GIT_TERMINAL_PROMPT=0 git push https:\/\/gitee\.com/);
+  assert.match(mirror, /node scripts\/publish-gitee\.mjs/);
+  assert.doesNotMatch(mirror, /npm pack|git push --force/);
+  const release = await readFile(new URL('../scripts/release.mjs', import.meta.url), 'utf8');
+  assert.match(release, /channels:\['github','npm'\]/);
+  assert.match(release, /workflow','run',mirrorWorkflow/);
 });
 
 test('GitHub 侧按标签发布时复用 Gitee 或本机草稿中的同一份成品', async () => {

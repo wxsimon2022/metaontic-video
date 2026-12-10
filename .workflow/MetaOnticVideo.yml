@@ -36,7 +36,6 @@ stages:
           - 'echo "工作目录 $(pwd)"'
           - 'echo "提交 $(git log -1 --oneline 2>/dev/null)"'
           - 'echo "标签 $(git describe --tags --exact-match HEAD 2>/dev/null || echo 无)"'
-          - 'env | grep -iE "^GITEE_|^GO_" | sort'
           - 'for c in curl wget tar git python3 python yum dnf apt-get; do printf "%s=%s " "$c" "$(command -v $c || echo 无)"; done; echo'
           - 'command -v node >/dev/null 2>&1 || for p in "$HOME"/.local/node/bin/node /opt/*/bin/node /opt/*/*/bin/node /usr/local/*/bin/node /usr/local/lib/nodejs/*/bin/node "$HOME"/.nvm/versions/node/*/bin/node; do [ -x "$p" ] && { export PATH="$(dirname "$p"):$PATH"; break; }; done'
           - 'if ! command -v node >/dev/null 2>&1; then'
