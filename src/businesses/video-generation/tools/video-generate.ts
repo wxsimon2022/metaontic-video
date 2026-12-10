@@ -71,12 +71,12 @@ export function videoTool(liveConfig, deps, ctx) {
         duration: {
           type: 'integer',
           minimum: 4,
-          maximum: 3600,
+          maximum: MAX_TOTAL_SECONDS,
           description:
             '目标总时长（秒）。不超过模型单段上限（2.0 为 15、2.5 为 30）时就一次直出（整条视频只生成一次，'
             + '禁止拆成多段/多镜再拼）；超过就先直出上限长度再逐段延长，最后合并。'
-            + `单条成片最长 ${MAX_TOTAL_SECONDS} 秒（最多 ${MAX_SEGMENTS} 段），更长的目标按 `
-            + `${MAX_TOTAL_SECONDS} 秒执行并在 note 里说明，不要反复重试更大的时长。`,
+            + `单条成片最长 ${MAX_TOTAL_SECONDS} 秒（最多 ${MAX_SEGMENTS} 段）；超过上限的请求会被明确拒绝，`
+            + '不会自动按上限截短，请先与用户确认更短的时长。',
         },
         firstFrameUrl: {
           type: 'string',

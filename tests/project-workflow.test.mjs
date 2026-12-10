@@ -64,6 +64,9 @@ test('real plugin requires project review in both preflight and execution; scene
   assert.equal(h.asks,1,'no extra start-production question');
   const result=await h.tools.get('video_generate').execute(args,h.exec);assert.equal(result.status,'succeeded');assert.equal(h.posts,1);
 }));
+test('project tools classify a missing session as invalid input instead of an internal error',async()=>{
+ await assert.rejects(api.createProject({}, 'scenery'), {code:'SESSION_REQUIRED'});
+});
 
 test('script, production settings and session identity invalidate approval; hot reload retains it',()=>fixture(async h=>{
   const p=await h.prepare();await h.review(p.projectId);

@@ -23,6 +23,11 @@ test('explicit user duration skips the dialog and an explicit change clears prio
  const h=fixture();await h.run(45);assert.equal(h.asks.length,0);h.project.approved={old:true};await h.run(60);
  assert.equal(h.project.duration,60);assert.equal(h.project.approved,null);
 });
+test('explicit duration above the 300 second limit is rejected with a stable error code',async()=>{
+ const h=fixture();
+ await assert.rejects(()=>h.run(301),{code:'INVALID_DURATION'});
+ assert.equal(h.project.duration,undefined);assert.equal(h.saved.length,0);assert.equal(h.asks.length,0);
+});
 for(const answer of [null,{selected:[]},{selected:['15 秒','30 秒']},{custom:'2.5秒'},{custom:'3601秒'}])test(`unresolved or invalid answer never defaults: ${JSON.stringify(answer)}`,async()=>{
  const h=fixture([answer]);assert.equal((await h.run()).status,'pending');assert.equal(h.project.duration,undefined);
 });

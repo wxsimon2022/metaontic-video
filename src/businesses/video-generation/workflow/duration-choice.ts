@@ -27,7 +27,7 @@ export async function ensureProjectDuration(ctx, exec, project, requested, save)
   };
   if (requested !== undefined) {
     const duration = parseVideoDuration(requested);
-    if (duration === null) throw new Error(`视频时长需为${MIN_SECONDS}–${MAX_TOTAL_SECONDS}秒的整数，请先向用户确认。`);
+    if (duration === null) throw Object.assign(new Error(`视频时长需为${MIN_SECONDS}–${MAX_TOTAL_SECONDS}秒的整数，请先向用户确认。`), { code: 'INVALID_DURATION' });
     return await persist(duration);
   }
   if (parseVideoDuration(project.duration) !== null) return { status: 'confirmed', duration: project.duration };

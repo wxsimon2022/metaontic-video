@@ -53,6 +53,11 @@ test('固定错误分类不泄露上游消息，也不把模型或配置错误�
   [Object.assign(Error('private'),{code:'ETIMEDOUT'}),'ETIMEDOUT','network'],
   [Object.assign(Error('private'),{name:'SyntaxError'}),'INVALID_JSON','validation'],
   [Error('review需完整specification：包含prompt和ratio'),'TOOL_INPUT_INVALID','validation'],
+  [Error('生成时长10秒与项目计划15秒不一致，请重新prepare并审核。'),'TOOL_INPUT_INVALID','validation'],
+  [Object.assign(Error('private'),{code:'INVALID_DURATION'}),'INVALID_DURATION','validation'],
+  [Object.assign(Error('private'),{code:'MODEL_PRICE_UNKNOWN'}),'MODEL_PRICE_UNKNOWN','provider'],
+  [Object.assign(Error('private'),{code:'MISSING_VIDEO_INPUT_DURATION'}),'MISSING_VIDEO_INPUT_DURATION','validation'],
+  [Object.assign(Error('private'),{code:'SESSION_REQUIRED'}),'SESSION_REQUIRED','validation'],
   [Error('此项目有操作正在等待，请先完成当前操作。'),'PROJECT_LOCKED','conflict'],
   [Error('private'),'INTERNAL_ERROR','internal'],
  ]){

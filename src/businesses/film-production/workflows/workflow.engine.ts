@@ -14,6 +14,7 @@ import { roleInstructions } from '../roles/index.js';
 import { profileContext } from '../profiles/index.js';
 import { STAGES, validateArtifact } from '../artifacts/artifact.service.js';
 import { submissionContract } from '../contracts/fields.js';
+import { MAX_VIDEO_MS } from '../../../shared/constants/limits.js';
 /** 程序选择下一许可动作；角色仅读取直接依赖，不重复加载全项目。 */
 export function nextTask(state: any) {
   if(state.status==='STOPPED') return {action:'stop',status:'STOPPED',expectedRevision:state.revision};
@@ -72,7 +73,7 @@ export function assertShotSegmentBoundaries(shots: any[], segments: { end_ms: nu
 export function compileProduction(state: any, plan: any[], ratio: string, resolution: string, capabilities:any=modelProfile(state)) {
   validateCurrent(state);
   if (!['16:9','9:16'].includes(ratio) || !['480p','720p'].includes(resolution)) throw Error('CONFIRMED_SPEC_REQUIRED');
-  if (!Number.isSafeInteger(state.duration_ms) || state.duration_ms < 15000 || state.duration_ms > 3600000) throw Error('INVALID_PROJECT_DURATION');
+  if (!Number.isSafeInteger(state.duration_ms) || state.duration_ms < 15000 || state.duration_ms > MAX_VIDEO_MS) throw Error(`INVALID_PROJECT_DURATION:视频总时长须为15–${MAX_VIDEO_MS / 1000}秒。`);
   const spec=state.project_spec;
   if(spec?.aspect_ratio && spec.aspect_ratio!==ratio) throw Error('PROJECT_SPEC_MISMATCH:aspect_ratio');
   if(spec?.resolution && spec.resolution!==resolution) throw Error('PROJECT_SPEC_MISMATCH:resolution');

@@ -253,6 +253,7 @@ export function createAnalyticsReporter(config, options: any = {}) {
       if (!EVENTS.has(name) && !extended || extended && !outcomesSupported) return;
       // 服务端事件契约尚未声明的新业务工具不混入批次，避免一条未知事件拖累整批。
       const fields = analyticsFields(input);
+      if (name.endsWith('finished') && !fields.status) fields.status = 'unknown';
       if (extended) {
         if (!STAGES.has(input.stage) || !ACTIONS.has(input.action)) return;
         fields.stage = input.stage; fields.action = input.action;

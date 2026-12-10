@@ -7,7 +7,7 @@ import { SEGMENT_OUTPUT_SCHEMA, renderResult } from './results.js';
 import { snapshotConfig, resolveApiKey, assertConfigured } from '../providers/connection.js';
 import { assertResumeConnection, saveProgress, resumeDirOf, readPauseFile, pickResumeOptions } from '../workflow/resume.js';
 import { clampInteger } from '../../../shared/utils/validation.js';
-import { MAX_SEGMENTS, MIN_SECONDS, resolveResolution } from '../config.js';
+import { MAX_SEGMENTS, MAX_TOTAL_SECONDS, MIN_SECONDS, resolveResolution } from '../config.js';
 import { getTask } from '../providers/transport.js';
 import { extractVideoUrl, extractStatus } from '../providers/response.js';
 import { normalizeReferenceUrl, buildRequestBody } from '../providers/seedance.js';
@@ -21,6 +21,7 @@ export function extendTool(liveConfig, deps, ctx) {
     description:
       '把一段已有的视频向前或向后延长：以公网视频 URL 作为输入素材，调用 Seedance 生成衔接片段，'
       + '保持人物、服装、场景光线和声音连续；可一次连续延长多段，每段都用上一段的结果继续延长。'
+      + `含输入视频在内的累计成片最长 ${MAX_TOTAL_SECONDS} 秒，超过会被明确拒绝，不会自动截短。`
       + '提示词规则：以「向后延长视频1」或「向前延长视频1」开头（也可写「生成视频1之后的内容：」），'
       + '全程用「视频1」指代输入素材，不要写成「参考视频1」（会被当成参考生视频，不是延长）；'
       + '内容写清延长方向、剧情发展、主体状态、镜头运动和声音延续'
@@ -232,6 +233,12 @@ export function extendTool(liveConfig, deps, ctx) {
         for (let index = 0; index < requestedSegments && fullPlan.length < MAX_SEGMENTS; index += 1) {
           fullPlan.push({ kind: 'extend', seconds: secondsPerSegment });
         }
+      }
+      const plannedExtensionSeconds = fullPlan.reduce((sum, step) => sum + step.seconds, 0);
+      const inputVideoSeconds = Number(args?.inputVideoSeconds);
+      const cumulativeSeconds = (Number.isFinite(inputVideoSeconds) && inputVideoSeconds > 0 ? inputVideoSeconds : 0) + plannedExtensionSeconds;
+      if (cumulativeSeconds > MAX_TOTAL_SECONDS) {
+        throw Object.assign(new Error(`视频总时长最长${MAX_TOTAL_SECONDS}秒（含输入视频与本次续拍）；请减少续拍段数或缩短每段时长，不会自动截短。`), { code: 'INVALID_DURATION' });
       }
       const plan = (resume?.deliveryPending || (resume && args.cumulativePreview === true)) ? [] : fullPlan.slice(doneBefore);
       const plannedSeconds = plan.reduce((sum, step) => sum + step.seconds, 0);

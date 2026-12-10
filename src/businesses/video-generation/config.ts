@@ -1,4 +1,5 @@
 import { IMAGE_MODEL, RETIRED_IMAGE_MODELS, SEEDREAM_MODELS } from '../../shared/constants/plugin.js';
+import { MAX_VIDEO_SECONDS } from '../../shared/constants/limits.js';
 export { ref } from '../../platform/settings/value.js';
 export { PLUGIN_VERSION } from '../../shared/constants/version.js';
 import { METAONTIC_BASE_URL } from './connection-defaults.js';
@@ -143,10 +144,10 @@ export const MIN_SEGMENT_SECONDS = 4;
 export const MAX_SEGMENT_SECONDS = 15;
 
 /**
- * 单条成片的目标时长上限：段数上限内排得出来的最长时长，支持最长60分钟。
- * 段数越少接缝越少，但一条片子拖太长可用的质检/重跑余地也小，仍逐段审核与确认费用。
+ * 单条成片的目标时长上限：普通生成、专业项目与续拍统一为 300 秒。
+ * 段数越少接缝越少，仍逐段审核与确认费用。
  */
-export const MAX_TOTAL_SECONDS = 3600;
+export const MAX_TOTAL_SECONDS = MAX_VIDEO_SECONDS;
 
 /** 普通短片（video_project 直接制作）的时长上限；更长内容必须走专业 film_project 流程。 */
 export const MAX_ORDINARY_SECONDS = 60;

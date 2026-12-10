@@ -33,6 +33,9 @@ test('extension duration rejects silent shortening in the shared estimation plan
  assert.throws(()=>api.estimatePlan(c,'video_extend',{duration:45,segments:1}),/不会自动缩短/);
  assert.deepEqual(api.estimatePlan(c,'video_extend',{duration:15,segments:3}).map(s=>s.seconds),[15,15,15]);
  assert.throws(()=>api.estimatePlan(c,'video_extend',{duration:15,segments:1.5}),/segments/);
+ assert.equal(api.estimatePlan(c,'video_extend',{duration:30,segments:10}).length,10);
+ assert.throws(()=>api.estimatePlan(c,'video_extend',{duration:30,segments:11}),/300/);
+ assert.throws(()=>api.estimatePlan(c,'video_extend',{duration:30,segments:10,inputVideoSeconds:1}),/300/);
 });
 test('failed confirmation hook blocks paid tools even when directly executed',async()=>{
  const registered=new Map();let warnings=0;

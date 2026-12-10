@@ -17,6 +17,7 @@ import { nextStoryboardVersion, renderStoryboardSvg, storyboardFileName } from '
 import { closePendingStage } from './video-stage.js';
 import { appendRequestLog } from '../../../shared/utils/logging.js';
 import { buildProjectPlanning, normalizeProjectRatio, planningFromCompiledSource, replaceProjectPlanning } from '../workflow/project-spec.js';
+import { MAX_TOTAL_SECONDS } from '../config.js';
 
 /** 专业项目兼容旧记录：缺少 planning 时从编译源惰性推导，之后随项目一起保存。 */
 async function resolveProjectPlanning(project: any) {
@@ -65,7 +66,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
       action: { type: 'string', enum: ['prepare', 'review', 'storyboard', 'status', 'review_segment'] }, projectId: { type: 'string' },
       useCompiledPlan: { type: 'boolean', description: '专业项目 review 可读取已绑定的编译参数。specification 仅需补充已确认的参考图或其他执行选项，不能覆盖编译内容。' },
       captureScript: { type: 'boolean', description: '传true时插件把本轮用户可见正文里的完整脚本落成script.md：脚本只需在正文生成一次，不要再用写文件工具写一遍。首次storyboard时使用；review复用已保存稿件，不重复捕获。改稿后重新storyboard并展示新版。' },
-      duration: { type: 'integer', description: 'prepare时仅传用户已明确指定或回答确认的目标总秒数；普通短片4–60秒，更长内容走专业film_project。原始需求未写但已在完善创意中回答也必须传值；同项目沿用已保存值，只有从未确认才省略。续拍指本次新增的总秒数，不是每段时长。' },
+      duration: { type: 'integer', description: `prepare时仅传用户已明确指定或回答确认的目标总秒数；普通短片4–60秒，专业项目最长${MAX_TOTAL_SECONDS}秒，超过上限不会自动截短。原始需求未写但已在完善创意中回答也必须传值；同项目沿用已保存值，只有从未确认才省略。续拍指本次新增的总秒数，不是每段时长。` },
       ratio: { type: 'string', enum: ['16:9', '9:16'], description: 'prepare时传用户已确认的画幅；普通项目会持久化为脚本、分镜、审核和生成的唯一画幅。' },
       resolution: { type: 'string', enum: ['480p', '720p'], description: 'prepare时传用户已确认的清晰度；后续脚本、估价、审核与生成共用该值。' },
       segmentSeconds: { type: 'integer', description: '可选；按当前模型真实单段上限归一，用于唯一生成计划，不会另建一套脚本计划。' },
@@ -198,9 +199,10 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
           if (normalizeProjectRatio(spec.ratio) !== planning.ratio) throw new Error(`生成画幅${spec.ratio}与项目计划${planning.ratio}不一致，请重新prepare并审核。`);
           if (String(spec.resolution) !== String(planning.resolution)) throw new Error(`生成清晰度${spec.resolution}与项目计划${planning.resolution}不一致，请重新prepare并审核。`);
         }
-        const scriptPath = path.resolve(exec.agent.session.header?.cwd || process.cwd(), String(args.scriptPath || ''));
+        const session = exec.agent?.session;
+        const scriptPath = path.resolve(session?.header?.cwd || process.cwd(), String(args.scriptPath || ''));
         if (!/\.md$/i.test(scriptPath)) throw new Error('scriptPath需为Markdown脚本文件。');
-        if (args.captureScript === true && !await readFile(scriptPath, 'utf8').catch(() => '') && !await captureScriptFile(scriptPath, reviewGuard.visibleText?.(exec.agent.session) || '')) {
+        if (args.captureScript === true && !await readFile(scriptPath, 'utf8').catch(() => '') && !await captureScriptFile(scriptPath, reviewGuard.visibleText?.(session) || '')) {
           throw new Error('正文里没有找到完整脚本：请先把本版脚本正文完整贴进用户可见正文（摘要、链接、示意图都不算），再调用review；脚本只需在正文写这一次，插件会据此落成script.md。');
         }
         const scriptHash = await scriptDigest(scriptPath);

@@ -201,7 +201,7 @@ test('自动评测报告重复事实，但不会将艺术质量冒充自动通�
  const assessment=report(ready()).story_assessment;assert.equal(api.evaluateStory(piece('1'),assessment).artistic_status,'PASS');assessment.criteria[0].evidence[0].scene_id='absent';assert.throws(()=>api.evaluateStory(piece('1'),assessment),/EVALUATION_EVIDENCE/);
 });
 test('六类评测题覆盖事实边界、短片与长片，不通过流量词硬判艺术分',async()=>{
- const cases=JSON.parse(await readFile('tests/fixtures/story-evaluation/cases.json','utf8'));assert.equal(new Set(cases.map(c=>c.id)).size,6);assert.ok(cases.some(c=>c.genre==='documentary'));assert.ok(cases.some(c=>c.duration_ms>=600000));assert.ok(cases.every(c=>c.must_preserve.length&&c.review_focus.length));
+ const cases=JSON.parse(await readFile('tests/fixtures/story-evaluation/cases.json','utf8'));assert.equal(new Set(cases.map(c=>c.id)).size,6);assert.ok(cases.some(c=>c.genre==='documentary'));assert.ok(cases.some(c=>c.duration_ms>=300000));assert.ok(cases.every(c=>c.duration_ms<=300000));assert.ok(cases.every(c=>c.must_preserve.length&&c.review_focus.length));
 });
 test('角色按阶段组合上下文，记录明确标注的估算成本，局部镜头只带相关场次',()=>{
  const s=ready();const instructions=api.roleInstructions(s,'screenwriter');assert.match(instructions,/canonical_v1/);assert.doesNotMatch(instructions,/# COMMON_CONTRACT V4.0/);

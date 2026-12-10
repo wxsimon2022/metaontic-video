@@ -9,7 +9,7 @@ const hashSession = (value: string) => createHash('sha256').update(value).digest
 export function sessionOwner(exec) {
   const session = exec?.agent?.session;
   const id = session?.id || session?.header?.id;
-  if (typeof id !== 'string' || !id) throw new Error('项目操作需要可识别的会话，尚未提交视频。');
+  if (typeof id !== 'string' || !id) throw Object.assign(new Error('项目操作需要可识别的会话，尚未提交视频。'), { code: 'SESSION_REQUIRED' });
   return hashSession(id);
 }
 

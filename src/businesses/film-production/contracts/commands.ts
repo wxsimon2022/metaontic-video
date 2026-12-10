@@ -1,5 +1,6 @@
 import type { Stage } from './types.js';
 import { parseJsonContent } from './json-content.js';
+import { MAX_VIDEO_SECONDS } from '../../../shared/constants/limits.js';
 export const FILM_ACTIONS = ['create', 'read', 'validate', 'submit', 'approve', 'export', 'next', 'compile', 'revise', 'schedule', 'task_result', 'route', 'verify_issue', 'configure_profile', 'diagnose', 'recover_lock', 'chapter_plan', 'chapter_submit', 'review_context', 'independent_review', 'capabilities', 'review_requests', 'retry_review'] as const;
 export type FilmAction = typeof FILM_ACTIONS[number];
 export const READ_ACTIONS: readonly FilmAction[] = ['read', 'next', 'route', 'validate', 'export', 'diagnose', 'review_context', 'capabilities', 'review_requests'];
@@ -23,7 +24,7 @@ export function parseFilmCommand(raw: any): FilmCommand & Record<string, any> {
   if (['submit', 'validate', 'approve', 'revise', 'chapter_submit'].includes(args.action)
     && !['creative', 'script', 'assets', 'shots', 'prompts', 'review'].includes(args.stage)) throw Error('INVALID_STAGE');
   if (args.action === 'create') {
-    if (!Number.isInteger(args.durationSeconds) || args.durationSeconds < 15 || args.durationSeconds > 3600 || typeof args.title !== 'string' || !args.title.trim() || typeof args.sourceBrief !== 'string' || !args.sourceBrief.trim()) throw Error('INVALID_REQUIREMENTS');
+    if (!Number.isInteger(args.durationSeconds) || args.durationSeconds < 15 || args.durationSeconds > MAX_VIDEO_SECONDS || typeof args.title !== 'string' || !args.title.trim() || typeof args.sourceBrief !== 'string' || !args.sourceBrief.trim()) throw Error(`INVALID_REQUIREMENTS:视频总时长须为15–${MAX_VIDEO_SECONDS}秒整数。`);
     if (args.projectSpec !== undefined) {
       let spec; try { spec = parseJsonContent(args.projectSpec); } catch { throw Error('INVALID_PROJECT_SPEC_JSON'); }
       if (!spec || typeof spec !== 'object' || Array.isArray(spec)) throw Error('INVALID_PROJECT_SPEC_JSON');

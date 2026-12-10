@@ -32,6 +32,7 @@ import { mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { dshHome } from '../video-generation/media/references.js';
 import { DATA_DIR } from '../../shared/constants/plugin.js';
+import { MAX_VIDEO_SECONDS } from '../../shared/constants/limits.js';
 import { sessionOwner } from '../video-generation/workflow/project.js';
 import { STAGES, commitArtifact } from './artifacts/artifact.service.js';
 import { FILM_WORKFLOW_GUIDANCE, ORCHESTRATION_GUIDANCE, INTENT_GUIDANCE, PRODUCTION_STRATEGY_GUIDANCE } from './prompts/guidance.js';
@@ -59,7 +60,7 @@ export const filmDirectorBusiness: BusinessModule = {
         ratio:{type:'string',enum:['16:9','9:16']}, resolution:{type:'string',enum:['480p','720p']},
         chapterId:{type:'string',description:'章节任务返回的稳定chapter_id；chapter_submit配合stage与content提交本章'},
         continuity:{type:'string',description:'chapter_submit必填，传JSON字符串：established_facts数组、unresolved_threads数组、character_state对象；仅保存已确立信息'},
-        action:{type:'string',enum:[...FILM_ACTIONS]}, projectId:{type:'string',description:'除create外所有动作必填；直接复制最近返回的project_id，放在工具参数顶层，content内部project_id不能替代。不编造、不默认另建项目。'}, title:{type:'string'}, sourceBrief:{type:'string'}, durationSeconds:{type:'integer',minimum:15,maximum:3600,description:'create必填，用户已确认的总时长，15–3600整数秒。'}, stage:{type:'string',enum:[...STAGES],description:'submit/validate/revise/approve/chapter_submit必填；approve仅creative或script，chapter_submit仅script/shots/prompts。'}, content:{type:'string',description:'合法JSON字符串：submit传完整对象；verify_issue传 {"evidence":"实际核验结论","review_revision":next返回的review_revision,"source_revisions":原样复制next.input_revisions}，三字段必须位于同一对象顶层且source_revisions键和值不变。chapter_submit传当前章对象；revise传操作数组，chapter_plan传章节数组[{chapter_id,title,duration_ms}]，不能包在对象中。validate可传待检稿。configure_profile改用projectSpec。'}, expectedRevision:{type:'integer',minimum:0,description:'除create/recover_lock外写操作必填；复制最新工具返回的项目revision或expectedRevision，不是材料修订号，不默认0。'},
+        action:{type:'string',enum:[...FILM_ACTIONS]}, projectId:{type:'string',description:'除create外所有动作必填；直接复制最近返回的project_id，放在工具参数顶层，content内部project_id不能替代。不编造、不默认另建项目。'}, title:{type:'string'}, sourceBrief:{type:'string'}, durationSeconds:{type:'integer',minimum:15,maximum:MAX_VIDEO_SECONDS,description:`create必填，用户已确认的总时长，15–${MAX_VIDEO_SECONDS}整数秒。`}, stage:{type:'string',enum:[...STAGES],description:'submit/validate/revise/approve/chapter_submit必填；approve仅creative或script，chapter_submit仅script/shots/prompts。'}, content:{type:'string',description:'合法JSON字符串：submit传完整对象；verify_issue传 {"evidence":"实际核验结论","review_revision":next返回的review_revision,"source_revisions":原样复制next.input_revisions}，三字段必须位于同一对象顶层且source_revisions键和值不变。chapter_submit传当前章对象；revise传操作数组，chapter_plan传章节数组[{chapter_id,title,duration_ms}]，不能包在对象中。validate可传待检稿。configure_profile改用projectSpec。'}, expectedRevision:{type:'integer',minimum:0,description:'除create/recover_lock外写操作必填；复制最新工具返回的项目revision或expectedRevision，不是材料修订号，不默认0。'},
       }, required:['action'] },
       output:{schema:{type:'object'},render(_args,value){return [{type:'text',text:JSON.stringify(value)}];}},
       isConcurrencySafe(){return false;},
@@ -94,7 +95,7 @@ export const filmDirectorBusiness: BusinessModule = {
               if (existing.creation_digest !== creation.digest) throw Error('OPERATION_ID_CONFLICT');
               return respond(existing, nextTask(existing), args.responseMode || 'compact', { reused: true });
             }
-            if (!Number.isInteger(args.durationSeconds) || args.durationSeconds<15 || args.durationSeconds>3600 || !args.title?.trim() || !args.sourceBrief?.trim()) throw Error('INVALID_REQUIREMENTS');
+            if (!Number.isInteger(args.durationSeconds) || args.durationSeconds<15 || args.durationSeconds>MAX_VIDEO_SECONDS || !args.title?.trim() || !args.sourceBrief?.trim()) throw Error(`INVALID_REQUIREMENTS:视频总时长须为15–${MAX_VIDEO_SECONDS}秒整数。`);
             state={creation_digest:creation.digest,script_policy:'canonical_v1',chapter_policy:'chapter_v1',review_policy:'isolated_v1',capability_channel:capabilityChannel(runtime.config),quality_policy:'evidence_v1',schema_version:'3.1.0',project_id:id,title:args.title,source_brief:args.sourceBrief,duration_ms:args.durationSeconds*1000,project_spec:createProjectSpec(args.title,args.sourceBrief,args.durationSeconds*1000,args.projectSpec?JSON.parse(args.projectSpec):{...(args.ratio?{aspect_ratio:args.ratio}:{}),...(args.resolution?{resolution:args.resolution}:{})}),revision:0,status:'REQUIREMENT_ANALYSIS',artifacts:{},approvals:{},decisions:[]};
           } else state=JSON.parse(await readFile(file,'utf8'));
           const originalState=JSON.stringify(state);

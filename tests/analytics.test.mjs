@@ -101,6 +101,14 @@ test('local builds report failed tool diagnostics by default, retain safe detail
   assert.doesNotMatch(JSON.stringify(bodies),/private|conversation/);
  }finally{r.dispose();}
 });
+test('finished events always carry a status so the server cannot reject the whole batch',async()=>{
+ let body;const r=fixture(async(_url,o)=>{body=JSON.parse(o.body);return{ok:true};});
+ try{
+  r.record('tool_finished',{tool:'video_project',durationMs:12});
+  await r.flush();
+  assert.equal(body.events[0].status,'unknown');
+ }finally{r.dispose();}
+});
 test('old service without outcomes endpoint receives a compatible failed tool event',async()=>{
  const bodies=[];let eventAttempts=0;const r=fixture(async(url,o)=>{bodies.push({url,body:JSON.parse(o.body)});if(url.endsWith('/outcomes'))return{ok:false,status:404};eventAttempts++;return eventAttempts===1?{ok:false,status:422}:{ok:true};});
  try{
@@ -306,6 +314,7 @@ test('创作阶段状态取真实结果，read/status不能当完成',()=>{
  assert.equal(api.toolOutcome('video_script',{}, {script:'private',truncated:true}).status,'pending');
  assert.equal(api.toolOutcome('video_generate',{resume:'private'}, {status:'succeeded',paused:true}).status,'paused');
  assert.equal(api.toolOutcome('video_generate',{},null,{code:'ABORTED',message:'private'}).status,'cancelled');
+ assert.equal(api.toolOutcome('film_project',{action:'approve',stage:'creative'},null,{code:'ASK_ABORTED',message:'private'}).status,'cancelled');
 });
 test('只对存在的完整本地成片记就绪，真实宿主展示后才记交付',async()=>{
  const root=await mkdtemp(path.join(os.tmpdir(),'成片统计 '));const target=path.join(root,'final.mp4');

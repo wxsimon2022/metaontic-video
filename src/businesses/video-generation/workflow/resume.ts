@@ -121,11 +121,12 @@ async function writePauseFile(dir, data) {
  */
 export function resumePlanFrom(data, { askedTotal, segmentSeconds }) {
   if(data.options?.productionStrategy==='independent_shots' && askedTotal!=null && askedTotal!==sumStepSeconds(data.plan || []))throw Error('INDEPENDENT_PLAN_CHANGE_REQUIRES_NEW_REVIEW');
+  if(Number.isFinite(askedTotal) && askedTotal>MAX_TOTAL_SECONDS)throw Object.assign(new Error(`视频总时长最长${MAX_TOTAL_SECONDS}秒，请缩短时长后重新确认；不会自动截短。`),{code:'INVALID_DURATION'});
   const done = Number(data.done) || 0;
   const cursor = Number(data.cursor) || 0;
   const fullPlan = (data.plan || []).map((step) => ({ ...step }));
   const remaining = fullPlan.slice(done).map((step) => ({ ...step }));
-  const wanted = Number.isFinite(askedTotal) ? Math.min(askedTotal, MAX_TOTAL_SECONDS) : 0;
+  const wanted = Number.isFinite(askedTotal) ? askedTotal : 0;
   const cap = segmentSeconds > 0 ? segmentSeconds : MAX_SEGMENT_SECONDS;
   let total = cursor + sumStepSeconds(remaining);
   while (wanted > total && fullPlan.length < MAX_SEGMENTS && total + MIN_SECONDS <= wanted) {

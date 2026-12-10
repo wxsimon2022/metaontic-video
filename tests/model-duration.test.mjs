@@ -7,7 +7,7 @@ for (const [model, max] of [['doubao-seedance-2-0-mini-260615', 15], ['doubao-se
   assert.equal(context.resolveSingleMax(config), max);
   assert.equal(context.resolveSegmentSeconds(config), max);
   assert.equal(context.resolveSegmentSeconds(config, 99), max);
-  for (let total = 4; total <= 3600; total++) {
+  for (let total = 4; total <= 300; total++) {
    const plan = context.planVideoSegments(total, max, max);
    assert.equal(plan.reduce((n, s) => n + s.seconds, 0), total);
    assert.ok(plan.every(s => s.seconds >= 4 && s.seconds <= max));
@@ -15,6 +15,16 @@ for (const [model, max] of [['doubao-seedance-2-0-mini-260615', 15], ['doubao-se
   }
  });
 }
+
+test('video duration is capped at 300 seconds across planning and parsing', () => {
+  const config = { model: 'seedance-2.5' };
+  assert.equal(context.parseVideoDuration(300), 300);
+  assert.equal(context.parseVideoDuration(301), null);
+  assert.equal(context.resolveTargetPlan(config, { duration: 300 }).total, 300);
+  assert.throws(() => context.resolveTargetPlan(config, { duration: 301 }), error => error.code === 'INVALID_DURATION' && /300/.test(error.message));
+  const shotDurations = Array(31).fill(10);
+  assert.throws(() => context.resolveTargetPlan(config, { productionStrategy: 'independent_shots', duration: 310, shotDurations }), error => error.code === 'INVALID_DURATION');
+});
 
 test('segment prompts reject missing or incomplete multi-segment input before submission', () => {
   assert.equal(context.resolveSegmentPrompts(undefined, 1), null);

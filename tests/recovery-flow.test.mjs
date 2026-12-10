@@ -110,12 +110,13 @@ for (const name of ['video_generate', 'video_extend']) {
 }
 
 test('resume target retains 300 seconds for 2.5', () => {
-  const h = vm.createContext({ characterChoiceGate: async () => null, MAX_SEGMENTS: 900, MAX_TOTAL_SECONDS: 3600, MIN_SECONDS: 4, MAX_SEGMENT_SECONDS: 15,
+  const h = vm.createContext({ characterChoiceGate: async () => null, MAX_SEGMENTS: 900, MAX_TOTAL_SECONDS: 300, MIN_SECONDS: 4, MAX_SEGMENT_SECONDS: 15,
     sumStepSeconds: steps => steps.reduce((n, s) => n + s.seconds, 0) });
   vm.runInContext(sourceOf('businesses/video-generation/workflow/result-state','businesses/video-generation/workflow/resume'), h);
   const result = h.resumePlanFrom({ done: 1, cursor: 30, plan: [{ kind: 'generate', seconds: 30 }] }, { askedTotal: 300, segmentSeconds: 30 });
   assert.equal(result.total, 300);
   assert.equal(result.fullPlan.length, 10);
+  assert.throws(() => h.resumePlanFrom({ done: 0, cursor: 0, plan: [] }, { askedTotal: 301, segmentSeconds: 30 }), error => error.code === 'INVALID_DURATION');
 });
 
 test('resume estimates use actual remaining steps and inherited merge option for both tools', () => fixture(async h => {

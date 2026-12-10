@@ -23,11 +23,15 @@ export function resolveSegmentSeconds(config, requested = undefined) {
 }
 
 /**
- * 本次配置能排出的最长时长：3600 秒与「首段上限 + 每段上限 ×（最大段数-1）」取小。
+ * 本次配置能排出的最长时长：300 秒与「首段上限 + 每段上限 ×（最大段数-1）」取小。
  * 注意用的是**本次每段秒数**：每段上限调小时，能排出的总长也跟着变短。
  */
 function maxTargetSeconds(singleMax, segmentSeconds) {
   return Math.min(MAX_TOTAL_SECONDS, singleMax + (MAX_SEGMENTS - 1) * segmentSeconds);
+}
+
+function durationLimitError() {
+  return Object.assign(new Error(`视频总时长最长${MAX_TOTAL_SECONDS}秒，请缩短时长后重新确认；不会自动截短。`), { code: 'INVALID_DURATION' });
 }
 
 /**
@@ -93,7 +97,9 @@ export function resolveTargetPlan(config, args) {
   if(args?.productionStrategy && !['continuous_segments','independent_shots'].includes(args.productionStrategy))throw Error('INVALID_PRODUCTION_STRATEGY');
   if(args?.productionStrategy==='independent_shots') {
     const durations=args.shotDurations;
-    if(!Array.isArray(durations)||!durations.length||durations.length>MAX_SEGMENTS||durations.some(s=>!Number.isInteger(s)||s<MIN_SECONDS||s>singleMax)||durations.reduce((a,b)=>a+b,0)!==args.duration||args.duration>MAX_TOTAL_SECONDS)throw Error('INVALID_INDEPENDENT_SHOT_PLAN');
+    const plannedTotal=Array.isArray(durations)?durations.reduce((sum,seconds)=>sum+(Number(seconds)||0),0):0;
+    if(plannedTotal>MAX_TOTAL_SECONDS)throw durationLimitError();
+    if(!Array.isArray(durations)||!durations.length||durations.length>MAX_SEGMENTS||durations.some(s=>!Number.isInteger(s)||s<MIN_SECONDS||s>singleMax)||plannedTotal!==args.duration)throw Error('INVALID_INDEPENDENT_SHOT_PLAN');
     validateShotFrames(args,durations.length);
     return {plan:durations.map(seconds=>({kind:'generate',seconds})),singleMax,segmentSeconds:singleMax,cap:MAX_TOTAL_SECONDS,asked:args.duration,total:args.duration};
   }
@@ -106,6 +112,7 @@ export function resolveTargetPlan(config, args) {
     Number.MAX_SAFE_INTEGER,
     singleMax,
   );
+  if (asked > MAX_TOTAL_SECONDS) throw durationLimitError();
   const total = Math.min(asked, cap);
   return {
     plan: planVideoSegments(total, singleMax, segmentSeconds),
@@ -129,5 +136,12 @@ export function validateExtensionDuration(config, args) {
   }
   if (args?.segments !== undefined && (!Number.isInteger(args.segments) || args.segments < 1 || args.segments > MAX_SEGMENTS)) {
     throw new Error(`续拍segments须为1–${MAX_SEGMENTS}整数，请先确认完整分段计划。`);
+  }
+  const count = args?.segments ?? 1;
+  const seconds = value ?? modelMaxSeconds(config);
+  const inputSeconds = Number(args?.inputVideoSeconds);
+  const plannedTotal = (Number.isFinite(inputSeconds) && inputSeconds > 0 ? inputSeconds : 0) + count * seconds;
+  if (plannedTotal > MAX_TOTAL_SECONDS) {
+    throw Object.assign(new Error(`视频总时长最长${MAX_TOTAL_SECONDS}秒（含输入视频与本次续拍）；请减少续拍段数或缩短每段时长，不会自动截短。`), { code: 'INVALID_DURATION' });
   }
 }

@@ -24,7 +24,7 @@ export function toolOutcome(tool: string, args: any, result?: any, error?: any) 
   else if (['video_generate', 'video_extend'].includes(tool)) { stage = args?.resume ? 'resume' : 'generation'; action = args?.resume ? 'resume' : 'generate'; }
   else return null;
   let status = 'unknown';
-  if (error) status = error?.code === 'ABORTED' ? 'cancelled' : 'failed';
+  if (error) status = /ABORT/.test(String(error?.code || error?.name || '')) ? 'cancelled' : 'failed';
   else if (result) {
     if (tool === 'film_project' && action === 'approve') {
       status = result.approvals?.[stage] != null ? 'approved'
