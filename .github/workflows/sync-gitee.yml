@@ -1,15 +1,20 @@
 name: sync-gitee
+run-name: Mirror to Gitee ${{ inputs.tag }}
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing GitHub release tag to mirror to Gitee
+        description: Existing GitHub stable release tag to mirror to Gitee
         required: true
-        default: v3.3.0
+        type: string
 
 permissions:
   contents: read
+
+concurrency:
+  group: sync-gitee-${{ inputs.tag }}
+  cancel-in-progress: false
 
 jobs:
   sync:
@@ -17,26 +22,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Download published archives and tag notes
+      - name: Verify and download the published GitHub artifact
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          node --input-type=module -e 'import {isValidStableTag} from "./scripts/version.mjs";if(!isValidStableTag(process.env.RELEASE_TAG))process.exit(1)'
           mkdir -p dist
-          gh release download "$RELEASE_TAG" \
-            --pattern "metaontic-video-${RELEASE_TAG#v}.tgz" \
-            --dir dist
-          gh release view "$RELEASE_TAG" --json body --jq .body > dist/release-notes.txt
-      - name: Publish and verify every Gitee archive
+          ARCHIVE="metaontic-video-${RELEASE_TAG#v}.tgz"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > dist/github-release.json
+          node --input-type=module -e 'import fs from "node:fs";const r=JSON.parse(fs.readFileSync("dist/github-release.json"));const tag=process.env.RELEASE_TAG;const a=r.assets?.find(a=>a.name==="metaontic-video-"+tag.slice(1)+".tgz");if(r.tag_name!==tag||r.draft||r.prerelease||!/^sha256:[a-f0-9]{64}$/.test(a?.digest||""))throw Error("正式版或成品摘要无效");fs.writeFileSync("dist/release-notes.txt",r.body);fs.writeFileSync("dist/archive.sha256",a.digest.slice(7)+"  dist/"+a.name+"\n")'
+          gh release download "$RELEASE_TAG" --pattern "$ARCHIVE" --dir dist
+          sha256sum -c dist/archive.sha256
+      - name: Mirror the source tag and branch to Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_USERNAME: ${{ vars.GITEE_USERNAME }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          test -n "$GITEE_TOKEN" || { echo "GITEE_TOKEN is missing"; exit 1; }
+          if [ -z "$GITEE_USERNAME" ]; then
+            GITEE_USERNAME=$(node --input-type=module -e 'const url=new URL("https://gitee.com/api/v5/user");url.searchParams.set("access_token",process.env.GITEE_TOKEN);const r=await fetch(url,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("Gitee identity lookup failed: HTTP "+r.status);const user=await r.json();if(!user.login)throw Error("Gitee login is unavailable");console.log(user.login)')
+          fi
+          export GITEE_USERNAME
+          askpass=$(mktemp)
+          trap 'rm -f "$askpass"' EXIT
+          printf '%s\n' '#!/bin/sh' 'case "$1" in *Username*) printf "%s\n" "$GITEE_USERNAME";; *) printf "%s\n" "$GITEE_TOKEN";; esac' > "$askpass"
+          chmod 700 "$askpass"
+          git fetch origin master
+          git merge-base --is-ancestor "refs/tags/$RELEASE_TAG" FETCH_HEAD
+          GIT_ASKPASS="$askpass" GIT_TERMINAL_PROMPT=0 git push https://gitee.com/hackloop/metaontic-video.git FETCH_HEAD:refs/heads/master "refs/tags/$RELEASE_TAG"
+      - name: Publish and verify Gitee release assets
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           RELEASE_TAG: ${{ inputs.tag }}
-        run: |
-          for ARCHIVE in dist/*.tgz; do
-            node scripts/publish-gitee.mjs "$RELEASE_TAG" "$ARCHIVE" dist/release-notes.txt
-          done
+        run: node scripts/publish-gitee.mjs "$RELEASE_TAG" "dist/metaontic-video-${RELEASE_TAG#v}.tgz" dist/release-notes.txt

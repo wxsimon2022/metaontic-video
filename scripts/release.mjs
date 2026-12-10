@@ -55,11 +55,11 @@ const help = `一键发布（准备好完整说明与指南后执行）：
   node scripts/release.mjs 3.13.4 --notes .local/release-plan.json --dry-run
   node scripts/release.mjs 3.13.4 --all --notes .local/release-plan.json
   node scripts/release.mjs 3.13.4 --all --resume
-默认只发 Gitee，并在本机打包后直接创建 Release、上传核对成品（需要本机 GITEE_TOKEN）。
-想交给 Gitee Go 流水线打包发布时加 --pipeline（--ci 是同义写法）：本机只做准备、提交、打标签并推送，成品打包、制品库归档与 Gitee Release 都由流水线按标签完成，本机不需要 GITEE_TOKEN。
+默认或 --all：本地打包，GitHub 双平台检查后发布 GitHub 和 npm，再由 GitHub Actions 同步同一份成品到 Gitee。
+历史 Gitee 单端补发可用 --local；Gitee Go 保留手动补发。
 需要同时同步 GitHub（含双平台安装校验）时加 --both，或 --github <地址>；--both 走本机收尾，不要与 --pipeline 同时用。
 --all 一键发布 Gitee、GitHub、npm 并校验中国镜像同步；需 npm 发布凭据，与 --pipeline / --github-only 互斥。
-三端共享构建与双平台安装检查，通过后启动三个独立进程并行发布；失败端同版本续跑，已完成端仅核验。
+GitHub 与 npm 使用同一份成品，通过核对后才调度 Gitee 镜像；失败同版本续跑，已完成端仅核验。
 可选：--gitee <Gitee仓库地址> --branch master
 --dry-run 只显示范围与计划，不写文件、不改版本、不提交、不联网发布。
 --github-only 仅推送 GitHub 标签并发布 GitHub Release，不写入 Gitee。
@@ -71,7 +71,7 @@ export async function main(argv) {
     const {createInterface}=await import('node:readline/promises');
     const input=createInterface({input:process.stdin,output:process.stdout});
     let entered;
-    try { console.log('正式发布：请先填写 .local/release-plan.json 并同步指南；默认在本机打包并发布 Gitee Release（加 --pipeline 交给流水线）。'); entered=(await input.question('请输入正式版本号（默认只升第三位，如 3.13.4；第三位到 99 才进第二位）：')).trim(); } finally { input.close(); }
+    try { console.log('正式发布：请先填写 .local/release-plan.json 并同步指南；默认发布 GitHub 和 npm，由 GitHub Actions 同步到 Gitee。'); entered=(await input.question('请输入正式版本号（默认只升第三位，如 3.13.4；第三位到 99 才进第二位）：')).trim(); } finally { input.close(); }
     if(!entered)return;
     return main([entered,...argv.slice(1)]);
   }
@@ -93,6 +93,8 @@ export async function main(argv) {
     else if(['--notes','--github','--gitee','--branch'].includes(key) && argv[i+1] && !argv[i+1].startsWith('--')) { opts[key.slice(2)]=argv[++i]; if(key==='--github')opts.targets='both'; }
     else throw Error(`未知参数或缺少参数值：${key}`);
   }
+  if(opts.pipeline)throw Error('Gitee Go 自动发版已停用，直接运行发布命令即可由 GitHub Actions 同步 Gitee。');
+  if(!opts.local&&opts.targets==='gitee') {opts.all=true;opts.targets='both';opts.local=true;}
   if(opts.all&&argv.includes('--github-only'))throw Error('--all 不能与 --github-only 同用');
   if(opts.all&&opts.pipeline)throw Error('--all 不能与 --pipeline 同用');
   if(opts.pipeline&&opts.local)throw Error('--pipeline（或 --ci）与 --local（或 --both）不能同时用：前者交给 Gitee Go 流水线发布，后者在本机打包发布');
@@ -102,7 +104,7 @@ export async function main(argv) {
   const github=repository(opts.github,'github.com'),gitee=repository(opts.gitee,'gitee.com');
   const includeGithub=opts.targets!=='gitee';
   const githubOnly=opts.targets==='github';
-  const channel=opts.all?'Gitee + GitHub + npm / 中国镜像':githubOnly?'仅 GitHub':includeGithub?'Gitee + GitHub':'仅 Gitee';
+  const channel=opts.all?'GitHub + npm / 中国镜像，流水线同步 Gitee':githubOnly?'仅 GitHub':includeGithub?'Gitee + GitHub':'仅 Gitee';
   // Current workflow mirrors to this configured Gitee repository. Reject silently publishing elsewhere.
   if(gitee.slug!=='hackloop/metaontic-video')throw Error('当前CI绑定hackloop/metaontic-video，变更目标前请同步CI镜像配置');
   process.chdir(root);
@@ -149,7 +151,7 @@ export async function main(argv) {
     const route=pipeline
       ? '提交/标签 → 推送标签 → Gitee Go 流水线按标签构建、测试、打包 → 发布 Gitee Release 并归档制品库'
       : (includeGithub?'打包/核对 → 提交/标签 → 推送 → 等待双平台CI → 核对两处附件':'打包/核对 → 提交/标签 → 推送 → 上传并核对 Gitee Release 附件');
-    console.log(`\nDRY RUN（${channel}）：计划检查 → 构建/测试 → ${route}${opts.all ? ' → 双平台检查后 GitHub/Gitee/npm 三进程并行发布 → 中国镜像同步核对' : ''}。`);printLinks();return;
+    console.log(`\nDRY RUN（${channel}）：计划检查 → 构建/测试 → ${route}${opts.all ? ' → GitHub/npm 发布与中国镜像核对 → GitHub Actions 同步 Gitee' : ''}。`);printLinks();return;
   }
   // 最新正式版以发布渠道为准：Gitee 单仓发布时不能依赖 GitHub Release 列表。
   const latestOfficial=async()=>{
@@ -251,7 +253,7 @@ export async function main(argv) {
   }
   // 先确认发布渠道凭据，避免推送成功后才因为缺令牌停半路；走流水线时本机不发布，所以不需要令牌。
   const token=process.env.GITEE_TOKEN;
-  if(!token && !pipeline && !githubOnly)throw Error('缺少 GITEE_TOKEN，无法发布 Gitee Release 附件；设置后可用相同版本 --resume 续跑');
+  if(!token && !pipeline && !githubOnly && !opts.all)throw Error('缺少 GITEE_TOKEN，无法发布 Gitee Release 附件；设置后可用相同版本 --resume 续跑');
   if(!token && pipeline)console.log('本机不发布 Release，无需 GITEE_TOKEN；令牌配在 Gitee 流水线变量里（GITEE_TOKEN）。');
   // 双仓并行推送，单仓失败按退避重试三次；GitHub 走 ssh 443，实测偶尔整段连不通，单次就放弃最耗时。
   const push=async(repo,host,label,refs=[target,tag])=>{
@@ -267,7 +269,8 @@ export async function main(argv) {
   if (includeGithub) {
     // Stage the local package as a draft; CI checks these exact bytes before public release.
     // Only the version tag is pushed to GitHub: its default branch may have independent history.
-    if (!githubOnly && !await push(gitee,'gitee.com','Gitee 分支',[target])) throw Error('Gitee 分支推送失败；保留标签后用 --resume 续跑');
+    if (opts.all && !await push(github,'github.com','GitHub 分支',[target])) throw Error('GitHub 分支推送失败；保留标签后用 --resume 续跑');
+    if (!opts.all && !githubOnly && !await push(gitee,'gitee.com','Gitee 分支',[target])) throw Error('Gitee 分支推送失败；保留标签后用 --resume 续跑');
     if (!await push(github,'github.com','GitHub 标签',[tag])) throw Error('GitHub 标签推送失败；保留标签后用 --resume 续跑');
     const archive=path.join(out,assets[0]);
     if (!existsSync(archive)) throw Error(`缺少成品 ${archive}`);
@@ -318,15 +321,30 @@ export async function main(argv) {
     run('gh',['release','download',tag,'--repo',github.slug,'--dir',stagedDir,'--pattern',assets[0],'--clobber']);
     const stagedDigest=createHash('sha256').update(readFileSync(path.join(stagedDir,assets[0]))).digest('hex');
     if(stagedDigest!==localDigest)throw Error('双平台已检验成品与本地成品不一致，停止三端发布');
-    if(!await push(gitee,'gitee.com','Gitee 标签',[tag]))throw Error('Gitee 标签推送失败；同版本续跑');
-    await runReleaseChannels({common:{version,tag,archive,out,sha256:localDigest,notes:notesText,githubRepo:github.slug,workflowId:workflow.databaseId,expectedSha:git('rev-parse',`${tag}^{commit}`)}});
+    await runReleaseChannels({
+      common:{version,tag,archive,out,sha256:localDigest,notes:notesText,githubRepo:github.slug,workflowId:workflow.databaseId,expectedSha:git('rev-parse',`${tag}^{commit}`)},
+      channels:['github','npm'],
+    });
     run(process.execPath,['scripts/market-index.mjs']);
     if(git('status','--short','--','market/index.json')) {
       run('git',['add','market/index.json']);run('git',['commit','-m',`chore(market): 切换 ${tag} 到 npm 来源`]);
-      if(!await push(gitee,'gitee.com','Gitee 市场索引',[target]))throw Error('三端已完成但 Gitee 索引未推送');
-      if(!await push(github,'github.com','GitHub 市场索引',[target]))throw Error('三端已完成但 GitHub 索引未推送');
     }
-    console.log('三端并行发布完成：中国镜像已核对目标版本、组合包声明和成品完整性。');printLinks();return;
+    if(!await push(github,'github.com','GitHub 市场索引',[target]))throw Error('GitHub 市场索引未推送');
+    const mirrorWorkflow='sync-gitee.yml';
+    const mirrorTitle=`Mirror to Gitee ${tag}`;
+    const mirrorRuns=()=>JSON.parse(gh('run','list','--repo',github.slug,'--workflow',mirrorWorkflow,'--event','workflow_dispatch','--limit','15','--json','databaseId,displayTitle,status,conclusion'))
+      .filter(run=>run.displayTitle===mirrorTitle);
+    let mirror=mirrorRuns().find(run=>run.conclusion==='success'||run.status!=='completed');
+    if(!mirror) {
+      run('gh',['workflow','run',mirrorWorkflow,'--repo',github.slug,'--ref',target,'-f',`tag=${tag}`]);
+      for(let attempt=0;attempt<20&&!mirror;attempt++) {
+        await new Promise(resolve=>setTimeout(resolve,3000));
+        mirror=mirrorRuns().find(run=>run.conclusion==='success'||run.status!=='completed');
+      }
+    }
+    if(!mirror)throw Error('GitHub/npm 已公开，尚未找到本版 Gitee 镜像流水线；同版本续跑');
+    if(mirror.conclusion!=='success')run('gh',['run','watch',String(mirror.databaseId),'--repo',github.slug,'--exit-status','--interval','10']);
+    console.log('GitHub、npm 和中国镜像已核对，Gitee 流水线已同步同一成品。');printLinks();return;
   }
   const watched=run('gh',['run','watch',String(workflow.databaseId),'--exit-status','--interval','10','--repo',github.slug],{optional:true});
   const release=run('gh',['release','view',tag,'--repo',github.slug,'--json','assets,isPrerelease,body'],{capture:true,optional:true});
