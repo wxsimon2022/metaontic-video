@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readable, scriptContent } from '../../film-production/approvals/approval.presenter.js';
+import { approvalChunks, readable, scriptContent } from '../../film-production/approvals/approval.presenter.js';
 import { resolveModel } from '../providers/connection.js';
 import { assertCompiledProduction } from '../../film-production/production.binding.js';
 import { validateExtensionDuration } from '../workflow/planning.js';
@@ -92,6 +92,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
       resume: { type: 'string', description: 'review_segment审核已完成分段，传原resumeDir；先正文展示视频，再调用本动作弹结果确认窗。' },
       action: { type: 'string', enum: ['prepare', 'review', 'storyboard', 'status', 'review_segment'] }, projectId: { type: 'string' },
       useCompiledPlan: { type: 'boolean', description: '专业项目 review 可读取已绑定的编译参数。specification 仅需补充已确认的参考图或其他执行选项，不能覆盖编译内容。' },
+      materialPart: { type: 'integer', minimum: 1, description: '专业项目制作脚本页码；按返回的 nextArguments 逐页展示。' },
       captureScript: { type: 'boolean', description: '传true时插件把本轮用户可见正文里的完整脚本落成script.md：脚本只需在正文生成一次，不要再用写文件工具写一遍。首次storyboard时使用；review复用已保存稿件，不重复捕获。改稿后重新storyboard并展示新版。' },
       duration: { type: 'integer', description: `prepare时仅传用户已明确指定或回答确认的目标总秒数；普通短片4–60秒，专业项目最长${MAX_TOTAL_SECONDS}秒，超过上限不会自动截短。原始需求未写但已在完善创意中回答也必须传值；同项目沿用已保存值，只有从未确认才省略。续拍指本次新增的总秒数，不是每段时长。` },
       ratio: { type: 'string', enum: ['16:9', '9:16'], description: 'prepare时传用户已确认的画幅；普通项目会持久化为脚本、分镜、审核和生成的唯一画幅。' },
@@ -145,18 +146,34 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         if (!script.trim()) throw new Error('还没读到脚本文件：先在正文贴出完整脚本并传captureScript，或先把脚本写到scriptPath。');
         if (!captured) validate(script);
         if (!project.planning) project.planning = planning;
-        const version = nextStoryboardVersion(await readdir(path.dirname(scriptPath)).catch(() => []));
-        const svg = renderStoryboardSvg(script, { version, ratio: planning.ratio });
-        const target = path.join(path.dirname(scriptPath), storyboardFileName(version));
-        await writeFile(target, svg, { mode: 0o600,flag:'wx' });
-        project.storyboard={projectId:project.id,path:target,scriptPath,scriptHash:await scriptDigest(scriptPath),imageHash:await scriptDigest(target),version};
-        syncScriptQuestions(project,pendingScriptQuestions(script),project.storyboard.scriptHash);
-        project.approved=null;
-        await writeProject(project);
-        return { projectId: project.id, status: 'draft', path: target, scriptPath, version, shots: scriptStoryboardShots(script).length, bytes: Buffer.byteLength(svg, 'utf8'), planning: planningSummary(planning),
-          markdown: `![分镜示意图](<${target}>)`, link: `[打开原图](<${target}>)`,
-          ...(compiled?{presentation:{scriptPath,markdown:`${script}\n\n![分镜示意图](<${target}>)\n\n[打开原图](<${target}>)`},
-            reviewArguments:{action:'review',projectId:project.id,scriptPath,toolName:'video_generate',useCompiledPlan:true}}:{}),
+        const pages=compiled?approvalChunks(script,12000):null;
+        const part=args.materialPart ?? 1;
+        if(!Number.isSafeInteger(part)||part<1||part>(pages?.length??1))throw new Error('INVALID_MATERIAL_PART');
+        const scriptHash=await scriptDigest(scriptPath);
+        let board=project.storyboard;
+        const reuse=compiled&&board?.projectId===project.id&&board.scriptPath===scriptPath&&board.scriptHash===scriptHash
+          &&board.imageHash&&await scriptDigest(board.path).catch(()=>'')===board.imageHash;
+        let bytes;
+        if(!reuse) {
+          const version=nextStoryboardVersion(await readdir(path.dirname(scriptPath)).catch(()=>[]));
+          const svg=renderStoryboardSvg(script,{version,ratio:planning.ratio});
+          const target=path.join(path.dirname(scriptPath),storyboardFileName(version));
+          await writeFile(target,svg,{mode:0o600,flag:'wx'});
+          board={projectId:project.id,path:target,scriptPath,scriptHash,imageHash:await scriptDigest(target),version};
+          bytes=Buffer.byteLength(svg,'utf8');
+          project.storyboard=board;
+          syncScriptQuestions(project,pendingScriptQuestions(script),scriptHash);
+          project.approved=null;
+          await writeProject(project);
+        }
+        const target=board.path;
+        const markdown=`![分镜示意图](<${target}>)`,link=`[打开原图](<${target}>)`;
+        const last=!pages||part===pages.length;
+        return {projectId:project.id,status:project.approved?'approved':'draft',path:target,scriptPath,version:board.version,
+          shots:scriptStoryboardShots(script).length,bytes,planning:planningSummary(planning),...(last?{markdown,link}:{}),
+          ...(pages?{presentation:{scriptPath,part,parts:pages.length,markdown:last?`${pages[part-1]}\n\n${markdown}\n\n${link}`:pages[part-1]},
+            ...(last?{reviewArguments:{action:'review',projectId:project.id,scriptPath,toolName:'video_generate',useCompiledPlan:true}}
+              :{nextArguments:{action:'storyboard',projectId:project.id,materialPart:part+1}})}:{}),
           hint: '脚本已保存，后续review只传scriptPath，不传captureScript，也不重复展示同版脚本。把 markdown 与 link 原样放进用户可见正文一次，再调用review；不要预判SVG无法显示，不自行转PNG、截图或运行浏览器/系统转换命令，自行转换图不能替代审核绑定原图。补展示只贴presentation.markdown，不追加已经展示的图片或其他格式副本。示意图为本地符号草图，只辅助理解主体类别，不代表精确构图、真实文物外观或生成效果；未知主体会标注待细化。不要自己写绘图代码或 SVG，也不要调用付费出图模型。' };
         });
       }
@@ -189,7 +206,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
             replaceProjectPlanning(data, plan);
           }
           const planning = data.planning;
-          const compiledNextAction = '只传 action:storyboard 和 projectId，生成已编译剧本及分镜，展示 presentation.markdown 后按 reviewArguments 审核。';
+          const compiledNextAction = '只传 action:storyboard 和 projectId，生成已编译剧本及分镜，按 nextArguments 逐页展示 presentation.markdown，最后按 reviewArguments 审核。';
           if (['product', 'scenery', 'provided_images'].includes(data.subjectType)) {
             data.choice = data.subjectType === 'scenery' ? 'not_needed' : data.subjectType === 'product' ? 'product_reference' : 'provided_images'; await writeProject(data);
             const route = data.subjectType === 'product'
@@ -280,7 +297,9 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
           && await scriptDigest(board.path).catch(()=>'') === board.imageHash) {
           return { projectId:data.id, status:'approved', reused:true,...approvedResult(approval), nextAction };
         }
-        const gate = await reviewGuard.gate({ ...exec, name: 'ask_user_question', arguments: { requireStoryboard: true, requiredProjectId:data.id,requiredScriptPath:scriptPath,requiredScriptHash:scriptHash,requiredStoryboard:data.storyboard,requiredScriptText: scriptBody, questions: [{ id: 'script_review', question: '审核当前脚本' }] } });
+        const compiledDirectory=data.filmSource?path.join(path.dirname(data.filmSource.path),`production-${data.id}`):null;
+        const scriptParts=path.dirname(scriptPath)===compiledDirectory?approvalChunks(scriptBody,12000):[scriptBody];
+        const gate = await reviewGuard.gate({ ...exec, name: 'ask_user_question', arguments: { requireStoryboard: true, requiredProjectId:data.id,requiredScriptPath:scriptPath,requiredScriptHash:scriptHash,requiredStoryboard:data.storyboard,requiredScriptText: scriptBody, requiredScriptParts:scriptParts, questions: [{ id: 'script_review', question: '审核当前脚本' }] } });
         if (gate) {
           const board=data.storyboard;
           const currentBoard=board?.projectId===data.id && board.scriptHash===scriptHash
@@ -288,11 +307,12 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
             && await scriptDigest(board.path).catch(()=>'')===board.imageHash;
           const missingMaterials=gate.missingMaterials || ['script','storyboard'];
           const needsScript=missingMaterials.includes('script'),needsStoryboard=missingMaterials.includes('storyboard');
-          const markdown=[...(needsScript?[scriptBody]:[]),...(needsStoryboard?[`![分镜示意图](<${board?.path}>)\n\n[打开原图](<${board?.path}>)`]:[])].join('\n\n');
+          const missingPart=gate.missingScriptPart||1;
+          const markdown=[...(needsScript?[scriptParts[missingPart-1]]:[]),...(needsStoryboard?[`![分镜示意图](<${board?.path}>)\n\n[打开原图](<${board?.path}>)`]:[])].join('\n\n');
           return {projectId:data.id,status:'blocked',reason:gate.reason,
             repairAction:currentBoard?'present_current_materials':'regenerate_storyboard',
-            ...(currentBoard?{presentation:{scriptPath,storyboardPath:board.path,missingMaterials,markdown}}:{}),
-            nextAction:currentBoard?`只补展示presentation.missingMaterials列出的材料，将presentation.markdown原样放在一条用户可见正文中（不要改写或自行转图，也不要追加已展示图片或其他格式副本）；${needsScript?'按当前保存稿补齐正文':'当前剧本已完整展示，不要重复贴剧本'}，${needsStoryboard?'补齐绑定分镜原图':'当前分镜已展示，无需重复'}。然后沿用同一projectId、scriptPath和specification重试review；不重建项目、不重写文件、不重复捕获脚本。`:'本项目分镜缺失或已过期。沿用本projectId与scriptPath调用storyboard，展示返回的原图后再review；已展示的同版剧本无需重复，不使用其他项目或自行转换的图片。'};
+            ...(currentBoard?{presentation:{scriptPath,storyboardPath:board.path,missingMaterials,markdown,...(needsScript&&scriptParts.length>1?{part:missingPart,parts:scriptParts.length}:{})}}:{}),
+            nextAction:currentBoard?`只补展示presentation.missingMaterials列出的材料，将presentation.markdown原样放在一条用户可见正文中（不要改写或自行转图，也不要追加已展示图片或其他格式副本）；${needsScript?'按当前保存稿补齐正文':'当前剧本已完整展示，不要重复贴剧本'}，${needsStoryboard?'补齐绑定分镜原图':'当前分镜已展示，无需重复'}。还有脚本页时使用 storyboard 的 materialPart 依次读取并展示，再沿用同一 projectId、scriptPath 和本次制作参数重试 review；不重建项目、不重写文件、不重复捕获脚本。`:'本项目分镜缺失或已过期。沿用本projectId与scriptPath调用storyboard，展示返回的原图后再review；已展示的同版剧本无需重复，不使用其他项目或自行转换的图片。'};
         }
         const service = ctx.get?.('userQuestions') || exec.agent?.ctx?.get?.('userQuestions');
         if (!service?.ask || approvalPolicy(ctx, exec) === 'never') return { projectId: data.id, status: 'pending',  reason: '无法取得脚本审核答复，未生成。' };

@@ -147,7 +147,18 @@ export function createStoryboardReviewGuard({ log = appendRequestLog } = {}) {
     }
     if(args.requiredProjectId) {
       const binding=args.requiredStoryboard;
-      const scriptShown=!!state?.messages.some(text=>readableText(text).includes(readableText(args.requiredScriptText)));
+      const parts=Array.isArray(args.requiredScriptParts)&&args.requiredScriptParts.length
+        ? args.requiredScriptParts : [args.requiredScriptText];
+      const visible=(state?.messages||[]).map(readableText);
+      let messageIndex=0;
+      const missingIndex=parts.findIndex(part=>{
+        const expected=readableText(part);
+        const found=visible.findIndex((text,index)=>index>=messageIndex&&text.includes(expected));
+        if(found<0)return true;
+        messageIndex=found+1;
+        return false;
+      });
+      const scriptShown=missingIndex===-1;
       if(!binding || binding.projectId!==args.requiredProjectId || binding.scriptHash!==args.requiredScriptHash
         || path.resolve(binding.scriptPath)!==path.resolve(args.requiredScriptPath)) {
         return {kind:'deny',missingMaterials:[...(scriptShown?[]:['script']),'storyboard'],reason:'本项目分镜未绑定当前脚本版本，请先调用storyboard生成并展示本版分镜。'};
@@ -157,7 +168,8 @@ export function createStoryboardReviewGuard({ log = appendRequestLog } = {}) {
       const storyboardShown=!!shownHash && shownHash===binding.imageHash && currentHash===binding.imageHash;
       const missingMaterials=[...(scriptShown?[]:['script']),...(storyboardShown?[]:['storyboard'])];
       if(!scriptShown) {
-        return {kind:'deny',missingMaterials,reason:'当前版本脚本尚未完整展示，不能用旧稿或多条摘要拼接通过。请完整展示当前稿件一次。'};
+        return {kind:'deny',missingMaterials,missingScriptPart:missingIndex+1,
+          reason:parts.length>1?`当前版本脚本缺少第 ${missingIndex+1}/${parts.length} 页，须按顺序完整展示。`:'当前版本脚本尚未完整展示，不能用旧稿或多条摘要拼接通过。请完整展示当前稿件一次。'};
       }
       if(!storyboardShown) {
         return {kind:'deny',missingMaterials,reason:'本项目当前版本分镜尚未实际展示，或图片已改变。'+linkHint(binding.path)+'当前剧本已完整展示，无需重复贴出。'};

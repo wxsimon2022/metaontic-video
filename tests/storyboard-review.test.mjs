@@ -147,3 +147,20 @@ test('next turn without review ask is reported missing too',async()=>{
  h.observe('tool/call',{turn:2,name:'video_estimate'});
  assert.deepEqual(h.logged.map(entry=>entry.event),['storyboard_review_missing']);
 });
+
+test('专业长片制作审核逐页核对完整原文、顺序和同版分镜图',async()=>{
+ const {guard,exec,body}=setup();
+ const parts=['场次甲：清晨越过沙丘。','场次乙：沿着绿线前行。','场次丙：灯亮后收束。'];
+ const scriptPath=path.join(dir,'long-script.md');
+ const scriptHash='current-script';
+ const imageHash=createHash('sha256').update(await readFile(image)).digest('hex');
+ Object.assign(exec.arguments,{requiredProjectId:'film',requiredScriptPath:scriptPath,requiredScriptHash:scriptHash,
+  requiredScriptText:parts.join('\n'),requiredScriptParts:parts,
+  requiredStoryboard:{projectId:'film',scriptPath,scriptHash,path:image,imageHash}});
+ body(parts[1]);body(parts[0]);body(parts[2]);body(`![分镜示意图](<${image}>)`);
+ assert.equal((await guard.gate(exec)).missingScriptPart,2);
+ body(parts[1]);
+ assert.equal((await guard.gate(exec)).missingScriptPart,3);
+ body(parts[2]);
+ assert.equal(await guard.gate(exec),null);
+});
