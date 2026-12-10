@@ -81,3 +81,13 @@ test('画框遵循明确规格，竖屏不画成横屏，长对白与运镜仍�
   const frame = /<svg x="[^"]+" y="[^"]+" width="([^"]+)" height="([^"]+)"[^>]*data-sketch/.exec(override);
   assert.ok(Math.abs(Number(frame[1]) / Number(frame[2]) - 16 / 9) < 1e-9);
 });
+
+test('已有脚本的景别代码只在分镜图展示时转为中文', () => {
+  const script = '# 测试\n\n| 镜号 | 时长 | 画面 | 景别 | 运镜 |\n| --- | --- | --- | --- | --- |\n| S1 | 5秒 | 蜜瓜放在桌面 | MCU | 固定 |';
+  const [shot] = api.scriptStoryboardShots(script);
+  assert.equal(shot.camera,'中近景 · 固定');
+  assert.match(shot.visual,/景别：中近景/);
+  const svg=api.renderStoryboardSvg(script);
+  assert.match(svg,/中近景/);
+  assert.doesNotMatch(svg,/MCU/);
+});

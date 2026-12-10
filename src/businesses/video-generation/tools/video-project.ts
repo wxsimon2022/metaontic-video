@@ -1,4 +1,5 @@
-import { scriptContent } from '../../film-production/approvals/approval.presenter.js';
+import { createHash } from 'node:crypto';
+import { readable, scriptContent } from '../../film-production/approvals/approval.presenter.js';
 import { resolveModel } from '../providers/connection.js';
 import { assertCompiledProduction } from '../../film-production/production.binding.js';
 import { validateExtensionDuration } from '../workflow/planning.js';
@@ -64,15 +65,16 @@ async function compiledStoryboardScript(project:any, model:string) {
   const cell=(value:unknown)=>String(value??'').replace(/\r?\n/g,' ').replace(/\|/g,'&#124;');
   const prompts=new Map(source.artifacts.prompts.data.prompts.map(row=>[row.shot_id,row.prompt]));
   const rows=source.artifacts.shots.data.shots.map(shot=>[
-    shot.shot_id,`${(shot.end_ms-shot.start_ms)/1000}秒`,shot.action || shot.description || prompts.get(shot.shot_id),
-    shot.shot_size,shot.camera_movement,
+    shot.shot_id,`${(shot.end_ms-shot.start_ms)/1000}秒`,shot.subject_action || shot.action || shot.description || prompts.get(shot.shot_id),
+    shot.shot_size==null?'':readable(shot.shot_size,0,'shot_size'),shot.camera_movement,
   ].map(cell).join(' | '));
   const body=[`# ${source.title}`,`画幅：${spec.ratio} · 清晰度：${spec.resolution} · 时长：${spec.duration} 秒`,
     scriptContent(source.artifacts.script.data),
     ['## 分镜表','','| 镜号 | 时长 | 画面 | 景别 | 运镜 |','| --- | --- | --- | --- | --- |',...rows.map(row=>`| ${row} |`)].join('\n'),
   ].join('\n\n');
   validateStoryboardTimeline(body,project.duration);
-  const file=path.join(path.dirname(project.filmSource.path),`production-${project.id}`,'script.md');
+  const identity=createHash('sha256').update(body).digest('hex').slice(0,20);
+  const file=path.join(path.dirname(project.filmSource.path),`production-${project.id}`,`script-${identity}.md`);
   await mkdir(path.dirname(file),{recursive:true,mode:0o700});
   try {await writeFile(file,body,{flag:'wx',mode:0o600});}
   catch(error) {

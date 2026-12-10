@@ -154,7 +154,7 @@ test('new professional project completes approved evidence chain and persists co
   observe(exec.agent.session,{type:'assistant/message',data:{message:{content:[{type:'text',text:state.approval_material.markdown}]}}});
   state=await tool.execute({action:'approve',projectId,stage:'script',expectedRevision:state.revision},exec);
   await submit('assets',data.assets.data);
-  await submit('shots',{shots:data.shots.data.shots.map(s=>({...s,chapter_id:'c',narrative_purpose:'呈现杯子的移动',costume_ids:[],dialogue_refs:[]}))});
+  await submit('shots',{shots:data.shots.data.shots.map(s=>({...s,chapter_id:'c',narrative_purpose:'呈现杯子的移动',subject_action:'杯子沿桌面移动',shot_size:'MCU',costume_ids:[],dialogue_refs:[]}))});
   const shots=state.nextTask.inputs.shots.data.shots;
   await submit('prompts',{prompts:data.prompts.data.prompts.map((p,i)=>({...p,location_id:shots[i].location_id,scene_state_id:shots[i].scene_state_id,duration_ms:shots[i].duration_ms,generation_mode:'TEXT_TO_VIDEO',dialogue_refs:[]}))});
   const beforeConflict=state.revision;
@@ -196,7 +196,8 @@ test('new professional project completes approved evidence chain and persists co
   assert.match(board.presentation.markdown,/镜号.*时长.*画面/);
   assert.equal(board.shots,2);
   assert.deepEqual(board.reviewArguments,{action:'review',projectId:video.id,scriptPath:board.scriptPath,toolName:'video_generate',useCompiledPlan:true});
-  assert.match(await readFile(board.scriptPath,'utf8'),/h1.*7秒/);
+  assert.match(await readFile(board.scriptPath,'utf8'),/h1.*7秒.*杯子沿桌面移动.*中近景/);
+  assert.doesNotMatch(board.presentation.markdown,/\| MCU \|/);
   const [generation,extension]=workflowApi.properties({model});
   const projectTool=workflowApi.projectTool({model},{
    get:()=>({ask:async()=>({answers:[{id:'script_review',selected:['脚本通过']}]})}),

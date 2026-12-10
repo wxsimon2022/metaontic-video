@@ -1,6 +1,9 @@
+import { readable } from '../../film-production/approvals/approval.presenter.js';
 /** workflow/storyboard-shots：从脚本正文里解析并校验真实分镜表。
  *  只认表头里同时有「镜号/镜头/镜」与「画面」的 Markdown 表；没有就返回空，不编造镜头或秒数。
  *  渲染使用宽松解析；脚本审核和分镜生成使用严格校验，行数、逐行时长和总时长必须与同一份生成计划一致。 */
+
+const isShotSizeColumn = (value: string) => /景别|镜别|shot\s*size/i.test(value);
 
 const cells = (line: string) => line.trim().replace(/^\|/, '').replace(/\|$/, '')
   .split(/(?<!\\)\|/).map(value => value.trim().replace(/\\\|/g, '|'));
@@ -26,7 +29,7 @@ export function inspectStoryboardTable(script: string) {
     const visualAt = header.findIndex(value => /画面|visual|详情|描述/i.test(value));
     if (titleAt < 0 || visualAt < 0 || titleAt === visualAt) continue;
     const timeAt = header.findIndex(value => /时间|时长|time|duration/i.test(value));
-    const framingAt = header.findIndex(value => /景别|镜别|shot\s*size/i.test(value));
+    const framingAt = header.findIndex(isShotSizeColumn);
     const viewAt = header.findIndex(value => /视角|机位角度|view\s*angle|angle|perspective/i.test(value));
     const moveAt = header.findIndex(value => /运镜|camera|movement/i.test(value));
     const cameraAt = [...new Set([framingAt, viewAt, moveAt].filter(index => index >= 0))].sort((a, b) => a - b);
@@ -50,7 +53,7 @@ export function inspectStoryboardTable(script: string) {
         raw: row,
         title: row[titleAt],
         visual,
-        camera: cameraAt.map(index => row[index]).filter(Boolean).join(' · '),
+        camera: cameraAt.map(index => index===framingAt?readable(row[index],0,'shot_size'):row[index]).filter(Boolean).join(' · '),
         sfx: soundAt >= 0 ? row[soundAt] || '' : '',
         dialogue: dialogueAt >= 0 && row[dialogueAt] ? [{ role: '剧本对白', line: row[dialogueAt] }] : [],
         ...(duration != null && duration > 0 ? { duration } : {}),
@@ -67,7 +70,7 @@ export function inspectStoryboardTable(script: string) {
 export function scriptStoryboardShots(script: string) {
   return inspectStoryboardTable(script).rows.filter(row => row.valid).map(row => ({
     title: row.title,
-    visual: row.header.map((heading: string, index: number) => `${heading}：${row.raw[index]}`).join('\n'),
+    visual: row.header.map((heading: string, index: number) => `${heading}：${isShotSizeColumn(heading)?readable(row.raw[index],0,'shot_size'):row.raw[index]}`).join('\n'),
     camera: row.camera,
     sfx: row.sfx,
     dialogue: row.dialogue,
