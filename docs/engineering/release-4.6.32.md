@@ -10,7 +10,8 @@ MetaOnticVideo v4.6.32
 
 验证
 - 本地构建及测试通过。
-- 本条按仅 Gitee 发布处理：未运行 GitHub 双平台 CI，也没做 Windows 桌面实测，Windows 兼容性只有构建与打包层面的保证。
+- GitHub Actions 48550935617 的 Windows/macOS 成品安装检查均通过。Gitee、GitHub、npm 官方源和中国镜像的公开成品均与双平台检查的同一份 tgz 一致。
+- 成品 SHA-256 为 `db3ec91b04ecd1c9f95eeeb5c012e6549b3a50a40697e33275e20c0611c803fa`。
 - 桌面GUI与付费调用未由发布脚本自动验证。
 
 指南核对：已同步本地 Markdown 指南的专业创作选项和材料校验恢复步骤，核对审核、费用确认及在线安装入口。PDF 与配图保留原文件。npm 官方源与中国镜像 v4.6.31 成品完整性一致。
