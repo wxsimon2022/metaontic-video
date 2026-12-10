@@ -8,6 +8,7 @@ const result=await build({stdin:{contents:`export * from './src/businesses/film-
 export * from './src/businesses/film-production/projects/project.service.ts';
 export {filmDirectorBusiness} from './src/businesses/film-production/index.ts';
 export * from './src/businesses/film-production/roles/index.ts';
+export * from './src/businesses/film-production/contracts/submission.ts';
 export * from './src/businesses/film-production/workflows/workflow.engine.ts';
 export * from './src/businesses/film-production/artifacts/artifact.service.ts';
 export * from "./src/businesses/film-production/reviews/independent-review.ts";
@@ -262,6 +263,19 @@ test('分镜路由显式提供与预检相同的镜头字段契约',()=>{
  assert.deepEqual(task.submission_contract.required_arrays,['shots']);
  assert.deepEqual(task.submission_contract.item_required_arrays.shots,['character_ids','prop_ids','costume_ids','dialogue_refs']);
  assert.match(task.submission_contract.instructions,/无对白才为空/);
+});
+test('提示词提交一次报告所有缺失文本字段，分镜预检识别 data 外壳',()=>{
+ const project={...state('DRAMA'),schema_version:'3.1.0'};
+ const checked=api.checkSubmission(project,'prompts',{
+  prompts:[{shot_id:'sh01',duration_ms:15000,dialogue_refs:[],prompt:'暮色中的河岸'}],
+ });
+ assert.equal(checked.valid,false);
+ for(const field of ['location_id','scene_state_id','generation_mode']) {
+  assert.ok(checked.issues[0].message.includes(`SCHEMA_REQUIRED_TEXT:${field} (prompts[0])`));
+ }
+ const wrapped=api.checkSubmission(project,'shots',{data:{shots:[]}});
+ assert.equal(wrapped.valid,false);
+ assert.match(wrapped.issues[0].message,/把 data.shots 移到材料顶层/);
 });
 test('模型占位值提交前拒绝，旧模型可通过正式入口修订且保留创意剧本批准',()=>{
  for(const target_model of ['占位文字','placeholder','MODEL_ID','unknown'])assert.throws(()=>api.createProjectSpec('x','y',15000,{target_model}),/INVALID_TARGET_MODEL/);

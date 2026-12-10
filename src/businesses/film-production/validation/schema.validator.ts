@@ -1,4 +1,4 @@
-import { ITEM_ARRAYS, STAGE_ARRAYS } from '../contracts/fields.js';
+import { ITEM_ARRAYS, ITEM_TEXT_FIELDS, STAGE_ARRAYS } from '../contracts/fields.js';
 /** 新项目使用严格协议；历史项目保持兼容，不把缺少旧字段自动认定为新稿。 */
 export function validateV31(stage: string, value: any, state: any) {
   if(state.schema_version!=='3.1.0') return;
@@ -15,14 +15,22 @@ export function validateV31(stage: string, value: any, state: any) {
     for(const scene of value.scenes){text(scene,'location_id');text(scene,'scene_state_id');}
     for(const current of value.scene_states)text(current,'location_id');
   }
-  if(stage==='shots') for(const [index,shot] of (value.shots || []).entries()) {
-    for(const key of ['chapter_id','scene_id','location_id','scene_state_id','narrative_purpose'])text(shot,key);
-    positive(shot,'duration_ms',`shots[${index}] shot_id=${String(shot?.shot_id||'missing')}`);
-    for(const key of ITEM_ARRAYS.shots.shots)array(shot,key);
-  }
-  if(stage==='prompts') for(const [index,prompt] of (value.prompts || []).entries()) {
-    for(const key of ['location_id','scene_state_id','generation_mode'])text(prompt,key);
-    positive(prompt,'duration_ms',`prompts[${index}] shot_id=${String(prompt?.shot_id||'missing')}`);for(const key of ITEM_ARRAYS.prompts.prompts)array(prompt,key);
+  const requiredFields=ITEM_TEXT_FIELDS[stage];
+  if(requiredFields) {
+    const items=value[stage] || [];
+    const missing=new Map<string,string>();
+    for(const [index,item] of items.entries()) {
+      for(const key of requiredFields) {
+        if(!missing.has(key) && (typeof item?.[key]!=='string'||!item[key].trim())) {
+          missing.set(key,`SCHEMA_REQUIRED_TEXT:${key} (${stage}[${index}])`);
+        }
+      }
+    }
+    if(missing.size)throw Error([...missing.values()].join('；'));
+    for(const [index,item] of items.entries()) {
+      positive(item,'duration_ms',`${stage}[${index}] shot_id=${String(item?.shot_id||'missing')}`);
+      for(const key of ITEM_ARRAYS[stage][stage])array(item,key);
+    }
   }
   if(stage==='review') {
     const fragment=(issue:any)=>JSON.stringify({issue_id:issue?.issue_id,description:issue?.description,evidence:issue?.evidence,location:issue?.location,responsible_agent:issue?.responsible_agent,recheck_criteria:issue?.recheck_criteria}).slice(0,360);
