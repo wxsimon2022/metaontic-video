@@ -1,13 +1,13 @@
-# <img src="https://ai.mybfs.cn/promo/readme-title-zh.svg" width="840" height="44" alt="dsh-metaontic-video · DeepSeek Harness AI视频创作插件" />
+# <img src="https://ai.mybfs.cn/promo/readme-title-zh.svg" width="840" height="44" alt="dsh-metaontic-video · DeepSeek Harness AI视频与图片创作插件" />
 
 [English](./README.en.md)
 
-MetaOnticVideo 是 DeepSeek Harness（DSH）的 AI 视频制作助手，帮助个人创作者和小团队从想法或参考图出发，审核脚本、分镜与预算，再分段生成、续拍并合并成片。
+MetaOnticVideo 是 DeepSeek Harness（DSH）的 AI 视频与图片创作插件，帮助个人创作者和小团队把想法或参考素材变成可用视频与图片。视频可审核脚本、分镜与预算，再分段生成、续拍并合并；图片可文生图、基于原图修改，并先看预览再决定是否生成高清版。
 
 ## 能做什么
 
-- **快速创作**：在对话中作图、修改图片，或从想法与参考图制作视频。
-- **分段制作长视频**：逐段生成与续拍，保留进度，最后在本机合并。
+- **视频创作**：从创意、脚本和分镜走到文生视频、图生视频、分段续拍与本机合并。
+- **图片创作**：按描述生成图片或基于一张原图修改，支持 7 种比例；先出约 1K 预览，确认后可另付费生成约 2K 高清。
 
 脚本、图片和视频分别使用插件设置中配置的文本、图片和视频模型；普通对话仍使用 Harness 会话模型。文本脚本调用按渠道实际用量计费，不单独弹审批；视频生成仍须审核并确认费用。
 
@@ -34,8 +34,8 @@ https://github.com/wxsimon2022/metaontic-video/releases/latest/download/metaonti
 ## 开始使用
 
 1. 打开插件设置，选择 **MetaOntic AI**，填写 API密钥并保存。
-2. 在会话中选择 **视频创作助手**，描述想法或添加参考图。
-3. 确认需求，审核包含脚本、分镜和估价的完整方案，再确认费用并制作、预览结果。
+2. 在会话中按任务选择 **视频创作助手** 或 **图片创作助手**，描述需求或添加参考图。
+3. 按助手引导确认需求与费用：视频先审核完整方案，图片先生成预览。
 
 例如：“制作一条30秒竖屏720P的视频，表现清晨湖面的宁静。”
 

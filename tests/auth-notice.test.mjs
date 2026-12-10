@@ -6,7 +6,7 @@ test('chat AUTH uses actionable copy while all other failures retain the host re
  const Original=()=>{};const hostT=()=>{};
  const Notice=api.createAuthNotice({h,Original,hostT,t:key=>({authNoticeTitle:'服务连接验证未通过',authNoticeHint:'请到 Harness 的模型设置检查当前 API密钥和中转地址',supportContact:'客服'}[key])});
  const rendered=Notice({node:{data:{code:'AUTH',message:'API 密钥无效'}}});
- const json=JSON.stringify(rendered);assert.match(json,/服务连接验证未通过/);assert.match(json,/Harness 的模型设置/);assert.doesNotMatch(json,/API 密钥无效/);
+ const json=JSON.stringify(rendered);assert.match(json,/服务连接验证未通过/);assert.match(json,/Harness 的模型设置/);assert.match(json,/https:\/\/work\.weixin\.qq\.com\/kfid\/kfc1fe8ce2c0c5f0a25/);assert.doesNotMatch(json,/API 密钥无效/);
  for(const code of ['QUOTA','ACCOUNT_SIGNED_OUT','INTERRUPTED',undefined]){
   const node={data:{code,message:'host detail'}};const delegated=Notice({node,extra:1});
   assert.equal(delegated.type,Original);assert.equal(delegated.props.node,node);assert.equal(delegated.props.t,hostT);assert.equal(delegated.props.extra,1);

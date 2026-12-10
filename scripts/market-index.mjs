@@ -25,8 +25,8 @@ const HOMEPAGE = 'https://ai.mybfs.cn';
 const MAX_VERSIONS = 5;
 const NPM_REGISTRY = 'https://registry.npmjs.org/';
 const MARKET_DESCRIPTION = {
-  en: 'Create AI images with guided prompt development, then make short videos or build longer films with segmented continuation, resumable progress, and local merging.',
-  zh: '支持 AI 图片创作与提示词完善，也能制作短视频和长视频，提供分段续拍、断点续做与本地合并。',
+  en: 'Create AI videos and images: review scripts and storyboards, use text-to-video or image-to-video, extend in segments and merge locally, or generate and edit one image with a 1K preview and optional 2K output.',
+  zh: '支持 AI 视频与图片创作：视频可审核脚本分镜、文生视频、图生视频、分段续拍并本地合并；图片可文生图、单图修改，先出 1K 预览再按需生成 2K 高清。',
 };
 
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -80,8 +80,8 @@ const index = {
   format: 1,
   title: { en: 'MetaOntic Video', zh: 'MetaOntic 视频' },
   description: {
-    en: 'A beginner-friendly long-form video workflow with script review, segmented continuation, and local merging—controlled and cost-efficient.',
-    zh: '面向新手的长视频创作方案：脚本审核、分段续拍、本地合并，流程可控且更省成本。',
+    en: 'Beginner-friendly AI video and image creation with scripts, text-to-video, image-to-video, segmented continuation and local merging, plus text-to-image, single-image editing and 1K/2K output.',
+    zh: '面向新手的 AI 视频与图片创作插件：视频支持脚本分镜、文生视频、图生视频、分段续拍与本地合并，图片支持文生图、单图修改和 1K/2K 输出。',
   },
   metadata: {
     categories: { video: { title: { en: 'Video', zh: '视频创作' } } },

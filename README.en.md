@@ -1,13 +1,13 @@
-# <img src="https://ai.mybfs.cn/promo/readme-title-en.svg" width="840" height="44" alt="dsh-metaontic-video · DeepSeek Harness AI Video Creation Plugin" />
+# <img src="https://ai.mybfs.cn/promo/readme-title-en.svg" width="840" height="44" alt="dsh-metaontic-video · DeepSeek Harness AI Video &amp; Image Creation Plugin" />
 
 [简体中文](./README.md)
 
-MetaOnticVideo is an AI video production assistant for DeepSeek Harness (DSH). It helps solo creators and small teams turn an idea or reference images into a finished video by reviewing the script, storyboard, and cost estimate, then generating, extending, and merging clips.
+MetaOnticVideo is an AI video and image creation plugin for DeepSeek Harness (DSH). It helps solo creators and small teams turn ideas or reference material into finished videos and images. Video workflows review the script, storyboard, and cost estimate before generating, extending, and merging clips; image workflows create from text or edit one source image, with a preview before optional high-resolution output.
 
 ## What it does
 
-- **Create in chat**: create and edit images in chat, or turn ideas and reference images into videos.
-- **Build longer videos**: generate and continue segments, save progress, and merge them locally.
+- **Video creation**: move from idea, script, and storyboard to text-to-video, image-to-video, segmented continuation, and local merging.
+- **Image creation**: generate from a description or edit one source image in 7 aspect ratios, starting with an approximately 1K preview and optional approximately 2K output.
 
 Scripts, images, and videos use the text, image, and video models configured in plugin settings. Regular chat still uses the Harness session model. Text script calls are billed by actual provider usage without a separate approval prompt; video production still requires review and cost confirmation.
 
@@ -34,8 +34,8 @@ https://github.com/wxsimon2022/metaontic-video/releases/latest/download/metaonti
 ## Get started
 
 1. Open plugin settings, choose **MetaOntic AI**, enter your API key and save.
-2. In a conversation, choose **视频创作助手** (Video Creation Assistant) and describe your idea or add reference images.
-3. Confirm requirements, review the complete script, storyboard and estimate, then approve production costs and preview the results.
+2. In a conversation, choose **视频创作助手** (Video Creation Assistant) or **图片创作助手** (Image Creation Assistant), then describe the task or add reference images.
+3. Follow the assistant's review flow and confirm costs: videos start with a complete plan, while images start with a preview.
 
 Example: “Make a 30-second vertical 720P video showing a peaceful lake at dawn.”
 

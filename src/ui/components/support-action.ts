@@ -1,4 +1,4 @@
-import { PLUGIN_PACKAGE, RELAY } from '../../shared/constants/plugin.js';
+import { CUSTOMER_SERVICE_URL, PLUGIN_PACKAGE, RELAY } from '../../shared/constants/plugin.js';
 import communityQr from '../../assets/support/wecom-community.jpg';
 import sponsorLogo from '../../assets/sponsors/metaontic-ai.png';
 
@@ -20,10 +20,13 @@ export function createSupportAction({ React, t, PAGE_CSS }: any) {
     if (!ownBundle) return null;
     return h(React.Fragment, null,
       h('style', null, PAGE_CSS),
-      h('button', { type: 'button', className: 'mov-btn mov-support-action', 'data-action': 'contact-support',
+      h('a', { className: 'mov-btn mov-support-action', 'data-action': 'contact-support', href: CUSTOMER_SERVICE_URL,
+        target: '_blank', rel: 'noopener noreferrer', referrerPolicy: 'no-referrer',
+        style: { alignSelf: 'center', whiteSpace: 'nowrap', textDecoration: 'none' } }, t('supportContact')),
+      h('button', { type: 'button', className: 'mov-btn mov-support-action', 'data-action': 'contact-community',
         style: { alignSelf: 'center', whiteSpace: 'nowrap' }, 'aria-haspopup': 'dialog', 'aria-expanded': open,
         onClick: () => setOpen(true),
-      }, t('supportContact')),
+      }, t('communityContact')),
       h('a', { className: 'mov-btn mov-support-action', 'data-action': 'submit-feedback', href: 'https://gitee.com/hackloop/metaontic-video/issues/new', target: '_blank', rel: 'noopener noreferrer', style: { alignSelf: 'center', whiteSpace: 'nowrap', textDecoration: 'none' } }, t('submitFeedback')),
       h('div', { className: 'mov-sponsor-group', style: { alignSelf: 'center' } },
         h('span', { className: 'mov-sponsor-label' }, t('sponsor')),
@@ -35,7 +38,7 @@ export function createSupportAction({ React, t, PAGE_CSS }: any) {
         onClick: (event: any) => { if (event.target === event.currentTarget) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) setOpen(false); } },
       }, h('div', { className: 'mov-support-content' },
         h('div', { className: 'mov-card-head' },
-          h('strong', { id: 'mov-support-title' }, t('supportContact')),
+          h('strong', { id: 'mov-support-title' }, t('communityContact')),
           h('button', { type: 'button', className: 'mov-btn mov-btn-sm mov-trailing', 'aria-label': t('supportClose'), onClick: () => setOpen(false) }, t('supportClose'))),
         h('p', { className: 'mov-hint' }, t('communityScan')),
         h('img', { className: 'mov-community-qr', src: communityQr, alt: t('communityQrAlt'), width: 396, height: 396 }),

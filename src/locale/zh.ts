@@ -16,7 +16,7 @@ export const locale: PluginLocale = {
   meta: {
     title: 'MetaOnticVideo',
     detail: 'plugin-detail.md',
-    description: '帮助新手快速上手 AI 短视频创作，支持分段续拍、断点续做与本地合并，提供低成本长视频生成方案。',
+    description: '帮助新手快速上手 AI 视频与图片创作：视频支持脚本分镜、文生视频、图生视频、分段续拍与本机合并；图片支持文生图、单图修改、7 种比例和 1K 预览/2K 高清。',
   },
 };
 

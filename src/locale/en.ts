@@ -5,7 +5,7 @@ export const locale: PluginLocale = {
   meta: {
     title: 'MetaOnticVideo',
     detail: 'plugin-detail.md',
-    description: 'An AI video creation plugin for DeepSeek Harness that helps beginners get started with AI short videos and offers a lower-cost long-video workflow through segment continuation, resumable progress, and local merging.',
+    description: 'An AI video and image creation plugin for DeepSeek Harness. Video workflows support script and storyboard review, text-to-video, image-to-video, segmented continuation, and local merging; image workflows support text-to-image, single-image editing, 7 aspect ratios, and 1K preview with optional 2K output.',
   },
 };
 

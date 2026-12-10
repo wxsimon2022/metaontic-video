@@ -1,3 +1,5 @@
+import { CUSTOMER_SERVICE_URL } from '../../shared/constants/plugin.js';
+
 /** 仅替换宿主AUTH错误与「工具参数不是合法 JSON」两类展示；其他错误继续使用宿主原组件，
  *  不修改事件或重试行为。后者是模型把 480p、16:9 这类枚举值裸写的常见笔误，
  *  宿主只抛一句「本轮运行失败」，这里换成看得懂的说法，并说明本轮没有真正调用工具。 */
@@ -24,7 +26,7 @@ export function createAuthNotice({ h, Original, hostT, t }) {
       h('div', { key: 'copy', style: { minWidth: 0, fontSize: 13, lineHeight: 1.65, color: 'var(--dsw-alias-label-primary,inherit)' } }, [
         h('strong', { key: 'title', style: { fontWeight: 500 } }, t('authNoticeTitle')),
         h('div', { key: 'hint', style: { color: 'var(--dsw-alias-label-secondary,inherit)' } }, t('authNoticeHint')),
-        h('a', { key: 'support', href: 'https://work.weixin.qq.com/kfid/kfcd6fc4ca793eeac18', target: '_blank', rel: 'noopener noreferrer', referrerPolicy: 'no-referrer' }, t('supportContact')),
+        h('a', { key: 'support', href: CUSTOMER_SERVICE_URL, target: '_blank', rel: 'noopener noreferrer', referrerPolicy: 'no-referrer' }, t('supportContact')),
       ]),
     ]);
   };
