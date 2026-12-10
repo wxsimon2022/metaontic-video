@@ -165,6 +165,8 @@ test('new professional project completes approved evidence chain and persists co
   runtime.ctx.get=()=>({ask:async()=>{throw new Error('文本审核不应再弹独立费用审批');}});
   state=await tool.execute({action:'independent_review',projectId,expectedRevision:state.revision},exec);
   assert.equal(reviewCalls,1);assert.equal(state.nextTask.action,'compile');
+  assert.deepEqual(state.nextTask.tool_arguments,{action:'compile',projectId,expectedRevision:state.revision,ratio:'16:9',resolution:'480p'});
+  assert.deepEqual(state.nextTask.missing,[]);
   const journal=await tool.execute({action:'review_requests',projectId},exec);
   assert.equal(journal.requests.length,1);assert.equal(journal.requests[0].status,'response_saved');
   runtime.ctx.get=()=>({ask:async()=>{throw new Error('文本审核重试不得弹确认窗');}});
@@ -177,6 +179,7 @@ test('new professional project completes approved evidence chain and persists co
   assert.equal(state.production.strategy,'independent_shots');
   assert.equal(state.nextTask.action,'prepare_production');
   assert.equal(state.nextTask.videoProjectId,state.production.videoProjectId);
+  assert.deepEqual(state.nextTask.tool_arguments,{action:'prepare',projectId:state.production.videoProjectId});
   assert.equal(state.interaction.authorizes_paid_generation,false);
   const video=await workflowApi.readProject(state.production.videoProjectId,exec);
   assert.equal(video.filmSource.plan_digest,api.productionDigest(state.production.specification));

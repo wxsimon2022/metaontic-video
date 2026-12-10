@@ -118,6 +118,7 @@ export const filmDirectorBusiness: BusinessModule = {
             if(task.action==='compile' && !channelChanged && production?.source_revision===state.revision
               && production.videoProjectId && production.plan_digest && production.model_name===resolveModel(runtime.config)) {
               return {action:'prepare_production',expectedRevision:state.revision,videoProjectId:production.videoProjectId,
+                tool_arguments:{action:'prepare',projectId:production.videoProjectId},
                 instructions:'制作计划已经绑定。使用 video_project prepare 确认角色图路线；尚未取得明确答复时保留待确认，费用确认前不可提交视频。'};
             }
             return boundedTask({...task,...(task.model_profile?{model_profile:currentCapabilities()}:{}),execution_plan:executionContext(),channel_changed:channelChanged});
@@ -127,7 +128,7 @@ export const filmDirectorBusiness: BusinessModule = {
           const requestFile = path.join(dir, 'review-requests.json');
           if(args.action==='review_requests')return {project_id:id,requests:await reviewRequestSummary(requestFile)};
           if(args.action==='retry_review') {
-            if(state.revision!==args.expectedRevision)throw Error('REVISION_CONFLICT');
+            if(state.revision!==args.expectedRevision)throw Error(`REVISION_CONFLICT:当前项目修订为 ${state.revision}，提交使用了 ${args.expectedRevision}。先读取原项目和当前 nextTask，核对是否已有新材料，再按当前修订继续。`);
             const requests=await reviewRequestSummary(requestFile);
             if(!requests.some(item=>item.key===args.requestKey))throw Error('REVIEW_REQUEST_NOT_FOUND');
             if(exec.signal?.aborted)throw Error('文本审核重试已取消。');
@@ -179,7 +180,7 @@ export const filmDirectorBusiness: BusinessModule = {
             const routed=routeIntent(state,args.intent,args.entityIds);
             return boundedTask({...routed,interaction:deriveCreativeInteraction(state,routed),model_profile:currentCapabilities(),execution_plan:executionContext()});
           }
-          if (['revise','schedule','task_result','verify_issue','configure_profile','chapter_plan','chapter_submit','independent_review'].includes(args.action) && state.revision!==args.expectedRevision) throw Error('REVISION_CONFLICT');
+          if (['revise','schedule','task_result','verify_issue','configure_profile','chapter_plan','chapter_submit','independent_review'].includes(args.action) && state.revision!==args.expectedRevision) throw Error(`REVISION_CONFLICT:当前项目修订为 ${state.revision}，提交使用了 ${args.expectedRevision}。先读取原项目和当前 nextTask，核对是否已有新材料，再按当前修订继续。`);
           if(args.action==='chapter_plan')state=defineChapters(state,args.payload,args.expectedRevision);
           if(args.action==='chapter_submit')state=submitChapter(state,args.stage,args.chapterId,args.payload,args.continuityPayload,args.expectedRevision);
           if(['independent_review','compile'].includes(args.action)&&channelChanged)throw Error('CHANNEL_CHANGED_RECONFIGURE_PROFILE:渠道地址已变化，调用configure_profile确认当前target_model并重新审核资产与分镜');
@@ -228,7 +229,7 @@ export const filmDirectorBusiness: BusinessModule = {
           }
           if (args.action === 'task_result') taskResult(state,args.taskKey,args.taskStatus,args.errorCode);
           if (args.action === 'compile') {
-            if (state.revision!==args.expectedRevision) throw Error('REVISION_CONFLICT');
+            if (state.revision!==args.expectedRevision) throw Error(`REVISION_CONFLICT:当前项目修订为 ${state.revision}，提交使用了 ${args.expectedRevision}。先读取原项目和当前 nextTask，核对是否已有新材料，再按当前修订继续。`);
             const currentTask=taskFor();
             if(currentTask.action!=='compile')return respond(state,currentTask,args.responseMode||'compact',{blocked_action:'compile',message:'项目材料尚未达到编译条件；请按返回的 nextTask 完成待审核或待复核事项后再编译。'});
             if(state.project_spec?.target_model && state.project_spec.target_model!=='generic' && state.project_spec.target_model!==resolveModel(runtime.config)) throw Error('PROJECT_SPEC_MISMATCH:target_model。项目模型与当前制作配置不同；先 read 查看 execution_plan.model_name，再用 configure_profile 的 projectSpec.target_model 更新项目并重审模型相关材料；若要改实际调用模型，请到插件设置。不要填写占位文字或直接修改项目文件。');
@@ -242,7 +243,7 @@ export const filmDirectorBusiness: BusinessModule = {
           }
           if (args.action === 'export') return { project:state, markdown:renderDeliverables(state), manifest:artifactManifest(state), status:state.status };
           if (args.action === 'submit') {
-            if(state.revision!==args.expectedRevision)throw Error('REVISION_CONFLICT');
+            if(state.revision!==args.expectedRevision)throw Error(`REVISION_CONFLICT:当前项目修订为 ${state.revision}，提交使用了 ${args.expectedRevision}。先读取原项目和当前 nextTask，核对是否已有新材料，再按当前修订继续。`);
             if(!STAGES.includes(args.stage))throw Error('INVALID_STAGE');
             if(state.chapter_policy==='chapter_v1'&&state.duration_ms>=600000&&['script','shots','prompts'].includes(args.stage))throw Error('CHAPTER_SUBMIT_REQUIRED:长片请按nextTask使用chapter_plan/chapter_submit，逐章保存再汇总');
             try {state=commitArtifact(state,args.stage,args.payload,args.expectedRevision);}

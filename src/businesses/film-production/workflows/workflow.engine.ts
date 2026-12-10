@@ -47,7 +47,16 @@ export function nextTask(state: any) {
     }
     return {action:'repair',stage:'review',role:'director',issues,expectedRevision:state.revision};
   }
-  return {action:'compile',...projectContext(state),expectedRevision:state.revision};
+  const ratio=state.project_spec?.aspect_ratio;
+  const resolution=state.project_spec?.resolution;
+  const missing=[...(['16:9','9:16'].includes(ratio)?[]:['画幅']),...(['480p','720p'].includes(resolution)?[]:['清晰度'])];
+  return {
+    action:'compile',...projectContext(state),expectedRevision:state.revision,
+    status:missing.length?'needs_input':'ready',missing,
+    tool_arguments:{action:'compile',projectId:state.project_id,expectedRevision:state.revision,
+      ...(['16:9','9:16'].includes(ratio)?{ratio}:{}),...(['480p','720p'].includes(resolution)?{resolution}:{})},
+    instructions:missing.length?'沿用已保存的制作规格，只补齐 missing 中的规格。补齐后按 tool_arguments 调用 film_project compile。':'直接用 tool_arguments 调用 film_project compile，编译不提交视频任务。',
+  };
 }
 export function validateCurrent(state: any) {
   if(state.status==='STOPPED') throw Error('PROJECT_STOPPED');
@@ -82,7 +91,7 @@ export function assertContinuousShotPlan(shots: any[], segments: { end_ms: numbe
 /** 编译不付费；默认连续续拍，显式独立路线按批准镜头规划调用。 */
 export function compileProduction(state: any, plan: any[], ratio: string, resolution: string, capabilities:any=modelProfile(state)) {
   validateCurrent(state);
-  if (!['16:9','9:16'].includes(ratio) || !['480p','720p'].includes(resolution)) throw Error('CONFIRMED_SPEC_REQUIRED');
+  if (!['16:9','9:16'].includes(ratio) || !['480p','720p'].includes(resolution)) throw Error('CONFIRMED_SPEC_REQUIRED:编译需要已确认的 ratio（16:9 或 9:16）和 resolution（480p 或 720p）。沿用项目已保存的规格，只确认尚未保存的项。');
   if (!Number.isSafeInteger(state.duration_ms) || state.duration_ms < 15000 || state.duration_ms > MAX_VIDEO_MS) throw Error(`INVALID_PROJECT_DURATION:视频总时长须为15–${MAX_VIDEO_MS / 1000}秒。`);
   const spec=state.project_spec;
   if(spec?.aspect_ratio && spec.aspect_ratio!==ratio) throw Error('PROJECT_SPEC_MISMATCH:aspect_ratio');
