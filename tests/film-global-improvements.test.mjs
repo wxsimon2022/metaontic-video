@@ -185,6 +185,20 @@ test('new professional project completes approved evidence chain and persists co
   assert.equal(video.filmSource.plan_digest,api.productionDigest(state.production.specification));
   const source=JSON.parse(await readFile(video.filmSource.path,'utf8'));
   api.assertCompiledProduction(video,source,state.production.specification);
+  const board=await workflowApi.projectTool({model},{},{},{},{}).execute({action:'storyboard',projectId:video.id},exec);
+  assert.match(board.presentation.markdown,/镜号.*时长.*画面/);
+  assert.equal(board.shots,2);
+  assert.deepEqual(board.reviewArguments,{action:'review',projectId:video.id,scriptPath:board.scriptPath,toolName:'video_generate',useCompiledPlan:true});
+  assert.match(await readFile(board.scriptPath,'utf8'),/h1.*7秒/);
+  const [generation,extension]=workflowApi.properties({model});
+  const projectTool=workflowApi.projectTool({model},{
+   get:()=>({ask:async()=>({answers:[{id:'script_review',selected:['脚本通过']}]})}),
+  },{gate:async()=>null},generation,extension);
+  const prepared=await projectTool.execute({action:'prepare',projectId:video.id},exec);
+  assert.match(prepared.nextAction,/storyboard/);
+  const approved=await projectTool.execute(board.reviewArguments,exec);
+  assert.equal(approved.status,'approved');
+  assert.deepEqual(approved.generationArguments,{projectId:video.id,approvedPlan:approved.approvedPlan});
   const before=(await readdir(path.join(path.dirname(video.filmSource.path),'snapshots'))).length;
   await tool.execute({action:'compile',projectId,expectedRevision:state.revision,ratio:'16:9',resolution:'480p'},exec);
   assert.equal((await readdir(path.join(path.dirname(video.filmSource.path),'snapshots'))).length,before);
