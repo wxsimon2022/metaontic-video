@@ -46,6 +46,16 @@ test('结构化节拍决定动作与对白顺序，独立正文被重新渲染',
  data.scenes[0].beats=[{action:'扶住椅背'}];assert.throws(()=>api.renderScript(data),/BEAT_DIALOGUE_COVERAGE/);
  data.scenes[0].beats=[{dialogue_ref:'d'},{dialogue_ref:'d'}];assert.throws(()=>api.renderScript(data),/INVALID_BEAT_DIALOGUE/);
 });
+test('结构化长片剧本的动作 text 按原节拍渲染，保留对白顺序',()=>{
+ const data=piece('1');
+ data.characters=[{character_id:'c',name:'父亲'}];
+ data.dialogue=[{dialogue_id:'d',speaker_id:'c',scene_id:'s1',exact_text:'先别坐。'}];
+ data.scenes[0].beats=[{type:'action',text:'扶住椅背'},{type:'dialogue',dialogue_ref:'d'},{type:'action',text:'拧紧螺丝'}];
+ const next=api.normalizeScript(state(),'script',data);
+ assert.deepEqual(next.scenes[0].key_actions,['扶住椅背','拧紧螺丝']);
+ assert.match(next.screenplay,/扶住椅背[\s\S]*先别坐。[\s\S]*拧紧螺丝/);
+ assert.equal(data.scenes[0].beats[0].action,undefined);
+});
 test('统一创作上下文按阶段依赖裁剪，并以确定性规则选择创作深度',()=>{
  const s=ready();s.chat_history='不得进入创作上下文';
  const context=api.buildStageContext(s,'shots','storyboard');

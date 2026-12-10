@@ -63,7 +63,16 @@ export function normalizeScript(state:any,stage:string,value:any) {
  if(stage!=='script'||state.script_policy!=='canonical_v1')return value;
  if(!value||!Array.isArray(value.characters)||!Array.isArray(value.chapters)||!Array.isArray(value.scenes)||!Array.isArray(value.dialogue))return value;
  const next:ScriptData&{document_source?:string}=structuredClone(value);
- for(const scene of next.scenes)if(scene.beats?.length)scene.key_actions=scene.beats.map(b=>b.action).filter((a):a is string=>typeof a==='string'&&!!a.trim());
+ for(const scene of next.scenes)if(scene.beats?.length) {
+  scene.beats=scene.beats.map((beat,index)=>{
+   const input=beat as typeof beat & {type?:string;text?:string};
+   if(input?.type!=='action'||input.action!==undefined)return beat;
+   if(typeof input.text!=='string'||!input.text.trim())throw Error(`SCENE_ACTION_EVIDENCE_REQUIRED:${scene.scene_id}.beats[${index}].action 缺少动作正文。`);
+   const {text,type,...fields}=input;
+   return {...fields,action:text};
+  });
+  scene.key_actions=scene.beats.map(beat=>beat.action).filter((action):action is string=>typeof action==='string'&&!!action.trim());
+ }
  next.screenplay=renderScript(next,state.title);
  next.document_source='structured_script_v1';
  return next;

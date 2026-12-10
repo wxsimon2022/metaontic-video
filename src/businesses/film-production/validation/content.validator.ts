@@ -17,7 +17,9 @@ export function validateContentEvidence(stage:string,value:any,state:any) {
   if(!text(section.purpose)||!(text(section.visual_evidence)||Array.isArray(section.visual_evidence)&&section.visual_evidence.some(text)))throw Error('CREATIVE_VISIBLE_EVIDENCE_REQUIRED');
  }
  if(stage==='script')for(const scene of value.scenes||[]) {
-  if(!['scene_goal','entry_state','exit_state'].every(k=>text(scene[k]))||!Array.isArray(scene.key_actions)||!scene.key_actions.length||!scene.key_actions.every(text))throw Error('SCENE_ACTION_EVIDENCE_REQUIRED');
+  const missing=['scene_goal','entry_state','exit_state'].filter(key=>!text(scene[key]));
+  if(!Array.isArray(scene.key_actions)||!scene.key_actions.length||!scene.key_actions.every(text))missing.push('key_actions');
+  if(missing.length)throw Error(`SCENE_ACTION_EVIDENCE_REQUIRED:${scene.scene_id} 缺少 ${missing.join('、')}。动作节拍使用 action，台词使用 dialogue_ref，保留原稿顺序。`);
  }
  if(stage==='review'&&['PASS','PASS_WITH_WARNINGS'].includes(value.review_status)) {
   for(const [key,score] of Object.entries(value.scores||{}))if(score!==null&&!text(value.score_evidence?.[key]))throw Error('REVIEW_SCORE_EVIDENCE_REQUIRED:'+key);

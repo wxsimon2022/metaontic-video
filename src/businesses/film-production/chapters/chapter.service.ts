@@ -5,7 +5,7 @@ import { commitArtifact, validateArtifact } from '../artifacts/artifact.service.
 import { validateV31 } from '../validation/schema.validator.js';
 import { validateReferences } from '../validation/continuity.validator.js';
 import { validateTimeline } from '../validation/timeline.validator.js';
-import { normalizeScript, renderScript } from '../scripts/script.document.js';
+import { normalizeScript } from '../scripts/script.document.js';
 import { promptMetrics } from '../roles/context.composer.js';
 const STAGES=['script','shots','prompts'];
 export function defineChapters(state:any,plan:any[],expected:number) {
@@ -73,7 +73,7 @@ export function submitChapter(state:any,stage:string,chapterId:string,data:any,c
  if(stage==='script') {
   data={...data,chapters:[{chapter_id:chapter.chapter_id,title:chapter.title,duration_ms:chapter.duration_ms,scene_ids:(data.scenes||[]).map(s=>s.scene_id)}]};
   if(!Array.isArray(data.scenes)||data.scenes.some(s=>s.chapter_id!==chapterId))throw Error('CHAPTER_SCENE_MISMATCH');
-  data.screenplay=renderScript(data,state.title);validateArtifact('script',data,scoped);
+  data=normalizeScript(state,'script',data);validateArtifact('script',data,scoped);
  } else {
   const sceneIds=new Set(state.artifacts.script.data.scenes.filter(s=>s.chapter_id===chapterId).map(s=>s.scene_id));
   if(!state.artifacts.assets||state.artifacts.assets.stale)throw Error('UPSTREAM_REQUIRED:请先按 nextTask 提交当前版本的资产或分镜，沿用原项目。');
