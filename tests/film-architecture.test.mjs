@@ -540,3 +540,19 @@ test('提示词拿齐原句仍需遵守已批准的对白节拍顺序',()=>{
  assert.throws(()=>api.validateReferences('prompts',content('大爷，多了。够了。一个，不碍事。'),s),/DIALOGUE_ORDER_MISMATCH:sh04.*d1.*d2.*d3/);
  assert.doesNotThrow(()=>api.validateReferences('prompts',content('够了。大爷，多了。一个，不碍事。'),s));
 });
+
+test('无对白项目可用现场证据标记对白维度不适用，其他漏审仍阻断',()=>{
+ const project=ready();
+ const script=project.artifacts.script.data;
+ const assessment=report(project).story_assessment;
+ const dialogue=assessment.criteria.find(criterion=>criterion.id==='dialogue_function');
+ dialogue.status='NOT_EVALUATED';
+ dialogue.evidence=[{scene_id:'s1',reason:'本场只靠修理动作推进，剧本没有对白。'}];
+ assert.equal(api.evaluateStory(script,assessment).artistic_status,'PASS');
+ assert.equal(api.evaluateStory({...script,dialogue:[{exact_text:'听见了'}]},assessment).artistic_status,'PARTIAL');
+ const noEvidence=structuredClone(assessment);
+ noEvidence.criteria.find(criterion=>criterion.id==='dialogue_function').evidence=[];
+ assert.equal(api.evaluateStory(script,noEvidence).artistic_status,'PARTIAL');
+ assessment.criteria.find(criterion=>criterion.id==='ending_payoff').status='NOT_EVALUATED';
+ assert.equal(api.evaluateStory(script,assessment).artistic_status,'PARTIAL');
+});

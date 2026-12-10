@@ -12,10 +12,16 @@ export function evaluateStory(script:any,assessment?:any) {
  if(!assessment)return {automated_facts:facts,artistic_status:'NOT_EVALUATED',criteria:STORY_CRITERIA.map(id=>({id,status:'NOT_EVALUATED',evidence:[]}))};
  if(typeof assessment.reviewer!=='string'||!assessment.reviewer.trim()||!Array.isArray(assessment.criteria))throw Error('EVALUATOR_REQUIRED');
  const ids=new Set(scenes.map(s=>s.scene_id));
+ const hasNoDialogue=Array.isArray(script.dialogue)&&script.dialogue.length===0
+  &&(script.dialogue_lines===undefined||Array.isArray(script.dialogue_lines)&&script.dialogue_lines.length===0);
+ const hasSceneEvidence=(item:any)=>Array.isArray(item.evidence)&&item.evidence.length>0
+  &&item.evidence.every(e=>e&&ids.has(e.scene_id)&&typeof e.reason==='string'&&e.reason.trim());
+ const dialogueNotApplicable=(item:any)=>item.id==='dialogue_function'&&item.status==='NOT_EVALUATED'
+  &&hasNoDialogue&&hasSceneEvidence(item);
  for(const id of STORY_CRITERIA) {
   const items=assessment.criteria.filter(c=>c.id===id);
   if(items.length!==1||!['PASS','CONCERN','NOT_EVALUATED'].includes(items[0].status))throw Error('EVALUATION_COVERAGE:'+id);
-  if(items[0].status!=='NOT_EVALUATED'&&(!Array.isArray(items[0].evidence)||!items[0].evidence.length||items[0].evidence.some(e=>!ids.has(e.scene_id)||typeof e.reason!=='string'||!e.reason.trim())))throw Error('EVALUATION_EVIDENCE:'+id);
+  if(items[0].status!=='NOT_EVALUATED'&&!hasSceneEvidence(items[0]))throw Error('EVALUATION_EVIDENCE:'+id);
  }
- return {automated_facts:facts,reviewer:assessment.reviewer,artistic_status:assessment.criteria.some(c=>c.status==='NOT_EVALUATED')?'PARTIAL':assessment.criteria.some(c=>c.status==='CONCERN')?'CONCERNS':'PASS',criteria:assessment.criteria};
+ return {automated_facts:facts,reviewer:assessment.reviewer,artistic_status:assessment.criteria.some(c=>c.status==='NOT_EVALUATED'&&!dialogueNotApplicable(c))?'PARTIAL':assessment.criteria.some(c=>c.status==='CONCERN')?'CONCERNS':'PASS',criteria:assessment.criteria};
 }
