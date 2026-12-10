@@ -62,8 +62,9 @@ export function projectResponse(state:any,nextTask:any,mode:string='full',extra:
   ...(continuation?{continuation}:{}),
   interaction,
   ...(extra.blocked_action?{blocked_action:extra.blocked_action,message:extra.message}:{}),
+  ...(extra.error_code?{error_code:extra.error_code,requestedRevision:extra.requestedRevision}:{}),
   ...(extra.verified_issue?{verified_issue:extra.verified_issue}:{}),
   ...(extra.sha256?{sha256:extra.sha256}:{}),...(extra.reused?{reused:true}:{}),nextTask,
-  read_hint:'完整材料已保存。nextTask 含本阶段完整所需输入，可直接继续，不必再 next/read。补查单个产物用 read + stage；需要全部历史时用 read + responseMode:"full"。',
+  read_hint:extra.blocked_action?'按 nextTask 继续；补查单个产物用 read + stage。':'完整材料已保存。nextTask 含本阶段完整所需输入，可直接继续，不必再 next/read。补查单个产物用 read + stage；需要全部历史时用 read + responseMode:"full"。',
  };
 }

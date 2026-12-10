@@ -157,6 +157,13 @@ test('new professional project completes approved evidence chain and persists co
   await submit('shots',{shots:data.shots.data.shots.map(s=>({...s,chapter_id:'c',narrative_purpose:'呈现杯子的移动',costume_ids:[],dialogue_refs:[]}))});
   const shots=state.nextTask.inputs.shots.data.shots;
   await submit('prompts',{prompts:data.prompts.data.prompts.map((p,i)=>({...p,location_id:shots[i].location_id,scene_state_id:shots[i].scene_state_id,duration_ms:shots[i].duration_ms,generation_mode:'TEXT_TO_VIDEO',dialogue_refs:[]}))});
+  const beforeConflict=state.revision;
+  const conflict=await tool.execute({action:'submit',projectId,stage:'prompts',expectedRevision:beforeConflict+1,artifact:{prompts:[]}},exec);
+  assert.equal(conflict.error_code,'REVISION_CONFLICT');
+  assert.equal(conflict.blocked_action,'submit');
+  assert.equal(conflict.revision,beforeConflict);
+  assert.equal(conflict.nextTask.action,'independent_review');
+  assert.equal((await tool.execute({action:'read',projectId,stage:'prompts'},exec)).revision,beforeConflict);
   const revisions=state.nextTask.input_revisions;
   const scores={requirement_fidelity:90,narrative_quality:90,character_consistency:null,scene_consistency:90,cinematic_quality:90,temporal_consistency:90,prompt_executability:90,structural_completeness:90};
   const report={review_id:'r',review_stage:'FINAL_REVIEW',review_scope:Object.keys(revisions),reviewed_revisions:revisions,unverified_items:[],scores,score_evidence:Object.fromEntries(Object.keys(scores).map(k=>[k,'s1递杯，s2接受，关照通过动作呈现'])),theme_evidence:[{scene_id:'s1',evidence:'杯子沿桌面递出'}],issues:[],review_status:'PASS',delivery_allowed:true,dimension_review:{profile_revision:'1',checks:[{dimension:'genre',profile_id:'drama',status:'PASS',evidence:'动作和接受建立因果'}]},story_assessment:{reviewer:'isolated_mock',criteria:['theme_expression','causal_progression','character_credibility','dialogue_function','visual_specificity','ending_payoff'].map(id=>({id,status:'PASS',evidence:[{scene_id:'s1',reason:'杯子移动后被接住，关照通过行为体现'}]}))}};

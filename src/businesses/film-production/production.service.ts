@@ -76,7 +76,13 @@ export const filmDirectorBusiness: BusinessModule = {
           const result=projectResponse(state,boundedTask(task),mode,extra);
           const material=result.approval_material ? approvalPage(result.approval_material.stage,state.artifacts[result.approval_material.stage],args.materialPart || 1) : {};
           const response={...result,...material};
-          return JSON.stringify(response).length<=80000 ? response : {...boundedTask({...response,inputs:state.artifacts}),...material,revision:state.revision};
+          if(JSON.stringify(response).length<=80000)return response;
+          const next=task.inputs?boundedTask(task,24000):task;
+          return {
+            response_mode:'compact',project_id:state.project_id,title:state.title,revision:state.revision,status:state.status,
+            ...extra,...material,interaction:deriveCreativeInteraction(state,next),nextTask:next,
+            read_hint:'完整产物已保留。按 nextTask 继续，或读取原项目的单个阶段。',
+          };
         };
         if (!/^[a-f0-9-]{36}$/.test(id || '')) throw Error('INVALID_PROJECT_ID');
         const readonly=READ_ACTIONS.includes(args.action);
@@ -248,7 +254,10 @@ export const filmDirectorBusiness: BusinessModule = {
           }
           if (args.action === 'export') return { project:state, markdown:renderDeliverables(state), manifest:artifactManifest(state), status:state.status };
           if (args.action === 'submit') {
-            if(state.revision!==args.expectedRevision)throw Error(`REVISION_CONFLICT:当前项目修订为 ${state.revision}，提交使用了 ${args.expectedRevision}。先读取原项目和当前 nextTask，核对是否已有新材料，再按当前修订继续。`);
+            if(state.revision!==args.expectedRevision)return respond(state,taskFor(),'compact',{
+              blocked_action:'submit',error_code:'REVISION_CONFLICT',requestedRevision:args.expectedRevision,
+              message:`本次材料未保存。当前项目修订为 ${state.revision}，请核对 nextTask 的阶段和参数，确认候选稿仍基于当前材料后再提交。`,
+            });
             if(!STAGES.includes(args.stage))throw Error('INVALID_STAGE');
             if(state.chapter_policy==='chapter_v1'&&state.duration_ms>=600000&&['script','shots','prompts'].includes(args.stage))throw Error('CHAPTER_SUBMIT_REQUIRED:长片请按nextTask使用chapter_plan/chapter_submit，逐章保存再汇总');
             try {state=commitArtifact(state,args.stage,args.payload,args.expectedRevision);}
