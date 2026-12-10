@@ -20,3 +20,11 @@ test('不同场次、未绑定及地点状态冲突仍拒绝，错误指出镜�
  s.artifacts.assets.data.scene_states[0].scene_id='missing';
  assert.throws(()=>validateReferences('assets',s.artifacts.assets.data,s),/INVALID_REFERENCE:scene_state_scene/);
 });
+
+test('同一地点的不同场次仍须使用各自状态，错误列出当前场次可用状态',()=>{
+ const project=state();
+ project.artifacts.assets.data.scene_states[2].location_id='grass';
+ assert.throws(()=>validateReferences('shots',shot('grass','other'),project),
+  /SHOT_SCENE_STATE_MISMATCH:镜头 k1 属于场次 s1，状态 other 属于场次 s2.*已登记的状态：primary/);
+ assert.doesNotThrow(()=>validateReferences('shots',shot('grass','primary'),project));
+});

@@ -34,7 +34,7 @@ export function validateReferences(stage: string, value: any, state: any) {
     if(item.scene_state_id!==undefined) {
       const current=states?.get(item.scene_state_id);
       if(!current || (item.location_id!==undefined && current.location_id!==item.location_id)) {
-        if(stage==='shots') throw Error(`INVALID_REFERENCE:scene_state:镜头 ${item.shot_id||'未知'} 引用的地点状态 ${item.scene_state_id} 不存在或对应地点 ${current?.location_id||'未登记'} 与镜头地点 ${item.location_id||'未填写'} 不一致；请为该镜头选择地点匹配的已登记状态。`);
+        if(stage==='shots'||stage==='prompts') throw Error(`INVALID_REFERENCE:scene_state:${stage==='prompts'?'提示词对应的':''}镜头 ${item.shot_id||'未知'} 引用的地点状态 ${item.scene_state_id} 不存在或对应地点 ${current?.location_id||'未登记'} 与镜头地点 ${item.location_id||'未填写'} 不一致；请为该镜头选择地点匹配的已登记状态。`);
         throw Error(`INVALID_REFERENCE:scene_state:资产的场次 ${item.scene_id||'未指定'} 引用状态 ${item.scene_state_id}，登记地点为 ${current?.location_id||'未登记'}，本项地点为 ${item.location_id||'未填写'}。请在 scene_states 登记该状态，并使地点与引用处一致。`);
       }
     }
@@ -72,7 +72,15 @@ export function validateReferences(stage: string, value: any, state: any) {
         const scene=scenes.get(shot.scene_id);
         if(!scene) throw Error('INVALID_REFERENCE:scene');
         const current=states?.get(shot.scene_state_id);
-        if(current?.scene_id!==undefined&&current.scene_id!==shot.scene_id)throw Error(`SHOT_SCENE_STATE_MISMATCH:镜头 ${shot.shot_id} 的地点状态不属于场次 ${shot.scene_id}，请引用该场次已登记的状态，不要仅替换地点编号。`);
+        if(current?.scene_id!==undefined&&current.scene_id!==shot.scene_id) {
+          const candidates=[...(states?.values()||[])].filter(entry=>
+            entry.location_id===shot.location_id &&
+            (entry.scene_id===shot.scene_id || (entry.scene_id===undefined && entry.scene_state_id===scene.scene_state_id)));
+          const recovery=candidates.length
+            ? `场次 ${shot.scene_id} 在当前地点已登记的状态：${candidates.map(entry=>entry.scene_state_id).join('、')}。请按镜头实际内容选择。`
+            : `场次 ${shot.scene_id} 在当前地点没有可用状态，请先核对资产登记和剧本场次。`;
+          throw Error(`SHOT_SCENE_STATE_MISMATCH:镜头 ${shot.shot_id} 属于场次 ${shot.scene_id}，状态 ${shot.scene_state_id} 属于场次 ${current.scene_id}。${recovery}`);
+        }
         const registeredLocation=current?.scene_id===shot.scene_id&&current?.location_id===shot.location_id;
         if(shot.location_id!==undefined && scene.location_id!==shot.location_id&&!registeredLocation) throw Error(`SHOT_LOCATION_MISMATCH:镜头 ${shot.shot_id} 的地点 ${shot.location_id} 未绑定场次 ${shot.scene_id}；请选择场次主地点 ${scene.location_id} 或该场次已登记的地点状态，不要为通过校验随意修改画面地点。`);
         if(shot.chapter_id!==undefined && script?.scenes && !script.scenes.some(s=>s.scene_id===shot.scene_id&&s.chapter_id===shot.chapter_id)) throw Error('SHOT_CHAPTER_MISMATCH');
