@@ -9,9 +9,10 @@ MetaOnticVideo v4.6.39
 - 明显运动镜头按场景标明帧率、快门与曝光参考值。
 
 验证
-- 本地构建及测试通过。
-- Windows/macOS成品安装及升级为CI上传前置条件。
+- 本地类型检查、构建及 1044 项测试通过。
+- Windows 与 macOS 使用同一份成品通过安装及升级检查。 [GitHub Actions](https://github.com/wxsimon2022/metaontic-video/actions/runs/48774730846)
 - 桌面GUI与付费调用未由发布脚本自动验证。
-- 核对 GitHub 正式版成品，确认 npm 接收；Gitee 镜像由 GitHub Actions 异步完成。
+- GitHub 正式版成品已核对，npm 官方源已接收同一份成品。SHA-256 为 `a0360b71d7a8ea9390d0dea56b9fd29383a3b80cdc97f55f237c6f97a6292dbb`。
+- Gitee 镜像已调度。 [同步任务](https://github.com/wxsimon2022/metaontic-video/actions/runs/48775082997)
 
 指南核对：已核对分镜画面推进、运动摄影参考值及静态场景按需设计；本地 Markdown 已同步，保留原 PDF 和配图。
