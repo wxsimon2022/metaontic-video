@@ -19,27 +19,23 @@ test('merge failure preserves all segments and does not label the last upstream 
  const text=ctx.deliveryInstruction({status:'succeeded',segments,merged:false,videoUrl:segments[1].videoUrl,deliveryError:'failed'});
  assert.match(text,/第二段/);assert.match(text,/合并结果尚未交付/);assert.doesNotMatch(text,/合并后完整视频：/);
 });
-test('single direct 30s video does not invent split files',()=>{
- const text=ctx.deliveryInstruction({status:'succeeded',plannedSeconds:30,segments:[{...segments[0],seconds:30}],merged:true,videoPath:'/out/direct.mp4'});
- assert.match(text,/\[观看视频\]\(<https:\/\/media\.invalid\/1\.mp4>\)/);
- assert.match(text,/\[本地视频文件\]\(<\/out\/direct\.mp4>\)/);
- assert.doesNotMatch(text,/第二段|合并后完整视频/);
+for (const name of ['renderResult', 'renderVideoResult']) test(`${name}: presents a single finished video once and retains its task ID`, () => {
+ const [result] = ctx[name]({status:'succeeded',plannedSeconds:30,segments:[{...segments[0],seconds:30}],merged:true,videoPath:'/out/direct.mp4',videoUrl:segments[0].videoUrl});
+ assert.deepEqual([...result.text.matchAll(/\[观看成片\]\(<([^>]+)>\)/g)].map(match=>match[1]), ['/out/direct.mp4']);
+ assert.match(result.text,/files 只登记该原始本地文件一次/);
+ assert.match(result.text,/任务 ID：task-1/);
+ assert.doesNotMatch(result.text,/第一段：|第 1 段：|part-1\.mp4|https:\/\/media/);
 });
 
-test('single video always includes a clickable absolute path even when present exists',()=>{
+test('single segment uses its original absolute path when there is no separate output',()=>{
  const text=ctx.deliveryInstruction({status:'succeeded',segments:[{...segments[0],localPath:'my videos/01.mp4'}]});
- assert.ok(text.includes('[观看视频](<https://media.invalid/1.mp4>)'));
- assert.ok(text.includes(`[本地视频文件](<${resolve('my videos/01.mp4')}>)`));
- assert.match(text,/正文里每项都要有 Markdown 可点击链接/);
+ assert.ok(text.includes(`[观看成片](<${resolve('my videos/01.mp4')}>)`));
+ assert.doesNotMatch(text,/https:\/\/media/);
 });
-test('remote-only delivery uses the actual playback URL',()=>{
+test('remote-only delivery uses the actual playback URL without a file card',()=>{
  const text=ctx.deliveryInstruction({status:'succeeded',videoUrl:'https://media.invalid/one.mp4'});
- assert.ok(text.includes('[观看视频](<https://media.invalid/one.mp4>)'));
-});
-test('when both files exist, the play link uses the real HTTPS media URL and keeps a local file link',()=>{
- const text=ctx.deliveryInstruction({status:'succeeded',segments:[segments[0]],videoPath:segments[0].localPath});
- assert.match(text,/\[观看视频\]\(<https:\/\/media\.invalid\/1\.mp4>\)/);
- assert.match(text,/\[本地视频文件\]\(<\/out\/part-1\.mp4>\)/);
+ assert.ok(text.includes('[观看成片](<https://media.invalid/one.mp4>)'));
+ assert.doesNotMatch(text,/present/);
 });
 
 for(const name of ['renderResult','renderVideoResult']) test(`${name}: reference review links every converted image without advancing generation`,()=>{

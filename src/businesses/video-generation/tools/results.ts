@@ -41,16 +41,22 @@ export function deliveryInstruction(value) {
   const linkRule = '正文里每项都要有 Markdown 可点击链接：[观看视频](<绝对文件路径或真实播放URL>)。不能用反引号路径或普通文本路径代替链接；卡片未验证时不得声称上方卡片可直接播放。已有文件直接交付，不重新生成。';
   const cardRule = '交付卡片只登记最终成片：宿主的卡片按本轮首次出现顺序排列、超过四个还会折叠，中途登记脚本、分镜、参考图、分段预览或部分合并会把成片挤到后面，事后补发也挪不回来——这些过程材料只用正文（内嵌图片或链接）交付。';
   // 只有「整条生成结束 + 成片在本机合并成功」才是最终交付，才允许登记卡片。
-  const final = videoResultState(value).isFinal;
+  const state = videoResultState(value);
+  const final = state.isFinal;
   if (!multiPart) {
     const segment = completed[0];
     const film = value?.videoPath || segment?.localPath || '';
     const playbackUrl = segment?.videoUrl || value?.videoUrl;
+    if (final) {
+      const link = localArtifactLink('观看成片', film) || artifactLink('观看成片', '', playbackUrl);
+      const present = film && state.canPresent
+        ? '需要交付卡片时，present 的 files 只登记该原始本地文件一次，名称用「完整成片」。正文只给同一文件的一个可点击链接。'
+        : '只有上游播放地址时，在正文给一个成片链接。';
+      return ['【单段直出成片】', link, present, '直接复用这份结果。无需另复制、改名、拼接或另列第一段与上游备份。'].join('\n');
+    }
     const parts = ['【视频交付：正文必须有可点击链接】', artifactLink('观看视频', film, playbackUrl)];
     if (film && playbackUrl) parts.push(localArtifactLink('本地视频文件', film));
-    parts.push(film && final && videoResultState(value).canPresent
-      ? '正文链接发完后，用 present 登记一次卡片：files 只放这条成片，不登记脚本、分镜、参考图等过程材料。'
-      : film
+    parts.push(film
         ? '这次还不是最终交付（暂停、部分交付或还没出结果）：不要调用 present，先用正文链接把这条视频交付给用户。'
         : '只有上游链接、没有本地文件时不要调用 present，正文给可点击播放链接即可。');
     parts.push(linkRule, cardRule);
@@ -193,6 +199,11 @@ function renderVideoText(value, variant) {
     parts.push(wording.failed(error));
   } else {
     parts.push('尚未取得可交付的视频结果。');
+  }
+  if (state.isFinal && segments.length <= 1) {
+    if (segments[0]?.taskId) parts.push(`任务 ID：${segments[0].taskId}`);
+    if (note) parts.push(note);
+    return [{ type: 'text', text: parts.filter(Boolean).join('\n') }];
   }
   // 成片行排在分段逐条列表之前：正文、交付清单与结果卡片统一成片在前。
   if (status === 'succeeded') {
