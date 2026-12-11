@@ -56,6 +56,21 @@ test('结构化长片剧本的动作 text 按原节拍渲染，保留对白顺�
  assert.match(next.screenplay,/扶住椅背[\s\S]*先别坐。[\s\S]*拧紧螺丝/);
  assert.equal(data.scenes[0].beats[0].action,undefined);
 });
+test('长片资产接受场次地点别名，并继续校验地点状态引用',()=>{
+ const s=ready();s.schema_version='3.1.0';
+ const assets={
+  characters:[],props:[],
+  scenes:[{scene_id:'s1',loc_id:'loc1',scene_state_id:'state1'}],
+  locations:[{location_id:'loc1'}],
+  scene_states:[{scene_state_id:'state1',scene_id:'s1',location_id:'loc1'}],
+ };
+ const normalized=api.normalizeScript(s,'assets',assets);
+ assert.equal(normalized.scenes[0].location_id,'loc1');
+ assert.equal(assets.scenes[0].location_id,undefined);
+ api.validateArtifact('assets',normalized,s);
+ assets.scenes[0].location_id='missing';
+ assert.throws(()=>api.validateArtifact('assets',api.normalizeScript(s,'assets',assets),s),/INVALID_REFERENCE:location/);
+});
 test('统一创作上下文按阶段依赖裁剪，并以确定性规则选择创作深度',()=>{
  const s=ready();s.chat_history='不得进入创作上下文';
  const context=api.buildStageContext(s,'shots','storyboard');

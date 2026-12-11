@@ -18,6 +18,7 @@ function harness({ segments }) {
     appendRequestLog: async (record) => { if (record.event === 'segment_saved') state.saved.push(record.index); },
     hasFfmpeg: async () => true,
     formatSeconds: String,
+    uniqueSuffix: label => label,
     CUMULATIVE_TOLERANCE_MIN_SECONDS: 1.5,
     CUMULATIVE_TOLERANCE_RATIO: 0.25,
     prepareSeamTrims: async (_config, files) => ({ files, temps: [], cuts: [] }),
@@ -96,3 +97,36 @@ test('多段下载里有一个失败时，报第一个失败段（按段号）�
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+for (const lastDuration of [20, 80, 100, 0]) {
+  test(`100 秒续拍的末段实测 ${lastDuration} 秒时，只交付可确认的成片`, async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mv-long-delivery-'));
+    try {
+      const segmentsDir = path.join(dir, 'segments');
+      await fs.mkdir(segmentsDir);
+      const segments = Array.from({ length: 5 }, (_, index) => ({
+        index: index + 1, kind: index ? 'extend' : 'generate', seconds: 20,
+        videoUrl: `https://media.invalid/${index + 1}.mp4`,
+      }));
+      const { context } = harness({ segments });
+      context.probeMedia = async file => ({
+        durationSeconds: file.endsWith('05-extend.mp4') ? lastDuration : 20,
+      });
+      const result = await context.downloadSegmentsAndMerge({}, {
+        segments, segmentsDir, outDir: dir, stamp: 'test',
+      });
+      assert.equal((await fs.readdir(segmentsDir)).length, 5);
+      if (lastDuration === 80 || lastDuration === 0) {
+        assert.match(result.error, /合并已暂停/);
+        assert.equal(result.videoPath, undefined);
+        assert.equal(result.files.length, 5);
+      } else {
+        assert.equal(result.merged, true);
+        assert.equal(result.files.length, lastDuration === 100 ? 1 : 5);
+        if (lastDuration === 100) assert.equal(result.actualSeconds, 100);
+      }
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+}

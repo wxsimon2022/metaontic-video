@@ -26,6 +26,14 @@ export function renderScript(data:ScriptData,title='影视剧本') {
 }
 
 export function normalizeScript(state:any,stage:string,value:any) {
+ if(state.schema_version==='3.1.0'&&stage==='assets'&&Array.isArray(value?.scenes)) {
+  const scenes=value.scenes.map((scene:any)=>{
+   if(scene?.location_id!==undefined||typeof scene?.loc_id!=='string'||!scene.loc_id.trim())return scene;
+   const {loc_id,...fields}=scene;
+   return {...fields,location_id:loc_id};
+  });
+  return {...value,scenes};
+ }
  if(state.schema_version==='3.1.0'&&stage==='shots'&&Array.isArray(value?.shots)) {
   const scenes=new Map<string,any>((state.artifacts.script?.data?.scenes||[]).map((scene:{scene_id:string;chapter_id?:string})=>[scene.scene_id,scene]));
   const states=new Map<string,any>((state.artifacts.assets?.data?.scene_states||[]).map((entry:{scene_state_id:string;scene_id?:string;location_id?:string})=>[entry.scene_state_id,entry]));

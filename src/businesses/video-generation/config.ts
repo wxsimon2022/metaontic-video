@@ -170,7 +170,7 @@ export function resolveResolution(_config, args: any = {}) {
 /** 输出目录的默认子目录名。 */
 
 
-/** 判断「上游返回的是累计成片」的容差：累计时长的 25%，且至少 1.5 秒。 */
+/** 判断续拍文件是增量还是累计时，按当前段时长计算容差。 */
 export const CUMULATIVE_TOLERANCE_RATIO = 0.25;
 
 export const CUMULATIVE_TOLERANCE_MIN_SECONDS = 1.5;

@@ -273,6 +273,8 @@ export async function downloadSegmentsAndMerge(config, {
   // 多段才需要合成；本机没有 ffmpeg 就早点说清楚，别白跑一遍合并再报错。
   const ffmpegReady = segments.length > 1 ? await hasFfmpeg(config, signal) : true;
   let probeWarned = false;
+  let ambiguousDuration = '';
+  let cumulative = 0;
 
   const destOf = (segment) => path.join(
     segmentsDir,
@@ -319,6 +321,7 @@ export async function downloadSegmentsAndMerge(config, {
     (dest) => timedStage('segment_probe', () => probeMedia(dest, config, signal)));
 
   for (const [index, segment] of segments.entries()) {
+    cumulative += segment.seconds || 0;
     const dest = dests[index];
     segment.localPath = dest;
     await appendRequestLog({ event: 'segment_saved', index: segment.index, taskId: segment.taskId, path: dest,
@@ -327,31 +330,41 @@ export async function downloadSegmentsAndMerge(config, {
     const media = probed[index];
     if (media?.durationSeconds) {
       segment.durationSeconds = Number(media.durationSeconds.toFixed(2));
-      const cumulative = segments.slice(0, index + 1)
-        .reduce((sum, item) => sum + (item.seconds || 0), 0);
       const tolerance = Math.max(
         CUMULATIVE_TOLERANCE_MIN_SECONDS,
-        cumulative * CUMULATIVE_TOLERANCE_RATIO,
+        segment.seconds * CUMULATIVE_TOLERANCE_RATIO,
       );
-      const looksCumulative = segment.kind === 'extend' && files.length > 0
-        && Math.abs(media.durationSeconds - cumulative) <= tolerance
-        && Math.abs(media.durationSeconds - segment.seconds) > tolerance;
-      if (looksCumulative) {
-        await appendRequestLog({ event: 'cumulative_output_detected', index: segment.index, duration: media.durationSeconds, plannedCumulative: cumulative });
-        files.length = 0;
-        notes.push(
-          `第 ${segment.index} 段实测 ${formatSeconds(media.durationSeconds)} 秒，`
-          + `接近累计时长 ${cumulative} 秒，按「上游返回的是累计成片」处理。`,
-        );
+      const looksIncremental = Math.abs(media.durationSeconds - segment.seconds) <= tolerance;
+      if (segment.kind === 'extend' && index > 0 && !looksIncremental) {
+        if (Math.abs(media.durationSeconds - cumulative) > tolerance) {
+          ambiguousDuration ||= `第 ${segment.index} 段实测 ${formatSeconds(media.durationSeconds)} 秒，无法匹配本段 ${segment.seconds} 秒或累计 ${cumulative} 秒。`;
+        } else {
+          await appendRequestLog({ event: 'cumulative_output_detected', index: segment.index, duration: media.durationSeconds, plannedCumulative: cumulative });
+          files.length = 0;
+          notes.push(
+            `第 ${segment.index} 段实测 ${formatSeconds(media.durationSeconds)} 秒，`
+            + `接近累计时长 ${cumulative} 秒，按「上游返回的是累计成片」处理。`,
+          );
+        }
       }
+    } else if (segment.kind === 'extend' && index > 0) {
+      ambiguousDuration ||= `无法探测第 ${segment.index} 段时长，请检查 ffprobe 后重试交付。`;
     } else if (!probeWarned) {
       probeWarned = true;
-      notes.push('没有可用的 ffprobe，无法探测分段时长，按「每段都是增量片段」直接拼接。');
+      notes.push('无法探测部分分段的实际时长。');
     }
     files.push(dest);
   }
 
   if (!files.length) return { files, segmentsDir, deliveredSeconds };
+
+  if (ambiguousDuration) {
+    const error = `分段已下载，合并已暂停：${ambiguousDuration} 原分段均已保留。`;
+    notes.push(error);
+    report('merge', 'blocked', Date.now(), { code: 'segment_duration_unconfirmed' });
+    await appendRequestLog({ event: 'merge_failed', errorCode: 'segment_duration_unconfirmed', segmentsDir });
+    return { files: dests, segmentsDir, deliveredSeconds, error };
+  }
 
   if (!ffmpegReady && files.length > 1) {
     // 缺 ffmpeg 不是失败：分段照样交付，但必须把「怎么装」交出去。
@@ -378,7 +391,8 @@ export async function downloadSegmentsAndMerge(config, {
       try { await copyFile(files[0], copy); await rename(copy, finalPath); }
       finally { await rm(copy, { force: true }).catch(() => {}); }
       await appendRequestLog({ event: 'delivery_copied', sourcePath: files[0], videoPath: finalPath });
-      return { files, segmentsDir, deliveredSeconds, merged: true, mergeMode: 'single', videoPath: finalPath };
+      return { files, segmentsDir, deliveredSeconds, merged: true, mergeMode: 'single', videoPath: finalPath,
+        actualSeconds: segments.find(segment => segment.localPath === files[0])?.durationSeconds };
     }
     await appendRequestLog({ event: 'merge_started', inputPaths: files, videoPath: finalPath });
     const prepared = await timedStage('seam_prepare', () => prepareSeamTrims(config, files, finalPath, { signal }));
