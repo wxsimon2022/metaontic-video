@@ -36,3 +36,11 @@
 | AUD-03 | 缺少实测视频时长时，估价仍依赖上一段计划。保留计划估算以兼容旧断点，并在制作确认明确参考时长未实测及累计输入可能更贵。已实测时沿用实际秒数。本地使用说明同步。 [approval.ts](../../src/businesses/video-generation/workflow/approval.ts) | 已测 15 秒计划与 30 秒实测的估价口径切换，以及中文、英文续拍费用提示。未核对真实账单。 |
 
 执行 `node scripts/check-active-video.mjs`、`npm run build`、`node scripts/verify-build.mjs`、`node --test tests/*.test.mjs`、`git diff --check`。最终 1034 项通过，0 失败，0 跳过。首次全套检查发现测试宿主的依赖注入缺口，以及取消旧估价回退会破坏现有调用。修复后保留旧计划估算口径并增加标识。Lint 命令缺失。此次未热替换正式 Harness、未发布、未发起付费请求。
+
+## 服务端上报回查
+
+只读拉取控制台最近七天两页共 265 条记录。4.6.36 的相关上报包括 `video_project` 入参错误 9 条、通用内部错误 5 条，`film_project` 文件缺失 1 条，`video_estimate` 独立镜头计划无效 1 条。错误摘要未提供前两类的原始入参或堆栈，未把通用错误逐条归因。渠道鉴权、模型配置和取消类上报未当作同一源码缺陷修复。
+
+- 专业项目和制作项目找不到时返回各自明确的状态码和原会话恢复提示。专业只读查询不再为不存在的项目创建空目录。审核脚本文件缺失、专业编译源文件缺失有独立提示。脚本初次审核使用同一份文件字节计算摘要和读取正文。相关方法位于 [production.service.ts](../../src/businesses/film-production/production.service.ts)、[production.binding.ts](../../src/businesses/film-production/production.binding.ts)、[project.repository.ts](../../src/businesses/video-generation/workflow/project.repository.ts) 和 [video-project.ts](../../src/businesses/video-generation/tools/video-project.ts)。
+- 独立镜头估价参数不符时按具体错误指出第几镜或合计时长与目标的差异，仍保持相同的生成限制和用户确认要求。 [planning.ts](../../src/businesses/video-generation/workflow/planning.ts)
+- 新增三个宿主工具入口回归，覆盖四类文件缺失及独立镜头估价，均断言不提交模型请求。全套首轮发现四个用例依赖先检查 projectId 再验证会话，已按原顺序修复。最终 `npm run build`、产物校验和 `node --test tests/*.test.mjs` 通过，1037 项测试通过。Lint 未配置，Git 差异检查通过。未改服务端历史数据、未部署、未发版，正式宿主尚未加载本批修复。

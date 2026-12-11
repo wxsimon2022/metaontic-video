@@ -378,3 +378,38 @@ test('mixed audio plan keeps a silent first segment and an audible continuation'
   assert.equal(second.segments.length,2);
   assert.deepEqual(audio,[false,true]);
 }));
+
+test('missing professional and production project files produce distinct recovery errors',()=>fixture(async h=>{
+  const projectId='00000000-0000-4000-8000-000000000001';
+  await assert.rejects(h.tools.get('film_project').execute({action:'read',projectId},h.exec),
+    {code:'FILM_PROJECT_NOT_FOUND'});
+  await assert.rejects(h.project.execute({action:'status',projectId},h.exec),
+    {code:'VIDEO_PROJECT_NOT_FOUND'});
+  assert.equal(h.posts,0);
+}));
+
+test('missing scripts and compiled sources stop review with specific recovery errors',()=>fixture(async h=>{
+  const {projectId}=await h.prepare();
+  const scriptPath=path.join(h.dir,'missing.md');
+  await assert.rejects(h.project.execute({action:'review',projectId,scriptPath,toolName:'video_generate',
+    specification:h.spec},h.exec),{code:'REVIEW_SCRIPT_NOT_FOUND'});
+  const saved=await api.readProject(projectId,h.exec);
+  saved.filmSource={path:path.join(h.dir,'missing-film.json'),revision:1,plan_digest:api.productionDigest(h.spec)};
+  await api.writeProject(saved);
+  await assert.rejects(h.project.execute({action:'review',projectId,scriptPath,useCompiledPlan:true},h.exec),
+    {code:'COMPILED_SOURCE_NOT_FOUND'});
+  await assert.rejects(h.project.execute({action:'storyboard',projectId},h.exec),
+    {code:'COMPILED_SOURCE_NOT_FOUND'});
+  assert.equal(h.asks,0);
+  assert.equal(h.posts,0);
+}));
+
+test('invalid independent pricing plan reports the mismatched duration without changing the plan',()=>fixture(async h=>{
+  const args={productionStrategy:'independent_shots',shotDurations:[5,5],duration:12,ratio:'16:9',resolution:'480p'};
+  const estimate=h.tools.get('video_estimate');
+  await assert.rejects(estimate.execute(args,h.exec),/INVALID_INDEPENDENT_SHOT_PLAN:镜头时长合计 10 秒，目标 12 秒/);
+  await assert.rejects(estimate.execute({...args,shotDurations:[3,9]},h.exec),/INVALID_INDEPENDENT_SHOT_PLAN:第 1 镜时长/);
+  const valid=await estimate.execute({...args,shotDurations:[5,7]},h.exec);
+  assert.deepEqual(valid.plugin.segments.map(segment=>segment.seconds),[5,7]);
+  assert.equal(h.posts,0);
+}));

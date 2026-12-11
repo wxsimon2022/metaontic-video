@@ -18,8 +18,13 @@ function projectFile(id) {
   return path.join(dshHome(), DATA_DIR, 'projects', `${id}.json`);
 }
 export async function readProject(id, exec) {
-  const data = JSON.parse(await readFile(projectFile(id), 'utf8'));
-  if (data.version !== 1 || data.owner !== sessionOwner(exec)) throw new Error('此项目不属于当前会话。');
+  const file = projectFile(id);
+  const owner = sessionOwner(exec);
+  const data = JSON.parse(await readFile(file, 'utf8').catch(error => {
+    if (error?.code !== 'ENOENT') throw error;
+    throw Object.assign(new Error('当前会话找不到该制作项目，请从原会话打开项目并核对 projectId。'), { code:'VIDEO_PROJECT_NOT_FOUND' });
+  }));
+  if (data.version !== 1 || data.owner !== owner) throw new Error('此项目不属于当前会话。');
   return data;
 }
 export async function writeProject(data) {

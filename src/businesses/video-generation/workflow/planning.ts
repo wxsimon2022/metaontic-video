@@ -99,7 +99,12 @@ export function resolveTargetPlan(config, args) {
     const durations=args.shotDurations;
     const plannedTotal=Array.isArray(durations)?durations.reduce((sum,seconds)=>sum+(Number(seconds)||0),0):0;
     if(plannedTotal>MAX_TOTAL_SECONDS)throw durationLimitError();
-    if(!Array.isArray(durations)||!durations.length||durations.length>MAX_SEGMENTS||durations.some(s=>!Number.isInteger(s)||s<MIN_SECONDS||s>singleMax)||plannedTotal!==args.duration)throw Error('INVALID_INDEPENDENT_SHOT_PLAN');
+    if(!Array.isArray(durations)||!durations.length||durations.length>MAX_SEGMENTS) {
+      throw Error(`INVALID_INDEPENDENT_SHOT_PLAN:独立镜头须填写 shotDurations，包含 1–${MAX_SEGMENTS} 个镜头的时长。`);
+    }
+    const invalid = durations.findIndex(seconds=>!Number.isInteger(seconds)||seconds<MIN_SECONDS||seconds>singleMax);
+    if(invalid!==-1) throw Error(`INVALID_INDEPENDENT_SHOT_PLAN:第 ${invalid+1} 镜时长须为 ${MIN_SECONDS}–${singleMax} 的整数秒，请按当前模型调整并重新审核。`);
+    if(plannedTotal!==args.duration) throw Error(`INVALID_INDEPENDENT_SHOT_PLAN:镜头时长合计 ${plannedTotal} 秒，目标 ${args.duration} 秒。请核对已确认的全片时长与镜头计划。`);
     validateShotFrames(args,durations.length);
     return {plan:durations.map(seconds=>({kind:'generate',seconds})),singleMax,segmentSeconds:singleMax,cap:MAX_TOTAL_SECONDS,asked:args.duration,total:args.duration};
   }

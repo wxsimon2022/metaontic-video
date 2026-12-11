@@ -1,4 +1,13 @@
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+
+export async function readCompiledSource(file: string) {
+  const content = await readFile(file, 'utf8').catch(error => {
+    if (error?.code !== 'ENOENT') throw error;
+    throw Object.assign(new Error('找不到绑定的专业创作项目文件。请在原项目恢复资料并重新编译制作方案。'), { code:'COMPILED_SOURCE_NOT_FOUND' });
+  });
+  return JSON.parse(content);
+}
 const KEYS=['prompt','segmentPrompts','duration','ratio','resolution','productionStrategy','shotDurations','mode','transitionDescription'];
 const fieldValue=(spec:any,key:string)=>spec?.[key]??(key==='productionStrategy'?'continuous_segments':key==='mode'?'continuous':null);
 export function productionDigest(spec:any) {

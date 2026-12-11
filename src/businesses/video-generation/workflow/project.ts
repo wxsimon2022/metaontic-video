@@ -1,4 +1,4 @@
-import { assertCompiledProduction } from '../../film-production/production.binding.js';
+import { assertCompiledProduction, readCompiledSource } from '../../film-production/production.binding.js';
 import { assertSegmentReviewed } from './segment-review.js';
 /** 项目身份、真实审核答复与制作参数的持久化。无密钥、无付费调用。 */
 import { createHash, randomUUID } from 'node:crypto';
@@ -116,7 +116,7 @@ export async function assertProjectApproved(config, exec, args) {
   if (data.approved?.resumeDir && resumeDirOf(args.resume) !== data.approved.resumeDir) throw new Error('此次审核绑定了原续做目录，请使用原resume。');
   if (data.filmSource) {
     if(exec.name!=='video_generate')throw Error('COMPILED_TOOL_MISMATCH:专业编译方案必须使用video_generate。');
-    const source = JSON.parse(await readFile(data.filmSource.path,'utf8'));
+    const source = await readCompiledSource(data.filmSource.path);
     assertCompiledProduction(data,source,args.resume?{...data.approved?.specification,...candidate}:candidate,resolveModel(config));
   }
   if (!data.approved) throw new Error('本项目脚本尚未审核通过，请先展示脚本和分镜，再调用 video_project(action:review)。');

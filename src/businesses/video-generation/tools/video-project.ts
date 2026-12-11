@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { approvalChunks, readable, scriptContent } from '../../film-production/approvals/approval.presenter.js';
 import { resolveModel } from '../providers/connection.js';
-import { assertCompiledProduction } from '../../film-production/production.binding.js';
+import { assertCompiledProduction, readCompiledSource } from '../../film-production/production.binding.js';
 import { validateExtensionDuration } from '../workflow/planning.js';
 import { ensureProjectDuration } from '../workflow/duration-choice.js';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
@@ -59,7 +59,7 @@ async function captureScriptFile(scriptPath: string, text: string, validate?: (b
 }
 
 async function compiledStoryboardScript(project:any, model:string) {
-  const source=JSON.parse(await readFile(project.filmSource.path,'utf8'));
+  const source=await readCompiledSource(project.filmSource.path);
   const spec=source.production?.specification;
   assertCompiledProduction(project,source,spec,model);
   const cell=(value:unknown)=>String(value??'').replace(/\r?\n/g,' ').replace(/\|/g,'&#124;');
@@ -222,7 +222,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         const planning = await resolveProjectPlanning(data);
         if (planning && !data.planning) data.planning = planning;
         if(args.useCompiledPlan && (!data.filmSource || args.specification?.resume)) throw Error('只有专业项目首次制作审核支持 useCompiledPlan；续做沿用原 resume。');
-        const source=data.filmSource?JSON.parse(await readFile(data.filmSource.path,'utf8')):null;
+        const source=data.filmSource?await readCompiledSource(data.filmSource.path):null;
         const requested=args.useCompiledPlan?{...source?.production?.specification,...args.specification}:args.specification;
         const spec = requested ? normalizeProductionSpec(config,args.toolName||'video_generate',requested) : null;
         if(data.filmSource) {
@@ -254,8 +254,12 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         if (args.captureScript === true && !await readFile(scriptPath, 'utf8').catch(() => '') && !await captureScriptFile(scriptPath, reviewGuard.visibleText?.(session) || '')) {
           throw new Error('正文里没有找到完整脚本：请先把本版脚本正文完整贴进用户可见正文（摘要、链接、示意图都不算），再调用review；脚本只需在正文写这一次，插件会据此落成script.md。');
         }
-        const scriptHash = await scriptDigest(scriptPath);
-        const scriptBody = (await readFile(scriptPath, 'utf8')).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim();
+        const scriptFile = await readFile(scriptPath).catch(error => {
+          if (error?.code !== 'ENOENT') throw error;
+          throw Object.assign(new Error('找不到本版脚本文件。请用原 projectId 重新打开或恢复脚本；专业项目可调用 storyboard 并使用返回的 reviewArguments。'), { code:'REVIEW_SCRIPT_NOT_FOUND' });
+        });
+        const scriptHash = createHash('sha256').update(scriptFile).digest('hex');
+        const scriptBody = scriptFile.toString('utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim();
         if (!scriptBody) throw new Error('脚本正文不能为空。');
         if (name === 'video_generate' && !spec.resume) {
           if (!planning) throw new Error('项目缺少已确认的制作计划，请先调用video_project(action:prepare)。');
@@ -321,7 +325,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         const answer = result?.answers?.find(a => a.id === 'script_review');
         if (exec.signal?.aborted || answer?.custom || answer?.selected?.length !== 1 || answer.selected[0] !== '脚本通过') return { projectId: data.id, status: 'draft',  reason: '未取得审核通过，未生成。' };
         if (!data.storyboard || await scriptDigest(data.storyboard.path).catch(()=>'')!==data.storyboard.imageHash || await scriptDigest(scriptPath) !== scriptHash || productionFingerprint(config, name, spec) !== fingerprint) throw new Error('等待审核期间材料或配置改变，请重新展示审核。');
-        if(data.filmSource)assertCompiledProduction(data,JSON.parse(await readFile(data.filmSource.path,'utf8')),spec,resolveModel(config));
+        if(data.filmSource)assertCompiledProduction(data,await readCompiledSource(data.filmSource.path),spec,resolveModel(config));
         data.approved = { scriptPath, scriptHash, fingerprint, specification: spec, name, resumeDir: resumeDirOf(spec.resume), reviewedAt: new Date().toISOString() };
         await writeProject(data);
         return { projectId: data.id, status: 'approved', ...approvedResult(data.approved), nextAction };
