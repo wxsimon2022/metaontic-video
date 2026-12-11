@@ -162,3 +162,18 @@ test('professional style is an independent dimension and style-only revision ret
   assert.match(api.roleInstructions(changed, 'storyboard'), /【视觉风格 science_fiction】/);
   assert.match(api.roleInstructions(changed, 'storyboard'), /事实门禁/);
 });
+
+test('short scripts and professional camera roles receive scene-based capture rules', () => {
+  const state = { duration_ms: 80000, project_spec: {}, artifacts: {} };
+  const short = api.scriptPrompt({ idea: '室内对话切到夜景', totalSeconds: 15, ratio: '16:9' });
+  const storyboard = api.roleInstructions(state, 'storyboard');
+  const engineer = api.roleInstructions(state, 'prompt-engineer');
+  for (const prompt of [short, storyboard, engineer]) {
+    assert.match(prompt, /按场景的叙事重点、动作速度、光比和参考图设计帧率、快门与曝光/);
+    assert.match(prompt, /不把帧率、快门或曝光写成已保证的接口参数/);
+  }
+  assert.match(short, /现有画面栏/);
+  assert.match(engineer, /写进最终 prompt/);
+  const camera = '夜景人物经过窗边，24fps电影感，180°快门质感，霓虹高光保有细节。';
+  assert.ok(api.buildGenerationPrompt({ prompt: camera, seconds: 15 }).includes(camera));
+});

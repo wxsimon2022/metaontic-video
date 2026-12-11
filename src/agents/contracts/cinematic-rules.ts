@@ -1,7 +1,7 @@
 import { dialogueDirector } from '../prompts/dialogue-director.js';
 import { soundDirector } from '../prompts/sound-director.js';
 import { storytelling, duration } from '../skills/storytelling.js';
-import { cinematography, cameraMovement } from '../skills/cinematography.js';
+import { cinematography, cameraMovement, sceneCapture } from '../skills/cinematography.js';
 import { lighting, color } from '../skills/lighting.js';
 import { composition, artDirection } from '../skills/composition.js';
 import { performance, performanceDirection } from '../skills/performance.js';
@@ -19,6 +19,7 @@ const rules = {
   storytelling,
   cinematography,
   cameraMovement,
+  sceneCapture,
   composition,
   lighting,
   color,
@@ -42,10 +43,10 @@ const tasks: Record<string, readonly (keyof typeof rules)[]> = {
   screenwriter: ['storytelling', 'performance', 'performanceDirection', 'dialogue', 'dialogueDirector', 'editing', 'duration'],
   character: ['artDirection', 'performance', 'performanceDirection'],
   scene: ['artDirection', 'composition', 'lighting', 'color'],
-  storyboard: ['cinematography', 'cameraMovement', 'composition', 'lighting', 'editing', 'continuity', 'performanceDirection'],
-  'prompt-engineer': ['execution', 'continuity', 'sound', 'soundDirector', 'dialogue'],
+  storyboard: ['cinematography', 'cameraMovement', 'sceneCapture', 'composition', 'lighting', 'editing', 'continuity', 'performanceDirection'],
+  'prompt-engineer': ['execution', 'sceneCapture', 'continuity', 'sound', 'soundDirector', 'dialogue'],
   reviewer: ['quality'],
-  quick: ['intent', 'storytelling', 'cinematography', 'performance', 'performanceDirection', 'dialogue', 'dialogueDirector', 'sound', 'soundDirector', 'duration'],
+  quick: ['intent', 'storytelling', 'cinematography', 'sceneCapture', 'performance', 'performanceDirection', 'dialogue', 'dialogueDirector', 'sound', 'soundDirector', 'duration'],
   designer: ['intent', 'execution', 'quality'],
 };
 
