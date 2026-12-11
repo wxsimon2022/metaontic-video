@@ -17,6 +17,7 @@ export function createSettingsPage(deps: any) {
 function makePage({ form, t, manager }) {
       return function ConfigPage(props) {
         const snapshot = useSnapshot(form);
+        const vipHintId = React.useId();
         const value = snapshot.value || {};
         const [draft, setDraft] = React.useState({});
         const selectedMode = draft.connectionMode ?? value.connectionMode ?? 'metaontic';
@@ -249,10 +250,13 @@ function makePage({ form, t, manager }) {
           h('div', { key: 'generation', className: 'mov-section' }, [
             h('div', { key: 'title', className: 'mov-section-head' }, [
               h('span', { key: 'text', className: 'mov-section-title' }, t('sectionGeneration')),
-              h('a', {
-                key: 'apply-key', href: RELAY.signupUrl, target: '_blank', rel: 'noopener noreferrer',
-                className: 'mov-apply-key', title: t('connectionMetaonticVipHint'),
-              }, [t('connectionMetaonticRegister'), h('span', { key: 'arrow', 'aria-hidden': true }, ' ↗')]),
+              h('span', { key: 'apply-key', className: 'mov-apply-key-wrap' }, [
+                h('a', {
+                  key: 'link', href: RELAY.signupUrl, target: '_blank', rel: 'noopener noreferrer',
+                  className: 'mov-apply-key', 'aria-describedby': vipHintId,
+                }, [h('span', { key: 'label' }, t('connectionMetaonticRegister')), h('span', { key: 'arrow', 'aria-hidden': true }, '↗')]),
+                h('span', { key: 'hint', id: vipHintId, role: 'tooltip', className: 'mov-apply-key-tooltip' }, t('connectionMetaonticVipHint')),
+              ]),
             ]),
             ...SECTIONS.filter(section => !['sectionConnection', 'sectionInterface', 'sectionVideo'].includes(section.key)).map(section =>
               h('div', { key: section.key, className: 'mov-parameter-group' }, [
@@ -442,7 +446,11 @@ function makePage({ form, t, manager }) {
         return h('div', { className: 'mov-page' }, [
           // hover / focus 这类效果内联样式写不出来，集中在这张样式表里（class 都带 mov- 前缀）。
           h('style', { key: 'styles' }, PAGE_CSS + `
+.mov-apply-key-wrap { position:relative; }
 .mov-apply-key { display:inline-flex; align-items:center; gap:4px; width:fit-content; color:${TOKENS.accent || TOKENS.primaryFill}; font-size:13px; line-height:1.6; text-decoration:none; border-radius:4px; padding:3px 0; }
+.mov-apply-key-tooltip { display:none; position:absolute; z-index:2; bottom:100%; left:0; width:max-content; max-width:210px; padding:6px 9px; border:1px solid ${TOKENS.border}; border-radius:6px; background:var(--dsw-alias-tooltip-fill, Canvas); color:${TOKENS.text}; font-size:12px; line-height:1.45; }
+.mov-apply-key-wrap:hover .mov-apply-key-tooltip,
+.mov-apply-key:focus-visible + .mov-apply-key-tooltip { display:block; }
 .mov-apply-key:hover { text-decoration:underline; text-underline-offset:3px; }
 .mov-apply-key:focus-visible { outline:2px solid ${TOKENS.accent || TOKENS.primaryFill}; outline-offset:4px; }
 `),
