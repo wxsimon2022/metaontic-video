@@ -566,6 +566,23 @@ test('提示词拿齐原句仍需遵守已批准的对白节拍顺序',()=>{
  assert.doesNotThrow(()=>api.validateReferences('prompts',content('够了。大爷，多了。一个，不碍事。'),s));
 });
 
+test('批准剧本的对白跨镜头保持顺序且每个节拍只安排一次',()=>{
+ const s=ready(),script=s.artifacts.script.data;
+ script.document_source='structured_script_v1';
+ script.scenes[0].beats=[{dialogue_ref:'d1'},{dialogue_ref:'d2'}];
+ script.dialogue=['先别坐。','我扶稳了。'].map((exact_text,index)=>({
+  scene_id:'s1',speaker_id:'c',dialogue_id:'d'+(index+1),exact_text
+ }));
+ s.artifacts.assets.data.characters=[{character_id:'c'}];
+ s.artifacts.assets.data.scenes=[{scene_id:'s1'}];
+ const shots=(first,second)=>({shots:[first,second].map((dialogue_refs,index)=>({
+  shot_id:'sh'+(index+1),scene_id:'s1',start_ms:index*7000,character_ids:['c'],dialogue_refs
+ }))});
+ api.validateReferences('shots',shots(['d1'],['d2']),s);
+ assert.throws(()=>api.validateReferences('shots',shots(['d1'],['d1','d2']),s),/DIALOGUE_DUPLICATE_PLACEMENT:.*d1.*sh1.*sh2/);
+ assert.throws(()=>api.validateReferences('shots',shots(['d2'],['d1']),s),/DIALOGUE_ORDER_MISMATCH:s1/);
+});
+
 test('无对白项目可用现场证据标记对白维度不适用，其他漏审仍阻断',()=>{
  const project=ready();
  const script=project.artifacts.script.data;

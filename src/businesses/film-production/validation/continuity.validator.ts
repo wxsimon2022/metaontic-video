@@ -135,6 +135,23 @@ export function validateReferences(stage: string, value: any, state: any) {
     if(stage==='shots' && dialogue.size) {
       const covered=new Set(shots.flatMap(s=>s.dialogue_refs || []));
       if([...dialogue.keys()].some(id=>!covered.has(id))) throw Error('DIALOGUE_COVERAGE_GAP');
+      if(script?.document_source==='structured_script_v1') {
+        const placements=new Map<string,{shot_id:string;start_ms:number}>();
+        for(const shot of shots) for(const id of shot.dialogue_refs || []) {
+          const previous=placements.get(id);
+          if(previous) throw Error(`DIALOGUE_DUPLICATE_PLACEMENT:对白 ${id} 同时出现在镜头 ${previous.shot_id} 和 ${shot.shot_id}。请保留一次完整对白；刻意重复时须在剧本中登记为独立节拍。`);
+          placements.set(id,shot);
+        }
+        for(const scene of script.scenes) {
+          let previous:{shot_id:string;start_ms:number}|undefined;
+          for(const beat of scene.beats || []) {
+            const current=placements.get(beat.dialogue_ref);
+            if(!current)continue;
+            if(previous && current.start_ms<previous.start_ms) throw Error(`DIALOGUE_ORDER_MISMATCH:${scene.scene_id} 的镜头 ${previous.shot_id} 与 ${current.shot_id} 改变了批准稿的对白顺序。请按原节拍调整镜头。`);
+            previous=current;
+          }
+        }
+      }
     }
   }
 }
