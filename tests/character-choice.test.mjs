@@ -10,7 +10,7 @@ const home=await mkdtemp(path.join(os.tmpdir(),'meta-character-choice-'));after(
 let next=0;
 function setup(label='直接文生视频'){
  let asks=0;const id='session-'+(++next);
- const c=vm.createContext({createHash,path,mkdir,readFile,writeFile,rename,rm,dshHome:()=>home,isVolcengine:config=>config.connectionMode==='volcengine',timedStage:async(_stage,op)=>op()});
+ const c=vm.createContext({AbortController,AbortSignal,setTimeout,clearTimeout,createHash,path,mkdir,readFile,writeFile,rename,rm,dshHome:()=>home,isVolcengine:config=>config.connectionMode==='volcengine',timedStage:async(_stage,op)=>op()});
  vm.runInContext(sourceOf('businesses/video-generation/workflow/project.repository','businesses/video-generation/workflow/project','businesses/video-generation/workflow/character-choice'),c);
  const ctx={get:()=>({ask:async request=>{asks++;return {answers:[{id:request.questions[0].id,selected:label?[label]:[]}]};}})};
  const exec={name:'video_generate',callId:'call-'+id,agent:{session:{id}},arguments:{}};
@@ -60,4 +60,34 @@ test('per-shot frame references satisfy the image choice without another prompt'
  const h=setup();
  assert.equal(await h.c.characterChoiceGate(h.ctx,{},h.exec,{...h.args,productionStrategy:'independent_shots',shotFrames:[{}, {firstFrameUrl:'https://example.invalid/shot.png'}]}),null);
  assert.equal(h.asks,0);
+});
+
+test('a stalled host question expires, ignores late consent and permits a later retry',async()=>{
+ const h=setup();
+ const timers=new Map();
+ let serial=0, finish, questionSignal, requests=0;
+ h.c.setTimeout=(callback,ms)=>{assert.equal(ms,120000);const id=++serial;timers.set(id,callback);return id;};
+ h.c.clearTimeout=id=>timers.delete(id);
+ h.ctx.get=()=>({ask:request=>{
+  requests++;
+  questionSignal=request.signal;
+  return new Promise(resolve=>{finish=()=>resolve({answers:[{id:request.questions[0].id,selected:['直接文生视频']}]});});
+ }});
+ const first=h.c.characterChoiceGate(h.ctx,{},h.exec,h.args);
+ while(!finish)await new Promise(resolve=>setImmediate(resolve));
+ const expired=timers.values().next().value;
+ expired();
+ const result=await first;
+ assert.equal(result.kind,'deny');
+ assert.match(result.reason,/等待超时.*不要自动重试/);
+ assert.equal(questionSignal.aborted,true);
+ assert.equal(timers.size,0);
+ finish();
+ const oldFinish=finish;
+ const second=h.c.characterChoiceGate(h.ctx,{},h.exec,h.args);
+ while(finish===oldFinish)await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(requests,2);
+ finish();
+ assert.equal(await second,null);
+ assert.equal(timers.size,0);
 });

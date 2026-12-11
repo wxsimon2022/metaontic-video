@@ -12,6 +12,7 @@ const localIds = new WeakMap<object, string>();
 let nextId = 0;
 const IMAGE = '先生成角色图（单独计费）';
 const TEXT = '直接文生视频';
+const CHARACTER_CHOICE_WAIT_MS = 120_000;
 export async function characterChoiceGate(ctx, config, exec, args) {
   if (exec.name !== 'video_generate' || String(args?.resume || '').trim() || hasProjectImages(args)) return null;
   if (args?.projectId && !args.preparation) return projectCharacterGate(config, exec, args);
@@ -33,13 +34,34 @@ export async function characterChoiceGate(ctx, config, exec, args) {
       const service = ctx.get?.('userQuestions') || exec.agent?.ctx?.get?.('userQuestions');
       if (typeof service?.ask !== 'function') return null;
       const first = isVolcengine(config) ? '使用我提供的角色图' : IMAGE;
-      const result = await timedStage('character_choice_wait', () => service.ask({
-        agent: exec.agent, signal: exec.signal, ...(exec.callId ? { wait: { callId: exec.callId } } : {}),
-        questions: [{ id: 'metaontic_character_reference', header: '角色参考图',
-          question: isVolcengine(config) ? '是否先准备角色参考图？当前火山直连不提供代生成图片通道，可使用你提供的角色图，或直接文生视频。' : '是否先生成角色参考图？图片调用单独计费，生成后先看图确认，再用于视频和后续续拍。',
-          multiSelect: false, options: [{ label: TEXT, description: '不生成角色图，按纯文生方案制作视频。' }, { label: first, description: isVolcengine(config) ? '提供角色图并确认后再生成视频。' : '先生成并审核角色图，图片费用与视频分开。' }] }],
-      }));
-      if (exec.signal?.aborted) return null;
+      const controller = new AbortController();
+      const signal = exec.signal ? AbortSignal.any([exec.signal, controller.signal]) : controller.signal;
+      const result = await timedStage('character_choice_wait', async () => {
+        if (signal.aborted) return null;
+        let onAbort: (() => void) | undefined;
+        const stopped = new Promise<never>((_, reject) => {
+          onAbort = () => reject(signal.reason);
+          signal.addEventListener('abort', onAbort, { once: true });
+        });
+        const timer = setTimeout(() => controller.abort(Object.assign(
+          new Error('角色参考图选择等待超时。'), { code: 'CHARACTER_CHOICE_TIMEOUT' },
+        )), CHARACTER_CHOICE_WAIT_MS);
+        try {
+          return await Promise.race([stopped, Promise.resolve().then(() => {
+            signal.throwIfAborted();
+            return service.ask({
+              agent: exec.agent, signal, ...(exec.callId ? { wait: { callId: exec.callId } } : {}),
+              questions: [{ id: 'metaontic_character_reference', header: '角色参考图',
+                question: isVolcengine(config) ? '是否先准备角色参考图？当前火山直连不提供代生成图片通道，可使用你提供的角色图，或直接文生视频。' : '是否先生成角色参考图？图片调用单独计费，生成后先看图确认，再用于视频和后续续拍。',
+                multiSelect: false, options: [{ label: TEXT, description: '不生成角色图，按纯文生方案制作视频。' }, { label: first, description: isVolcengine(config) ? '提供角色图并确认后再生成视频。' : '先生成并审核角色图，图片费用与视频分开。' }] }],
+            });
+          })]);
+        } finally {
+          clearTimeout(timer);
+          if (onAbort) signal.removeEventListener('abort', onAbort);
+        }
+      });
+      if (signal.aborted) return null;
       const answer = result?.answers?.find(item => item.id === 'metaontic_character_reference');
       const selected = answer?.custom ? answer.custom.trim() : answer?.selected?.length === 1 ? answer.selected[0] : '';
       const choice = selected === first ? 'generate_first' : selected === TEXT ? 'text_only' : null;
@@ -62,5 +84,10 @@ export async function characterChoiceGate(ctx, config, exec, args) {
       ? '用户选择先使用角色图，已停止纯文生视频提交。请先取得并审核用户提供的角色图，再传referenceImages/characterReferenceImages；不要重复询问或直接生成视频。'
       : '用户已明确选择先生成角色图，已停止纯文生视频提交。此路线仅适用于人物：请用video_prepare_image(operation:create_character,subjectKind:"person")按已确认设定出图，图片单独计费；展示审核后将图片传入referenceImages和characterReferenceImages，再单独确认视频费用与制作。商品、场景、道具不得走此路线。不要重复询问此选择，不要直接重提纯文生视频；用户明确改变方案时，传resetCharacterChoice:true重新取得选择。');
     return deny('角色图选择尚未取得明确答复，已停止提交。取消、跳过、pending、交互不可用或记录失败都不等于选择直接文生视频；恢复询问能力后再继续，不得默认跳过。');
-  } catch { return deny('角色图选择未完成，未提交视频。请恢复询问与选择记录能力后再继续，不要自动跳过或重提。'); }
+  } catch (error) {
+    if (error?.code === 'CHARACTER_CHOICE_TIMEOUT') {
+      return deny('角色参考图选择等待超时，未提交视频，已有项目已保留。请在用户准备好后用原 projectId 重新打开选择；本轮不要自动重试、默认选择或重新编译。');
+    }
+    return deny('角色图选择未完成，未提交视频。请恢复询问与选择记录能力后再继续，不要自动跳过或重提。');
+  }
 }
