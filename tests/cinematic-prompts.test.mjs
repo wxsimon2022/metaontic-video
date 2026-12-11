@@ -18,6 +18,7 @@ const { outputFiles } = await build({
     export { buildGenerationPrompt, buildExtensionPrompt } from './src/businesses/video-generation/prompts/generation.ts';
     export { availableDimensions, hasContentProfile } from './src/businesses/film-production/profiles/profile.resolver.ts';
     export { createProjectSpec, configureProfile } from './src/businesses/film-production/projects/project.service.ts';
+    export { buildPromptGuidance } from './src/businesses/video-generation/prompts/guidance.ts';
     export { WORKFLOW_DECISION_GUIDANCE } from './src/businesses/video-generation/prompts/orchestration.ts';
   ` }, bundle: true, write: false, platform: 'node', format: 'esm',
 });
@@ -168,12 +169,35 @@ test('short scripts and professional camera roles receive scene-based capture ru
   const short = api.scriptPrompt({ idea: '室内对话切到夜景', totalSeconds: 15, ratio: '16:9' });
   const storyboard = api.roleInstructions(state, 'storyboard');
   const engineer = api.roleInstructions(state, 'prompt-engineer');
-  for (const prompt of [short, storyboard, engineer]) {
+  for (const prompt of [short, storyboard, engineer, api.buildPromptGuidance({})]) {
     assert.match(prompt, /按场景的叙事重点、动作速度、光比和参考图设计帧率、快门与曝光/);
+    assert.match(prompt, /明显运动.*「帧率」「快门」「曝光」三项/);
+    assert.match(prompt, /静态或低运动场景仅按画面需要写相关项/);
     assert.match(prompt, /不把帧率、快门或曝光写成已保证的接口参数/);
   }
+  assert.match(api.buildPromptGuidance({}), /发起审核前核对分镜及对应逐段提示词均写齐三项/);
   assert.match(short, /现有画面栏/);
   assert.match(engineer, /写进最终 prompt/);
   const camera = '夜景人物经过窗边，24fps电影感，180°快门质感，霓虹高光保有细节。';
   assert.ok(api.buildGenerationPrompt({ prompt: camera, seconds: 15 }).includes(camera));
+});
+
+test('show generated role images without invoking vision on a text-only model', () => {
+  const guidance = api.buildPromptGuidance({});
+  assert.match(guidance, /角色参考图只需向用户展示，无需调用read_image/);
+  assert.match(guidance, /模型未声明图像输入时.*直接在正文内嵌原图.*让用户确认角色外观/);
+});
+
+test('script and storyboard prompts ask for visual progression within the existing number of segments', () => {
+  const state = { duration_ms: 80000, project_spec: {}, artifacts: {} };
+  const prompts = [
+    api.scriptPrompt({ idea: '连续跟拍河边骑行', totalSeconds: 30 }),
+    api.roleInstructions(state, 'storyboard'),
+    api.buildPromptGuidance({}),
+  ];
+  for (const prompt of prompts) {
+    assert.match(prompt, /每段先选一个观众值得看的变化/);
+    assert.match(prompt, /相邻段是否一直盯着同一个部位.*把下一段焦点移到动作结果、人物视线或环境变化/);
+    assert.match(prompt, /连续长镜可通过主体位置、前后景关系和画面焦点自然变化.*不增加生成段/);
+  }
 });

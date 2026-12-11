@@ -121,6 +121,40 @@ test('正文里没有完整脚本时，storyboard 与 review 都不伪造脚本'
   assert.equal(h.asks,0,'没通过审核前置就不弹窗');
 }));
 
+test('完整分镜使用粗体片名时仍可从正文捕获',()=>fixture(async h=>{
+  const p=await h.prepare();
+  const body=h.storyboard('| 1 | 0–5秒 | '+ '清晨河边，骑车经过湿路，车轮掠过落叶，晨光穿过树影。'.repeat(7)+' |')
+    .replace('# 湖面','**《晨光骑行》· 第1版脚本**').replace('## 分镜表','**分镜表**');
+  await h.say(body);
+  const board=await h.project.execute({action:'storyboard',projectId:p.projectId,scriptPath:h.script,captureScript:true},h.exec);
+  assert.equal(board.shots,1);
+  assert.equal((await readFile(h.script,'utf8')).trim(),body);
+}));
+
+test('审核兼容重复的同名工具字段，仍拒绝冲突和未知字段',()=>fixture(async h=>{
+  const p=await h.prepare();
+  for(const extra of [{toolName:'video_extend'},{apiKey:'private'}]){
+    await assert.rejects(h.review(p.projectId,{specification:{...h.spec,...extra}}),/toolName|公开参数/);
+  }
+  assert.equal(h.asks,0);
+  const result=await h.review(p.projectId,{specification:{...h.spec,toolName:'video_generate'}});
+  assert.equal(result.status,'approved');
+  await api.assertProjectApproved(h.config,{...h.exec,name:'video_generate'},{...h.spec,projectId:p.projectId});
+  assert.equal(h.posts,0);
+}));
+
+test('宿主关闭审核窗口时保留草稿，其他审核错误仍上报',()=>fixture(async h=>{
+  const p=await h.prepare();
+  h.answers.during=()=>{throw Object.assign(new Error('window closed'),{code:'ASK_ABORTED'});};
+  const result=await h.review(p.projectId);
+  assert.equal(result.status,'draft');
+  assert.match(result.reason,/取消/);
+  assert.equal((await h.project.execute({action:'status',projectId:p.projectId},h.exec)).status,'draft');
+  assert.equal(h.posts,0);
+  h.answers.during=()=>{throw new Error('unexpected review failure');};
+  await assert.rejects(h.review(p.projectId),/unexpected review failure/);
+}));
+
 test('changes while waiting for review cannot approve a different script',()=>fixture(async h=>{
   const p=await h.prepare();h.answers.during=()=>writeFile(h.script,'等待期间改变');
   await assert.rejects(h.review(p.projectId),/等待审核期间/);

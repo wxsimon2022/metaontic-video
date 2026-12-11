@@ -39,13 +39,20 @@ export function normalizeScriptContract(text: any, options: any = {}) {
   return body.trim();
 }
 
-/** 只截脚本本体：从第一个「# 」标题起，到末尾；结尾的图片、链接、分隔线与空行丢掉，寒暄不会写进脚本。 */
+/** 只截脚本本体：从片名起，到末尾；结尾的图片、链接、分隔线与空行丢掉，寒暄不会写进脚本。 */
 export function captureScriptBody(text: any) {
   const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
   let start = lines.findIndex(line => /^#\s+\S/.test(line));
   if (start < 0) {
     const heading = lines.findIndex(line => /^##\s+\S/.test(line));
     if (heading >= 0 && inspectStoryboardTable(lines.slice(heading).join('\n')).found) start = heading;
+  }
+  if (start < 0) {
+    const first = lines.findIndex(line => line.trim());
+    if (first >= 0 && /^\*\*[^*]+\*\*$/.test(lines[first].trim())) {
+      const table = inspectStoryboardTable(lines.slice(first + 1).join('\n'));
+      if (table.rows.some(row => row.valid)) start = first;
+    }
   }
   if (start < 0) return '';
   const kept = lines.slice(start);
