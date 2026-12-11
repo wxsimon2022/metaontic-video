@@ -197,6 +197,8 @@ test('script and storyboard prompts ask for visual progression within the existi
   ];
   for (const prompt of prompts) {
     assert.match(prompt, /每段先选一个观众值得看的变化/);
+    assert.match(prompt, /关键画面.*前后景如何分层、光从哪里来.*动作触发、镜头最后停在哪里/);
+    assert.match(prompt, /商品可用侧光交代材料纹理.*安静场景可用固定机位/);
     assert.match(prompt, /相邻段是否一直盯着同一个部位.*把下一段焦点移到动作结果、人物视线或环境变化/);
     assert.match(prompt, /连续长镜可通过主体位置、前后景关系和画面焦点自然变化.*不增加生成段/);
   }
