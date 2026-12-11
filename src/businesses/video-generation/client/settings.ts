@@ -251,7 +251,7 @@ function makePage({ form, t, manager }) {
               h('span', { key: 'text', className: 'mov-section-title' }, t('sectionGeneration')),
               h('a', {
                 key: 'apply-key', href: RELAY.signupUrl, target: '_blank', rel: 'noopener noreferrer',
-                className: 'mov-apply-key',
+                className: 'mov-apply-key', title: t('connectionMetaonticVipHint'),
               }, [t('connectionMetaonticRegister'), h('span', { key: 'arrow', 'aria-hidden': true }, ' ↗')]),
             ]),
             ...SECTIONS.filter(section => !['sectionConnection', 'sectionInterface', 'sectionVideo'].includes(section.key)).map(section =>
