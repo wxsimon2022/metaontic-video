@@ -172,6 +172,8 @@ test('short scripts and professional camera roles receive scene-based capture ru
   for (const prompt of [short, storyboard, engineer, api.buildPromptGuidance({})]) {
     assert.match(prompt, /按场景的叙事重点、动作速度、光比和参考图设计帧率、快门与曝光/);
     assert.match(prompt, /明显运动.*「帧率」「快门」「曝光」三项/);
+    assert.match(prompt, /帧率参考值（fps.*快门参考值（秒或角度.*相对曝光参考值（EV/);
+    assert.match(prompt, /24 fps 实时.*1\/48 秒.*以人物面部测光为基准 −0.3 EV/);
     assert.match(prompt, /静态或低运动场景仅按画面需要写相关项/);
     assert.match(prompt, /不把帧率、快门或曝光写成已保证的接口参数/);
   }
