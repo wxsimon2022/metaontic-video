@@ -341,6 +341,7 @@ export async function downloadSegmentsAndMerge(config, {
         } else {
           await appendRequestLog({ event: 'cumulative_output_detected', index: segment.index, duration: media.durationSeconds, plannedCumulative: cumulative });
           files.length = 0;
+          ambiguousDuration = '';
           notes.push(
             `第 ${segment.index} 段实测 ${formatSeconds(media.durationSeconds)} 秒，`
             + `接近累计时长 ${cumulative} 秒，按「上游返回的是累计成片」处理。`,
@@ -358,7 +359,7 @@ export async function downloadSegmentsAndMerge(config, {
 
   if (!files.length) return { files, segmentsDir, deliveredSeconds };
 
-  if (ambiguousDuration) {
+  if (ambiguousDuration && (ffmpegReady || files.length === 1)) {
     const error = `分段已下载，合并已暂停：${ambiguousDuration} 原分段均已保留。`;
     notes.push(error);
     report('merge', 'blocked', Date.now(), { code: 'segment_duration_unconfirmed' });

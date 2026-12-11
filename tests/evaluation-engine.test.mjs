@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { build } from 'esbuild';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -80,4 +80,24 @@ test('local evaluation persistence, feedback privacy, candidate lifecycle, scope
  await assert.rejects(()=>api.savePromptVersion({scope:'plugin',content:'unreviewed',changeReason:'no',evidenceIds:[],status:'candidate'}),/SOURCE_REVIEW/);
  await assert.rejects(()=>api.saveExcellentWorkCandidate({projectId:'project-1',videoArtifactId:'artifact-1',promptSnapshotId:'snapshot-1',modelId:'seedance',modelVersion:'2.0',generationParameters:{},userEvaluation:'great',successfulMethods:[],knownIssues:[],explicitConsent:false}),/EXPLICIT_CONSENT/);
  const savedCandidate=await api.saveExcellentWorkCandidate({projectId:'project-1',videoArtifactId:'artifact-1',promptSnapshotId:'snapshot-1',modelId:'seedance',modelVersion:'2.0',generationParameters:{},userEvaluation:'great',successfulMethods:['specific blocking'],knownIssues:[],explicitConsent:true});assert.equal(savedCandidate.status,'CANDIDATE');
+});
+
+test('反馈记录结构异常时拒绝追加，保留原始文件供恢复', async t => {
+ const root = await mkdtemp(path.join(os.tmpdir(),'mov-invalid-feedback-'));
+ const original = process.env.DSH_HOME;
+ process.env.DSH_HOME = root;
+ t.after(async () => {
+  if (original === undefined) delete process.env.DSH_HOME;
+  else process.env.DSH_HOME = original;
+  await rm(root,{recursive:true,force:true});
+ });
+ const file = path.join(root,'state','metaontic-video','creative-feedback','feedback.json');
+ await mkdir(path.dirname(file),{recursive:true});
+ const originalContent = JSON.stringify({records:[{userComment:'已有反馈'}]});
+ await writeFile(file,originalContent);
+ await assert.rejects(()=>api.listFeedback(),/FEEDBACK_STORE_INVALID/);
+ await assert.rejects(()=>api.saveFeedback(api.createFeedback({
+  projectId:'project',videoArtifactId:'clip',userComment:'新反馈',issueDescriptions:[],
+ })),/FEEDBACK_STORE_INVALID/);
+ assert.equal(await readFile(file,'utf8'),originalContent);
 });

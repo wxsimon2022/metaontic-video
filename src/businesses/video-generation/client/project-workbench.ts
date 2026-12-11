@@ -1,3 +1,4 @@
+import type { Dispatch, SetStateAction } from 'react';
 import { WORKBENCH_THEME, workbenchIcon } from './workbench-theme.js';
 import { localMediaUrl } from './media-preview.js';
 import { appendAssetDraft } from './asset-actions.js';
@@ -23,6 +24,8 @@ export function workbenchConversationMessages(chat: any) {
   });
 }
 
+type SavedFeedback = { sessionId: string; projectId: string; artifactId: string; note: string };
+
 export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgressDock }: any) {
   function Workbench({ sessionId, useChat, useInput, useSession, inputActions, modelDirectory, loadEarlier, useVideoExecutions, previewTitle, updatedAt, savedProject, openConversation }: any) {
     const chat = useChat(snapshot => snapshot);
@@ -43,6 +46,9 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
     const [feedbackText, setFeedbackText] = React.useState('');
     const [feedbackChoice, setFeedbackChoice] = React.useState('needs_changes');
     const [feedbackArtifact, setFeedbackArtifact] = React.useState('');
+    const [savedFeedback, setSavedFeedback]: [SavedFeedback | null, Dispatch<SetStateAction<SavedFeedback | null>>] = React.useState(null);
+    const [savingFeedback, setSavingFeedback] = React.useState(false);
+    const feedbackInFlight = React.useRef(false);
     const [selectedShotId, selectShotId] = React.useState('');
     const [inspectorChoice, setInspectorChoice] = React.useState(null);
     const [wide, setWide] = React.useState(false);
@@ -125,14 +131,25 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
     const submitFeedback = async event => {
       event.preventDefault();
       const item = feedbackMedia.find(row => (row.localPath || row.url) === feedbackArtifact);
-      if (!item || !sessionId || !video?.projectId) return;
+      if (!item || !sessionId || !video?.projectId || feedbackInFlight.current) return;
+      const submitted = { sessionId, projectId:video.projectId, artifactId:feedbackArtifact, note:feedbackText || feedbackChoice };
+      const comment = feedbackText;
+      feedbackInFlight.current = true;
+      setSavingFeedback(true);
+      setSavedFeedback(null);
       try {
         const response = await fetch(new URL(WORKBENCH_READ_PATH, document.baseURI), { method:'POST', headers:{'Content-Type':'application/json'},
           body:JSON.stringify({action:'feedback',sessionId,projectId:video.projectId,videoArtifactId:feedbackArtifact,generationTaskId:item.taskId,
             satisfaction:feedbackChoice,userComment:feedbackText}) });
         if (!response.ok) throw Error('feedback save failed');
-        setFeedbackText('');setFeedback(t('workbenchFeedbackSaved'));
+        setFeedbackText((current: string) => current === comment ? '' : current);
+        setSavedFeedback(submitted);
+        setFeedback(t('workbenchFeedbackSaved'));
       } catch { setFeedback(t('workbenchFeedbackFailed')); }
+      finally {
+        feedbackInFlight.current = false;
+        setSavingFeedback(false);
+      }
     };
     const feedbackPanel = feedbackMedia.length ? h('form',{className:'mov-wb-feedback',onSubmit:submitFeedback},
       h('h3',null,t('workbenchFeedbackTitle')),
@@ -140,9 +157,13 @@ export function createProjectWorkbench({ React, h, t, MediaPreview, VideoProgres
       h('label',null,t('workbenchFeedbackChoice'),h('select',{value:feedbackChoice,onChange:event=>setFeedbackChoice(event.target.value)},
         ['satisfied','needs_changes','unsatisfied'].map(value=>h('option',{key:value,value},t('workbenchFeedback_'+value))))),
       h('label',null,t('workbenchFeedbackComment'),h('textarea',{value:feedbackText,maxLength:4000,onChange:event=>setFeedbackText(event.target.value),placeholder:t('workbenchFeedbackPlaceholder')})),
-      h('button',{type:'submit',className:'mov-wb-button','data-primary':'',disabled:!feedbackArtifact},t('workbenchFeedbackSubmit')),
+      h('button',{type:'submit',className:'mov-wb-button','data-primary':'',disabled:!feedbackArtifact||savingFeedback},t('workbenchFeedbackSubmit')),
       feedback?h('p',{role:'status'},feedback):null,
-      canWrite&&feedback&&t('workbenchFeedbackSaved')===feedback?action('workbenchFeedbackOptimize',t('workbenchFeedbackOptimizeDraft',{projectId:video.projectId,artifactId:feedbackArtifact,note:feedbackText||feedbackChoice})):null) : null;
+      canWrite && feedback === t('workbenchFeedbackSaved') && savedFeedback?.sessionId === sessionId &&
+        savedFeedback?.projectId === video?.projectId && savedFeedback?.artifactId === feedbackArtifact
+        ? action('workbenchFeedbackOptimize',t('workbenchFeedbackOptimizeDraft',{
+          projectId:savedFeedback.projectId,artifactId:savedFeedback.artifactId,note:savedFeedback.note,
+        })) : null) : null;
     const summary = sourceVideo?.phase ? t('workbenchVideo_' + sourceVideo.phase)
       : productionStatus ? t('workbenchProduction_' + productionStatus)
         : film?.action ? t('workbenchAction_' + film.action) : '';

@@ -249,6 +249,8 @@ for (const toolName of ['video_generate', 'video_extend']) test(`${toolName}: 30
   assert.match(text,/480p/i);assert.doesNotMatch(text,/720p/i);
  }
  const prepared=await api.estimateArgsFor(h.config,toolName,args);
+ assert.match(gate.displayReason.zh,/参考视频时长未实测.*实际费用可能更高/);
+ assert.match(gate.displayReason.en,/Reference duration is unverified/);
  assert.equal(prepared.resolution,'480p');
  assert.equal(api.estimateUsage(h.config,toolName,prepared,prepared.remainingPlan.slice(0,1)).resolution,'480p');
  const second=await h.tools.get(toolName).execute(args,h.exec);

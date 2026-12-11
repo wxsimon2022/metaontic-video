@@ -8,6 +8,7 @@ import { SEGMENT_OUTPUT_SCHEMA, renderVideoResult } from './results.js';
 import { snapshotConfig, resolveApiKey, assertConfigured, isOmniExtendModel, resolveModel } from '../providers/connection.js';
 import { assertResumeConnection, saveProgress, resumeDirOf, readPauseFile, resumePlanFrom, pickResumeOptions } from '../workflow/resume.js';
 import { buildSegmentExecutionPrompt } from '../prompts/generation.js';
+import { reviewedSegmentAudio } from '../providers/seedance-prompt.js';
 import { buildGenerationBody, buildRequestBody } from '../providers/seedance.js';
 import { resolveOutputDir, allocateStamp, fileStamp } from '../utils/files.js';
 import { describeIncompleteRun, runSegmentDelivery, skipMergeDelivery } from '../workflow/segment-run.js';
@@ -266,6 +267,7 @@ export function videoTool(liveConfig, deps, ctx) {
             taskId: step.taskId,
             status: 'succeeded',
             videoUrl: step.videoUrl,
+            durationSeconds: step.durationSeconds,
           });
         }
       }
@@ -305,6 +307,7 @@ export function videoTool(liveConfig, deps, ctx) {
             ...args,
             characterReferences: state.characterReferences,
             prompt: focusedPrompt,
+            generateAudio: reviewedSegmentAudio(suppliedPrompts?.[position], args.generateAudio),
             duration: step.seconds,
             // 这条流程是「先直出再向后续拍」，分段的拼接顺序固定为向后延长。
             direction: 'backward',

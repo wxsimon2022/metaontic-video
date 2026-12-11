@@ -257,6 +257,7 @@ export function extendTool(liveConfig, deps, ctx) {
             taskId: step.taskId,
             status: 'succeeded',
             videoUrl: step.videoUrl,
+            durationSeconds: step.durationSeconds,
           });
         }
       }

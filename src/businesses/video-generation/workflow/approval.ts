@@ -1,4 +1,4 @@
-import { compileSeedancePrompt, seedanceRatioNotice } from '../providers/seedance-prompt.js';
+import { compileSeedancePrompt, reviewedSegmentAudio, seedanceRatioNotice } from '../providers/seedance-prompt.js';
 import { estimateSegmentCosts } from '../tools/video-estimate.js';
 import { characterChoiceGate } from './character-choice.js';
 /** workflow/approval：从宿主入口拆出的独立职责模块。 */
@@ -162,7 +162,11 @@ export async function estimateArgsFor(config, toolName, args) {
     plan = fullPlan.slice(Number(data.done) || 0);
   }
   const previous = (data.steps || []).at(-1);
-  return { ...merged, inputVideoSeconds: previous?.durationSeconds ?? previous?.seconds ?? merged.inputVideoSeconds, remainingPlan: data.pendingTask || data.deliveryPending ? [] : plan,
+  const measuredSeconds = previous?.durationSeconds;
+  const hasMeasuredDuration = Number.isFinite(measuredSeconds) && measuredSeconds > 0;
+  return { ...merged, inputVideoSeconds: hasMeasuredDuration ? measuredSeconds : previous?.seconds ?? merged.inputVideoSeconds,
+    inputDurationEstimated: Boolean(previous && !hasMeasuredDuration && plan[0]?.kind === 'extend'),
+    remainingPlan: data.pendingTask || data.deliveryPending ? [] : plan,
     duration: sumStepSeconds(plan) };
 }
 
@@ -251,9 +255,10 @@ export async function preflightGate(ctx, config, exec) {
       const measured = await remainingCostText(config, { ...exec, arguments: effectiveArgs }, resumeSegment.remainingSteps, resumeSegment.inputVideoSeconds);
       rest += `（${measured.cost}${measured.remain ? `；${measured.remain}` : ''}）`;
     } catch { /* 估价失败不影响确认框 */ }
+    const estimated = effectiveArgs.inputDurationEstimated === true;
     resumeLead = {
-      zh: `${line.zh}，${rest}。`,
-      en: `${line.en}; about ${resumeSegment.remainingSeconds}s left in the whole video. `,
+      zh: `${line.zh}，${rest}。${estimated ? '参考视频时长未实测，暂按计划估算；若上游返回累计视频，实际费用可能更高。' : ''}`,
+      en: `${line.en}; about ${resumeSegment.remainingSeconds}s left in the whole video. ${estimated ? 'Reference duration is unverified and estimated from the plan. Cumulative reference video may cost more. ' : ''}`,
       tailZh: '点「允许」继续往下做；点「拒绝」就先不继续，已经生成好的分段不用重做，之后可用原进度恢复；上游链接过期且本地文件缺失时需先核对取件状态。',
       tailEn: ' Allow to continue; reject to stop here — the segments already generated are kept and you can resume saved progress later if the local files or upstream results remain available.',
     };
@@ -280,7 +285,6 @@ export async function preflightGate(ctx, config, exec) {
     const plan = effectiveArgs.remainingPlan ?? estimatePlan(config, exec.name, effectiveArgs);
     const ratio = effectiveArgs.ratio ?? ref(config, 'ratio', '9:16');
     const resolution = resolveResolution(config, effectiveArgs);
-    const audio = effectiveArgs.generateAudio ?? ref(config, 'generateAudio', true);
     let costZh, costEn;
     try {
       const measured = estimateSegmentCosts(config, { ...effectiveArgs, ratio, resolution }, plan);
@@ -294,7 +298,10 @@ export async function preflightGate(ctx, config, exec) {
     const model = resolveModel(config);
     const firstFrame = Boolean(nextFrame?.firstFrameUrl || effectiveArgs.firstFrameUrl);
     const ratioNotice = seedanceRatioNotice(model, ratio, mode, firstFrame);
-    const nextPrompt = effectiveArgs.segmentPrompts?.[nextIndex] || effectiveArgs.prompt;
+    const segmentPrompt = effectiveArgs.segmentPrompts?.[nextIndex];
+    const nextPrompt = segmentPrompt || effectiveArgs.prompt;
+    const defaultAudio = effectiveArgs.generateAudio ?? ref(config, 'generateAudio', true);
+    const audio = exec.name === 'video_generate' && typeof segmentPrompt === 'string' ? reviewedSegmentAudio(segmentPrompt, defaultAudio) : defaultAudio;
     let validationNotice = '';
     if (!savedBody && typeof nextPrompt === 'string' && Number.isInteger(plan[0]?.seconds)) {
       const compiled = compileSeedancePrompt({

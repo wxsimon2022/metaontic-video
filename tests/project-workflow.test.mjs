@@ -268,3 +268,113 @@ test('专业项目绑定审核方案后凭令牌费用确认并生成，参数�
   await assert.rejects(generation.execute(args,h.exec),/已改稿/);
   assert.equal(h.posts,1);
 }));
+
+test('approved generation times out without losing the task and resumes by querying only',()=>fixture(async h=>{
+  h.config.maxWaitMs=120;
+  h.config.pollIntervalMs=1000;
+  const {projectId}=await h.prepare();
+  assert.equal((await h.review(projectId)).status,'approved');
+  const args={...h.spec,projectId};
+  assert.equal((await h.gate({...h.exec,name:'video_generate',arguments:args})).kind,'ask');
+  const fetchSuccess=globalThis.fetch;
+  let taskQueries=0;
+  globalThis.fetch=async (url,options)=>{
+    if (String(url).endsWith('/task-1')) {
+      taskQueries++;
+      return Response.json({status:'running'});
+    }
+    return fetchSuccess(url,options);
+  };
+  const generation=h.tools.get('video_generate');
+  const pending=await generation.execute(args,h.exec);
+  assert.equal(pending.status,'timeout');
+  assert.equal(pending.pendingTaskId,'task-1');
+  assert.equal(h.posts,1);
+  assert.equal(taskQueries,1);
+  const paused=JSON.parse(await readFile(path.join(pending.resumeDir,'paused-plan.json'),'utf8'));
+  assert.equal(paused.pendingTask.taskId,'task-1');
+  globalThis.fetch=fetchSuccess;
+  const resume={resume:pending.resumeDir};
+  assert.equal((await h.gate({...h.exec,name:'video_generate',arguments:resume})).kind,'allow');
+  const completed=await generation.execute(resume,h.exec);
+  assert.equal(completed.status,'succeeded');
+  assert.equal(completed.segments[0].taskId,'task-1');
+  assert.equal(h.posts,1);
+}));
+
+for (const legacy of [false,true]) test(`success without a video URL resumes the original task (legacy=${legacy})`,()=>fixture(async h=>{
+  const {projectId}=await h.prepare();
+  assert.equal((await h.review(projectId)).status,'approved');
+  const args={...h.spec,projectId};
+  assert.equal((await h.gate({...h.exec,name:'video_generate',arguments:args})).kind,'ask');
+  const fetchSuccess=globalThis.fetch;
+  globalThis.fetch=async (url,options)=>String(url).endsWith('/task-1')
+    ? Response.json({status:'succeeded'})
+    : fetchSuccess(url,options);
+  const generation=h.tools.get('video_generate');
+  const unresolved=await generation.execute(args,h.exec);
+  assert.equal(unresolved.status,'unknown');
+  assert.equal(unresolved.errorCode,'provider_bad_response');
+  assert.equal(unresolved.pendingTaskId,'task-1');
+  const file=path.join(unresolved.resumeDir,'paused-plan.json');
+  const paused=JSON.parse(await readFile(file,'utf8'));
+  assert.equal(paused.pendingTask.taskId,'task-1');
+  if (legacy) {
+    paused.pendingTask=null;
+    paused.operationState[0].originalResult={status:'failed',taskId:'task-1',errorCode:'provider_bad_response'};
+    await writeFile(file,JSON.stringify(paused));
+  }
+  globalThis.fetch=fetchSuccess;
+  const resume={resume:unresolved.resumeDir};
+  assert.equal((await h.gate({...h.exec,name:'video_generate',arguments:resume})).kind,'allow');
+  const completed=await generation.execute(resume,h.exec);
+  assert.equal(completed.status,'succeeded');
+  assert.equal(completed.segments[0].taskId,'task-1');
+  assert.equal(h.posts,1);
+}));
+
+for (const audio of [false,true]) test(`reviewed production segment binds audio=${audio} to approval and POST`,()=>fixture(async h=>{
+  h.config.generateAudio=!audio;
+  const {projectId}=await h.prepare();
+  const sourcePath=path.join(h.dir,'film-audio-compiled.json');
+  const prompt=`清晨湖面。\n【声音方案：${audio?'有声':'无声'}】`;
+  const specification={...h.spec,prompt,segmentPrompts:[prompt]};
+  await writeFile(sourcePath,JSON.stringify({revision:4,production:{source_revision:4,videoProjectId:projectId,specification}}));
+  const saved=await api.readProject(projectId,h.exec);
+  saved.filmSource={path:sourcePath,revision:4,plan_digest:api.productionDigest(specification)};
+  await api.writeProject(saved);
+  await h.show();
+  const approval=await h.project.execute({action:'review',projectId,scriptPath:h.script,useCompiledPlan:true},h.exec);
+  assert.equal(approval.status,'approved');
+  const args={projectId,approvedPlan:approval.approvedPlan};
+  const decision=await h.gate({...h.exec,name:'video_generate',arguments:args});
+  assert.equal(decision.kind,'ask');
+  assert.match(decision.displayReason.zh,audio?/有音频/:/无音频/);
+  const originalFetch=globalThis.fetch;
+  const bodies=[];
+  globalThis.fetch=async (url,options)=>{
+    if(options?.method==='POST')bodies.push(JSON.parse(options.body));
+    return originalFetch(url,options);
+  };
+  assert.equal((await h.tools.get('video_generate').execute(args,h.exec)).status,'succeeded');
+  assert.equal(h.posts,1);
+  assert.equal(bodies[0].generate_audio,audio);
+}));
+
+test('mixed audio plan keeps a silent first segment and an audible continuation',()=>fixture(async h=>{
+  const originalFetch=globalThis.fetch;
+  const audio=[];
+  globalThis.fetch=async (url,options)=>{
+    if(options?.method==='POST')audio.push(JSON.parse(options.body).generate_audio);
+    return originalFetch(url,options);
+  };
+  const tool=api.lowLevelVideo('video_generate',h.config,{});
+  const first=await tool.execute({...h.spec,duration:20,segmentPrompts:[
+    '清晨湖面。\n【声音方案：无声】','湖面吹起微风。\n【声音方案：有声】',
+  ]},h.exec);
+  assert.equal(first.paused,true);
+  const second=await tool.execute({resume:first.resumeDir},h.exec);
+  assert.equal(second.status,'succeeded');
+  assert.equal(second.segments.length,2);
+  assert.deepEqual(audio,[false,true]);
+}));

@@ -101,12 +101,12 @@ export function taskTool(liveConfig) {
       if (SUCCESS_STATES.has(status) && videoUrl) {
         return { taskId, status: 'succeeded', model, videoUrl };
       }
-      // 上游说成功、但没有可下载的视频链接：当成失败并说明原因，别让 render 显示「已完成 /（无）」。
+      // 已完成的任务缺少取件地址时保留原任务供查询。
       if (SUCCESS_STATES.has(status) && !videoUrl) {
         const imageUrl = extractImageUrl(task);
         return {
           taskId,
-          status: 'failed',
+          status: 'unknown',
           model,
           errorCode: 'provider_bad_response',
           error: imageUrl

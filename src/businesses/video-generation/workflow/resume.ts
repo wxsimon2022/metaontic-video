@@ -43,7 +43,25 @@ export async function readPauseFile(dir) {
   } catch {
     throw new Error(`暂停记录不是合法 JSON：${file}。`);
   }
-  return validatePauseRecord(data, file);
+  const record = validatePauseRecord(data, file);
+  const position = record.done ?? 0;
+  const operation = record.operationState?.[position];
+  const step = record.plan[position];
+  if (!record.pendingTask && operation && step) {
+    const resultKey = operation.retryUsed ? 'retryResult' : 'originalResult';
+    const taskKey = operation.retryUsed ? 'retryTaskId' : 'originalTaskId';
+    const result = operation[resultKey];
+    if (result?.status === 'failed' && result.errorCode === 'provider_bad_response') {
+      const taskId = result.taskId ?? operation[taskKey];
+      if (typeof taskId !== 'string' || !taskId.trim()) {
+        throw new Error('旧进度的取件状态未确认，且缺少原任务 ID。请先核对渠道记录，避免重复提交。');
+      }
+      record.pendingTask = { taskId, index: position + 1, kind: step.kind, seconds: step.seconds };
+      operation[taskKey] = taskId;
+      delete operation[resultKey];
+    }
+  }
+  return record;
 }
 
 /* ---------------- 暂停目录的「续做锁」：同一份进度只能有一次 resume 在跑 ---------------- */
@@ -82,6 +100,13 @@ export function withResumeLock(tool, toolName, config) {
           if (result?.resumeDir && args?.cumulativePreview !== true) {
             const record = await readPauseFile(result.resumeDir);
             record.deliveryPending = Boolean(result.deliveryError || result.ffmpegMissing);
+            for (const step of record.steps || []) {
+              const media = result.segments?.find(segment => segment.index === step.index &&
+                segment.taskId === step.taskId && segment.videoUrl === step.videoUrl);
+              if (Number.isFinite(media?.durationSeconds) && media.durationSeconds > 0) {
+                step.durationSeconds = media.durationSeconds;
+              }
+            }
             await writePauseFile(result.resumeDir, record);
           }
           await appendRequestLog({ event: 'tool_completed', elapsedMs: Date.now() - started,
@@ -173,6 +198,7 @@ function pauseRecordAt({ stamp, prompt, fullPlan, done, cursor, lastVideoUrl, op
       seconds: segment.seconds,
       taskId: segment.taskId,
       videoUrl: segment.videoUrl,
+      ...(segment.durationSeconds > 0 ? { durationSeconds: segment.durationSeconds } : {}),
     })),
   };
 }

@@ -139,17 +139,27 @@ export function getTask(config, taskId, signal) {
  */
 export async function waitForCompletion(config, taskId, signal): Promise<TaskResult> {
   const deadline = Date.now() + ref(config, 'maxWaitMs', 600000);
+  const pause = () => sleep(Math.max(0, Math.min(
+    ref(config, 'pollIntervalMs', 5000), deadline - Date.now(), 2_147_483_647,
+  )), signal);
   const maxPollErrors = Math.max(1, Math.round(ref(config, 'pollErrorRetries', 5)));
   let pollErrors = 0;
 
   for (;;) {
     if (signal?.aborted) throw abortError();
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return { taskId, status: 'timeout' };
+    // Longer budgets already have a per-request limit in relayRequest.
+    const budget = remaining <= RELAY_TIMEOUT_MS ? AbortSignal.timeout(remaining) : undefined;
+    const pollSignal = budget && signal ? AbortSignal.any([signal, budget]) : budget ?? signal;
 
     let task;
     try {
-      task = await getTask(config, taskId, signal);
+      task = await getTask(config, taskId, pollSignal);
       pollErrors = 0;
     } catch (failure) {
+      if (signal?.aborted) throw abortError();
+      if (budget?.aborted || Date.now() >= deadline) return { taskId, status: 'timeout' };
       if (failure?.code === 'ABORTED') throw failure;
       // 明确是请求本身的问题（不是网络抖动）：别白等 5 轮，直接按「查询返回失败」结束，
       // 但任务 ID 照样保留——上游报的是这次查询失败，不是「没生成」。
@@ -163,7 +173,7 @@ export async function waitForCompletion(config, taskId, signal): Promise<TaskRes
         };
       }
       pollErrors += 1;
-      if (pollErrors >= maxPollErrors || Date.now() > deadline) {
+      if (pollErrors >= maxPollErrors) {
         return {
           taskId,
           status: 'unknown',
@@ -173,7 +183,7 @@ export async function waitForCompletion(config, taskId, signal): Promise<TaskRes
           }。任务可能仍在生成，可用 video_status 按这个 ID 再查，不要重复提交。`,
         };
       }
-      await sleep(ref(config, 'pollIntervalMs', 5000), signal);
+      await pause();
       continue;
     }
 
@@ -186,7 +196,7 @@ export async function waitForCompletion(config, taskId, signal): Promise<TaskRes
       const imageUrl = extractImageUrl(task);
       return {
         taskId,
-        status: 'failed',
+        status: 'unknown',
         model,
         errorCode: 'provider_bad_response',
         error: imageUrl
@@ -206,9 +216,6 @@ export async function waitForCompletion(config, taskId, signal): Promise<TaskRes
         error: classified.message,
       };
     }
-    if (Date.now() > deadline) {
-      return { taskId, status: 'timeout' };
-    }
-    await sleep(ref(config, 'pollIntervalMs', 5000), signal);
+    await pause();
   }
 }

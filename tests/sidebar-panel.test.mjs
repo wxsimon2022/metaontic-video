@@ -16,7 +16,7 @@ function harness({ locale = 'zh', props = {}, logo = '<svg viewBox="0 0 100 100"
     .replace(/\{(\w+)\}/g, (_, name) => args[name] ?? `{${name}}`);
   const calls = [];
   const panel = context.createSidebarPanel({
-    React: { useSyncExternalStore: (_subscribe, get) => get(), useState: value => [value === null && !props.sessions ? '' : value, () => {}], useEffect: () => {}, useRef: () => ({ current: null }), useCallback: callback => callback },
+    React: { useSyncExternalStore: (_subscribe, get) => { const snapshot = get(); if (!props.sessions && !props.workspaces && !props.currentSession) assert.equal(get(), snapshot); return snapshot; }, useState: value => [value === null && !props.sessions ? '' : value, () => {}], useEffect: () => {}, useRef: () => ({ current: null }), useCallback: callback => callback },
     h: (type, elementProps, children) => ({ type, props: elementProps || {}, children: Array.isArray(children) ? children : children === undefined ? [] : [children] }),
     TOKENS, PAGE_CSS: '.mov-btn{}', t,
     PANEL_ID: 'metaontic-video', GUIDE_URL, LOGO_SVG: logo,
@@ -419,4 +419,42 @@ test('工作台待审片段按钮只把原断点审核写入草稿，不发送�
   assert.match(calls[0],/已有草稿/);
   assert.match(calls[0],/workbenchSegmentReviewDraft "\/test\/原进度"/);
   assert.deepEqual(calls.slice(1),['persist','segment-session']);
+});
+
+test('feedback optimization uses the saved comment and an in-flight click never resubmits', async () => {
+  const slots=[];
+  let cursor=0;
+  const React={
+    useSyncExternalStore:(_subscribe,get)=>get(),useMemo:compute=>compute(),useEffect:()=>{},
+    useRef:initial=>{const i=cursor++;return slots[i] ?? (slots[i]={current:initial});},
+    useState(initial){
+      const i=cursor++;
+      if (!(i in slots)) slots[i]=initial;
+      return [slots[i],value=>{slots[i]=typeof value==='function'?value(slots[i]):value;}];
+    },
+  };
+  const submitted=[];
+  let finish;
+  const context=vm.createContext({URL,document:{baseURI:'http://localhost/'},WORKBENCH_READ_PATH:'/workbench',
+    fetch:(_url,request)=>{submitted.push(JSON.parse(request.body));return new Promise(resolve=>{finish=resolve;});}});
+  vm.runInContext(sourceOf('businesses/video-generation/client/workbench-theme','businesses/video-generation/client/media-preview','businesses/video-generation/client/asset-actions','businesses/video-generation/client/workbench-projection','businesses/video-generation/client/workbench-markdown','businesses/video-generation/client/workbench-detail-style','businesses/video-generation/client/project-workbench'),context);
+  const render=context.createProjectWorkbench({React,h:(type,props,...children)=>({type,props,children:children.flat()}),
+    t:(key,values)=>key==='workbenchFeedbackOptimizeDraft'?values.note:key});
+  const drafts=[];
+  const entry=render({sessionId:'session',previewTitle:'成片',savedProject:{production:{id:'project',
+    segmentProgress:{projectId:'project',phase:'succeeded',media:[{kind:'video',taskId:'task',url:'https://example.invalid/clip.mp4'}]}}},
+    useChat:fn=>fn(undefined),useInput:fn=>fn({draft:''}),inputActions:{setDraft:v=>drafts.push(v)},openConversation(){}});
+  const tree=()=>{cursor=0;return entry.type(entry.props);};
+  find(tree(),node=>node.props?.['aria-label']==='workbenchStudio_video').props.onClick();
+  const controls=tree();
+  find(controls,node=>node.type==='select'&&node.props?.value==='').props.onChange({target:{value:'https://example.invalid/clip.mp4'}});
+  find(tree(),node=>node.props?.placeholder==='workbenchFeedbackPlaceholder').props.onChange({target:{value:'保留这一句反馈'}});
+  const form=find(tree(),node=>node.props?.className==='mov-wb-feedback');
+  const first=form.props.onSubmit({preventDefault(){}});
+  await form.props.onSubmit({preventDefault(){}});
+  assert.equal(submitted.length,1);
+  finish({ok:true});await first;
+  assert.equal(find(tree(),node=>node.props?.placeholder==='workbenchFeedbackPlaceholder').props.value,'');
+  find(tree(),node=>node.type==='button'&&texts(node).includes('workbenchFeedbackOptimize')).props.onClick();
+  assert.match(drafts[0],/保留这一句反馈/);
 });

@@ -2,6 +2,7 @@ import { hasCanvas, loadCanvas, saveCanvas } from '../../canvas/canvas-store.js'
 import { WORKBENCH_THEME, WORKSPACE_DESIGN, workbenchIcon } from './workbench-theme.js';
 const EMPTY_SESSIONS = { ids: [], byId: {} };
 const EMPTY_CURRENT_SESSION = {};
+const EMPTY_WORKSPACES = { items: [] };
 const NO_SUBSCRIPTION = () => () => {};
 const NO_SNAPSHOT = () => undefined;
 import { createProjectLibrary, PROJECT_LIBRARY_CSS } from './project-library.js';
@@ -283,7 +284,7 @@ export function createSidebarPanel({ React, h, t, PANEL_ID, GUIDE_URL, LOGO_SVG,
     );
     const workspaceSnapshot = React.useSyncExternalStore(
       workspaces?.list ? listener => workspaces.list.subscribe(listener) : NO_SUBSCRIPTION,
-      () => workspaces?.list?.getSnapshot?.() || { items:[] }, () => ({ items:[] }),
+      () => workspaces?.list?.getSnapshot?.() || EMPTY_WORKSPACES, () => EMPTY_WORKSPACES,
     );
     const currentSessionSnapshot = React.useSyncExternalStore(
       currentSession?.subscribe ? listener => currentSession.subscribe(listener) : NO_SUBSCRIPTION,

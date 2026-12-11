@@ -8,6 +8,7 @@ export function createPreviewHost({ form, components, dictionaries, getLocale, o
   const calls = [];
   const noopSubscribe = () => () => {};
   const previewSession = 'preview-video-session';
+  const currentSessionSnapshot = { key: previewSession };
   const sessionListSnapshot = {
     phase: 'ready',
     ids: [previewSession],
@@ -39,7 +40,7 @@ export function createPreviewHost({ form, components, dictionaries, getLocale, o
     // The preview supplies startedAt directly to progress cards and stands in one video session.
     uiSession: {
       provide() { return () => {}; },
-      adapter: { current: { getSnapshot: () => ({ key: previewSession }), subscribe: noopSubscribe } },
+      adapter: { current: { getSnapshot: () => currentSessionSnapshot, subscribe: noopSubscribe } },
     },
     effect(fn) { return fn(); },
     slots: {

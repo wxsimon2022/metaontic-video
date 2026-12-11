@@ -10,7 +10,7 @@ const { outputFiles } = await build({
   stdin: { contents: "export * from './src/app/workbench/project-reader.ts';", resolveDir: process.cwd() },
   bundle: true, platform: 'node', format: 'esm', write: false,
 });
-const { listWorkbenchProjects, readWorkbenchProject } = await import(
+const { listWorkbenchProjects, readWorkbenchProject, registerWorkbenchReader } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
 const ownerOf = id => createHash('sha256').update(id).digest('hex');
 async function writeRecord(root, parts, data) {
@@ -103,4 +103,33 @@ test('工作台在没有会话历史时从同项目断点恢复待确认片段',
   assert.equal((await read()).production.segmentProgress,null);
   await writeFile(file,JSON.stringify({...state,pendingTask:{taskId:'working',index:2}}));
   assert.equal((await read()).production.segmentProgress,null);
+});
+
+test('workbench saves the full supported feedback comment through the host route', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'mov-feedback-route-'));
+  const original = process.env.DSH_HOME;
+  process.env.DSH_HOME = root;
+  t.after(async () => {
+    if (original === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = original;
+    await rm(root, { recursive:true, force:true });
+  });
+  const sessionId = 'feedback-session';
+  const projectId = randomUUID();
+  await writeRecord(root, ['metaontic-video','projects',projectId+'.json'], {
+    version:1, owner:ownerOf(sessionId), id:projectId, duration:30,
+  });
+  const route = registerWorkbenchReader({
+    get:() => ({fetch:{register: handler => handler}}),
+  }, {});
+  const comment = '字'.repeat(4000);
+  const response = await route.fetch(new Request('http://localhost/workbench',{
+    method:'POST',body:JSON.stringify({action:'feedback',sessionId,projectId,
+      videoArtifactId:'https://example.invalid/clip.mp4',generationTaskId:'task',
+      satisfaction:'needs_changes',userComment:comment}),
+  }));
+  assert.equal(response.status,200);
+  const saved = await response.json();
+  assert.equal(saved.userComment,comment);
+  assert.equal(saved.issueDescriptions[0].length,1000);
 });

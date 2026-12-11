@@ -68,3 +68,9 @@ test('standalone preview host mounts the real client and registers settings and 
   assert.equal(opened.action, 'openBundle');
   assert.equal(opened.bundle, 'dsh-metaontic-video');
 });
+
+test('preview current-session store returns a stable snapshot between updates', () => {
+  const host = createPreviewHost({});
+  const store = host.uiSession.adapter.current;
+  assert.equal(store.getSnapshot(), store.getSnapshot());
+});

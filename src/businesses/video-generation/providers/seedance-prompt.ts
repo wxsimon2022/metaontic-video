@@ -57,6 +57,15 @@ function markedCameraConflict(text: string) {
   });
 }
 
+/** Resolve the audio switch from a reviewed segment's existing structured marker. */
+export function reviewedSegmentAudio(prompt: string | undefined, fallback?: boolean): boolean | undefined {
+  const lines = prompt?.split(/\r?\n/) ?? [];
+  const audible = lines.includes(AUDIO_MARKER.native);
+  const silent = lines.includes(AUDIO_MARKER.silent);
+  if (audible !== silent && !lines.includes(AUDIO_MARKER.external)) return audible;
+  return fallback;
+}
+
 /** Warnings are advisory. Ordinary text remains authoritative, including every quoted word. */
 export function compileSeedancePrompt(spec: VideoPromptSpecification) {
   const capability = videoCapabilities(spec.model);

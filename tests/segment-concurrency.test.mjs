@@ -98,8 +98,8 @@ test('多段下载里有一个失败时，报第一个失败段（按段号）�
   }
 });
 
-for (const lastDuration of [20, 80, 100, 0]) {
-  test(`100 秒续拍的末段实测 ${lastDuration} 秒时，只交付可确认的成片`, async () => {
+for (const [lastDuration, middleDuration] of [[20,20], [80,20], [100,20], [0,20], [100,45]]) {
+  test(`100 秒续拍的末段实测 ${lastDuration} 秒、中段实测 ${middleDuration} 秒时，只交付可确认的成片`, async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mv-long-delivery-'));
     try {
       const segmentsDir = path.join(dir, 'segments');
@@ -110,7 +110,7 @@ for (const lastDuration of [20, 80, 100, 0]) {
       }));
       const { context } = harness({ segments });
       context.probeMedia = async file => ({
-        durationSeconds: file.endsWith('05-extend.mp4') ? lastDuration : 20,
+        durationSeconds: file.endsWith('05-extend.mp4') ? lastDuration : file.endsWith('03-extend.mp4') ? middleDuration : 20,
       });
       const result = await context.downloadSegmentsAndMerge({}, {
         segments, segmentsDir, outDir: dir, stamp: 'test',
