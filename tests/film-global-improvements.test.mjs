@@ -146,12 +146,15 @@ test('new professional project completes approved evidence chain and persists co
   assert.equal((await tool.execute({action:'diagnose',projectId},exec)).lock.status,'active');
   assert.equal((await tool.execute({action:'read',projectId,stage:'creative'},exec)).artifact.revision,state.revision);
   unlock();state=await pending;
-  // Later approval can return immediately.
-  runtime.ctx.get=()=>({ask:async()=>({answers:[{id:'film_approval',selected:['批准本版']}]})});
+  // A dismissed script approval can be reopened against the same visible revision.
+  runtime.ctx.get=()=>({ask:async()=>{throw Object.assign(new Error('cancelled'),{code:'ASK_ABORTED'});}});
   const data=legacyFilm().artifacts;
   const script={...data.script.data,characters:[],dialogue:[],scenes:data.script.data.scenes.map(s=>({...s,scene_goal:'观察杯子',entry_state:'杯子在桌上',exit_state:'杯子被移动',key_actions:['杯子沿桌面移动']}))};
   await submit('script',script);
   observe(exec.agent.session,{type:'assistant/message',data:{message:{content:[{type:'text',text:state.approval_material.markdown}]}}});
+  const cancelled=await tool.execute({action:'approve',projectId,stage:'script',expectedRevision:state.revision},exec);
+  assert.equal(cancelled.status,'needs_input');
+  runtime.ctx.get=()=>({ask:async()=>({answers:[{id:'film_approval',selected:['批准本版']}]})});
   state=await tool.execute({action:'approve',projectId,stage:'script',expectedRevision:state.revision},exec);
   await submit('assets',data.assets.data);
   await submit('shots',{shots:data.shots.data.shots.map(s=>({...s,chapter_id:'c',narrative_purpose:'呈现杯子的移动',subject_action:'杯子沿桌面移动',shot_size:'MCU',costume_ids:[],dialogue_refs:[]}))});
@@ -301,4 +304,13 @@ test('concurrent recovery never removes an active replacement lock',async()=>{
  const release=await api.acquireProjectLock(folder);
  try{await assert.rejects(api.recoverProjectLock(folder),/UNSAFE/);assert.equal((await api.inspectProjectLock(folder)).status,'active');}
  finally{await release();}
+});
+
+test('连续策略将两个已审镜头编译为一次15秒请求而非独立付费段',()=>{
+ const state=legacyFilm();
+ const result=api.compileProduction(state,[{kind:'generate',seconds:15}],'16:9','480p');
+ assert.equal(result.segments.length,1);
+ assert.deepEqual(result.segments[0].shot_ids,['h1','h2']);
+ assert.deepEqual(result.specification.segmentPrompts,[result.specification.prompt]);
+ assert.match(result.specification.prompt,/\[0–7000ms\] 递杯[\s\S]*\[7000–15000ms\] 接受/);
 });

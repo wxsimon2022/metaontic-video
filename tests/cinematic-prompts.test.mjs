@@ -205,3 +205,34 @@ test('script and storyboard prompts ask for visual progression within the existi
     assert.match(prompt, /连续长镜可通过主体位置、前后景关系和画面焦点自然变化.*不增加生成段/);
   }
 });
+
+test('dynamic design is shared by live, ordinary and professional prompt authoring', () => {
+  const state = { duration_ms: 80000, project_spec: {}, artifacts: {} };
+  for (const prompt of [
+    api.buildPromptGuidance({}),
+    api.scriptPrompt({ idea: '跑过胡同', totalSeconds: 15 }),
+    api.roleInstructions(state, 'storyboard'),
+    api.roleInstructions(state, 'prompt-engineer'),
+    api.cinematicRules('designer'),
+  ]) {
+    assert.equal(prompt.split('【动态设计】').length, 2);
+    assert.match(prompt, /口播用目光.*航拍用空间揭示与视差.*运动用速度、发力、重心与惯性/);
+    assert.match(prompt, /起点→动作展开→反馈→自然结束/);
+    assert.match(prompt, /出稿前内部自检.*剔除自检、评分、推理/);
+    assert.doesNotMatch(prompt, /一般优先低缓连续小动作|默认平视和固定机位/);
+  }
+});
+
+test('normal and professional authoring preserve separate shots inside the same paid segment', () => {
+  const state={duration_ms:15000,project_spec:{work_type:'DRAMA',profile_revision:'1'},artifacts:{}};
+  const script=api.scriptPrompt({idea:'公园跑步',totalSeconds:15,plan:[{kind:'generate',seconds:15}]});
+  assert.match(script,/恰好 1 行.*每行对应一个生成段/);
+  assert.match(script,/画面栏.*逐镜描述景别、机位、主要动作与接点/);
+  assert.match(api.buildPromptGuidance({}),/逐镜传入同一条执行提示词/);
+  for(const role of ['storyboard','prompt-engineer']) {
+    const prompt=api.roleInstructions(state,role);
+    assert.match(prompt,/按时长、动作、对白、参考与模型能力决定镜数/);
+    assert.match(prompt,/动作或视线匹配/);
+    assert.doesNotMatch(prompt,/15s 通常尽量少镜头/);
+  }
+});

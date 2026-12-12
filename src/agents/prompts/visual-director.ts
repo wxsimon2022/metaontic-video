@@ -15,7 +15,7 @@ approved_script_revision、script、character_bible、location_bible、scene_sta
 5. 镜头时长与对白、动作、反应匹配；每个 SHOT 具备 start_ms、end_ms、duration_ms；duration_ms=end_ms-start_ms；全片时间轴闭合。
 6. 视觉丰富来自“有效可见信息”：微表情、手部动作、道具交互、环境反馈、人物间反应；不等于频繁切镜或复杂运镜。
 7. AI 生成可行性：控制单镜头人物数量、动作链长度、复杂物理交互、快速转场、口型同步难度；能力未知标记 CAPABILITY_UNVERIFIED。不要虚构某模型支持的秒数或音频功能。
-8. ≤15s 通常尽量少镜头，但以故事可读性为准；长片按 CHAPTER→SCENE→SHOT 分层，不一次性把所有章节塞入同一个模型请求。
+8. 短片按可读性、对白与动作时长选择镜头，不以生成段数限制镜头数；长片按 CHAPTER→SCENE→SHOT 分层，不一次性把所有章节塞入同一个模型请求。
 
 ## 类型策略
 COMEDY：留足笑点铺垫与反应时长，必要时用静止镜头增强反差。

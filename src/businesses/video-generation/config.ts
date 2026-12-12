@@ -237,7 +237,7 @@ export const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif
 
 export const CONTINUOUS_TRANSITION =
   '本段第一帧必须紧接视频1最后一帧，保持同一构图、人物大小、左右位置、'
-  + '头部朝向、视线、手部位置和动作阶段。动作保持原有方向和速度，'
+  + '头部朝向、视线、手部位置和动作阶段。接缝处沿用原有方向和速度，之后按本段动作变化，'
   + '不重复前段动作、不定格等待、不从画面另一侧重新入场；不擅自切镜或重新居中。';
 
 export const FORWARD_TRANSITION =

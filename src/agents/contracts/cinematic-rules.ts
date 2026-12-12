@@ -43,10 +43,10 @@ const tasks: Record<string, readonly (keyof typeof rules)[]> = {
   screenwriter: ['storytelling', 'performance', 'performanceDirection', 'dialogue', 'dialogueDirector', 'editing', 'duration'],
   character: ['artDirection', 'performance', 'performanceDirection'],
   scene: ['artDirection', 'composition', 'lighting', 'color'],
-  storyboard: ['cinematography', 'cameraMovement', 'sceneCapture', 'composition', 'lighting', 'editing', 'continuity', 'performanceDirection'],
+  storyboard: ['execution', 'cinematography', 'cameraMovement', 'sceneCapture', 'composition', 'lighting', 'editing', 'continuity', 'performanceDirection'],
   'prompt-engineer': ['execution', 'sceneCapture', 'continuity', 'sound', 'soundDirector', 'dialogue'],
   reviewer: ['quality'],
-  quick: ['intent', 'storytelling', 'cinematography', 'sceneCapture', 'performance', 'performanceDirection', 'dialogue', 'dialogueDirector', 'sound', 'soundDirector', 'duration'],
+  quick: ['intent', 'execution', 'storytelling', 'cinematography', 'sceneCapture', 'performance', 'performanceDirection', 'dialogue', 'dialogueDirector', 'sound', 'soundDirector', 'duration'],
   designer: ['intent', 'execution', 'quality'],
 };
 

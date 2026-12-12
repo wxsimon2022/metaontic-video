@@ -224,10 +224,15 @@ test('extension review rejects oversize seconds and accepts an explicit equal-le
  test('待确认事项必须先答复并落实到新版，不能以脚本通过代替',()=>fixture(async h=>{
   const p=await h.prepare();
   await writeFile(h.script,'# 湖面\n\n## 分镜表\n\n| 镜号 | 时间 | 画面 |\n| --- | --- | --- |\n| 1 | 0–5秒 | 清晨的湖面 |\n\n## 待确认事项\n1. 是否使用真实人物姓名？\n## 费用预估\n按实际账单。');
+  h.answers.during=()=>{throw Object.assign(new Error('cancelled'),{code:'ASK_ABORTED'});};
+  const cancelled=await h.review(p.projectId);
+  assert.equal(cancelled.status,'blocked');
+  assert.deepEqual(cancelled.pendingQuestions,['是否使用真实人物姓名？']);
+  h.answers.during=null;
   const result=await h.review(p.projectId);
   assert.equal(result.status,'blocked');
   assert.deepEqual(result.pendingQuestions,['是否使用真实人物姓名？']);
-  assert.equal(h.asks,1);
+  assert.equal(h.asks,2);
   assert.equal((await h.project.execute({action:'status',projectId:p.projectId},h.exec)).status,'draft');
   assert.equal(h.posts,0);
 }));

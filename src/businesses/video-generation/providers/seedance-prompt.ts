@@ -133,7 +133,7 @@ export function compileSeedancePrompt(spec: VideoPromptSpecification) {
       prompt: plot, seconds, generateAudio, direction: spec.direction || 'backward', startAt: spec.startAt,
       mode: spec.transitionMode, wording: spec.wording || 'extend', transitionDescription: spec.transitionDescription,
     })
-    : buildGenerationPrompt({ prompt: plot, seconds, generateAudio, model: spec.model, hasImageReference: referenceAssets.some(role => role !== 'reference_video') });
+    : buildGenerationPrompt({ prompt: plot, seconds, generateAudio, model: spec.model, imageRoles: referenceAssets });
 
   const prompt = [
     spec.mode === 'extend' && refs

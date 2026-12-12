@@ -53,3 +53,14 @@ test('分段确认等待超时返回可恢复暂停，不授权或重提下一�
  assert.match(result.reason,/等待超时/);
  await assert.rejects(api.assertSegmentReviewed(h.exec,{resume:h.dir}),/结果审核/);
 }));
+
+test('关闭分段审核后保留原进度，可重开同一段',()=>fixture(async h=>{
+ h.show();
+ h.during=()=>{throw Object.assign(new Error('cancelled'),{code:'ASK_ABORTED'});};
+ const result=await h.review.review({resume:h.dir},h.exec);
+ assert.equal(result.status,'paused');
+ assert.match(result.reason,/已取消/);
+ await assert.rejects(api.assertSegmentReviewed(h.exec,{resume:h.dir}),/结果审核/);
+ h.during=null;
+ assert.equal((await h.review.review({resume:h.dir},h.exec)).status,'approved');
+}));

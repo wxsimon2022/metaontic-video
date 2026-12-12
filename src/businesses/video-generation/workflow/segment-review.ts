@@ -99,6 +99,9 @@ export function createSegmentReview(ctx, { waitMs = 540_000 } = {}) {
       let result;
       try {
         result = await Promise.race([deadline,service.ask({ agent: exec.agent, signal, ...(exec.callId ? { wait: { callId: exec.callId } } : {}), questions: [{ id, header: '分段结果确认', question: `请先看第${snap.done}段视频，效果是否可以？通过后才能进入下一段的费用确认。`, multiSelect: false, options: [{ label: '效果可以，继续下一段', description: '认可这段效果，随后单独确认下一段费用。' }, { label: '先暂停，暂不继续', description: '保留现有视频，不提交新任务；不满意可说明修改要求。' }] }] })]);
+      } catch (error: unknown) {
+        if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 'ASK_ABORTED') throw error;
+        return { status: 'paused', resumeDir: dir, reason: '已取消本段确认，已保留完成片段；可重新打开确认。' };
       } finally { clearTimeout(timer); }
       if (expired) return { status:'paused', resumeDir:dir, reason:'分段确认等待超时，已保留完成片段。用户回来后可重新打开本段确认；不重复生成。' };
       const answer = result?.answers?.find(a => a.id === id);

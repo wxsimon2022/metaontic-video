@@ -24,8 +24,8 @@ test('文本模型写脚本：请求走同一中转站的 chat 接口，提示�
   const prompt = calls[0].body.messages[1].content;
   assert.ok(prompt.includes('青旅天台的清晨') && prompt.includes('9:16'), prompt.slice(0, 80));
   assert.ok(prompt.includes('| 镜号 | 镜别 | 视角 | 运镜 | 画面 | 时长 | 台词 |'), '把分镜表表头写死，分段解析才有依据');
-  assert.ok(prompt.includes('景别每格只选远景、全景、中景、近景、特写或大特写之一'), '景别字段使用明确选项');
-  assert.ok(prompt.includes('视角只选平视、俯视、仰视') && prompt.includes('默认平视和固定机位'), '视角与机位采用克制的默认值');
+  assert.ok(prompt.includes('景别列记录本段首镜的景别'), '景别字段使用明确选项');
+  assert.ok(prompt.includes('视角只选平视、俯视、仰视') && prompt.includes('根据主体运动和表达意图选择视角及机位，用户要求固定时保持固定'), '按场景选择机位并保留用户锁定约束');
   assert.ok(prompt.includes('不组合互斥视角或添加不存在的机位条件'), '避免互斥或无法执行的机位要求');
   assert.ok(prompt.includes('动作起点→过程→环境或道具反馈→结束状态'), '画面细节遵循可观察动作顺序');
   assert.ok(prompt.includes('不写“同上”，不堆形容词，不重复展示同一信息'), '避免跨段省略和重复填充');

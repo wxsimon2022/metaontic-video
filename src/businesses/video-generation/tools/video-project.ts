@@ -280,7 +280,10 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
           const service=ctx.get?.('userQuestions') || exec.agent?.ctx?.get?.('userQuestions');
           const result=asked.length && service?.ask && approvalPolicy(ctx,exec)!=='never'
             ? await service.ask({agent:exec.agent,signal:exec.signal,...(exec.callId?{wait:{callId:exec.callId}}:{}),
-              questions:asked.map(item=>({id:item.id,header:'待确认事项',question:item.question,multiSelect:false}))}) : null;
+              questions:asked.map(item=>({id:item.id,header:'待确认事项',question:item.question,multiSelect:false}))}).catch((error: unknown) => {
+                if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ASK_ABORTED') return null;
+                throw error;
+              }) : null;
           recordQuestionAnswers(data.clarifications,asked,result,scriptHash,Boolean(exec.signal?.aborted));
           await writeProject(data);
           return {projectId:data.id,status:'blocked',pendingQuestions:unresolved.map(item=>item.question),

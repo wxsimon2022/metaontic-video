@@ -49,7 +49,7 @@ export function buildExtensionPrompt({
     `【过渡画面】${transitionText}`,
     '【接缝状态】以视频1实际可见的接触、持物手、物件位置、视线和动作阶段为准；保持已有主体外观与服装，不为恢复旧姿态让物件回手、人物跳位或动作倒放。',
     '【镜头与光线】'+(plannedCut
-      ? '明确切镜时允许改变景别与机位；未安排切镜时顺接原镜头。曝光、白平衡与场景变化须有脚本依据。'
+      ? '接缝按已审过渡；明确切镜时允许改变景别与机位。本段内按已审核镜头顺序执行，曝光、白平衡及场景变化须有脚本依据。'
       : '接缝匹配视频1'+(forward ? '开头' : '结尾')+'的机位、景别与运动，接缝之外按已审核脚本执行，不自行压暗或偏色。'),
     generateAudio === false ? '【声音】关闭音频，不生成对白、环境声或配乐。' :
       '【声音】'+(forward ? '本段末尾衔接视频1开头' : '接续视频1结尾')+'，环境声与配乐按已审核方案交接；未要求新增配乐时沿用原方案。'+speechExecution(plotPrompt, true),
@@ -60,23 +60,14 @@ export function buildExtensionPrompt({
 
 /** 逐段执行契约：连续剧情只带当前段内容，上一段只提供状态。 */
 export function buildSegmentExecutionPrompt({ prompt, kind, index, count }) {
-  const last = index >= count - 1;
-  const boundary = kind === 'generate'
-    ? count === 1
-      ? '这是完整单段作品：按已审核脚本完成开场、发展与结尾，结尾落实本片指定变化和收束，不等待不存在的下一段。'
-      : '这是首段：只演本段事件，结尾停在本段指定状态，不抢演后段剧情，不做整片结束式收尾。'
-    : '这是续拍段：视频1提供上一段结束状态，从其后的新事件继续。不要重演进场、递接物品或已说台词。';
-  return [
-    `【生成段 ${index + 1}/${count}】生成段编号不是切镜指令；镜头是否切换以脚本为准。`,
-    '【执行内容】' + String(prompt).trim(),
-    boundary,
-    !last
-      ? '在完整句结束、动作完成或自然反应处交接，保留人物位置、视线、持物手和镜头运动状态，不用定格等待填满时长。关键字、首次接触和剧情揭示放在可完整看清的位置，不把唯一关键信息挤在最后几帧；收尾仍按原时长自然表演，不额外增加等待或改写台词。'
-      : '完成本段的故事变化，再用自然反应或画面收束；不重述前情。',
-  ].join('\n');
+  const content = String(prompt).trim();
+  const boundary = index >= count - 1 ? '' : kind === 'generate'
+    ? '只演本段事件，不做整片结束式收尾；在指定状态自然交接，保留位置、视线、持物与镜头运动。'
+    : '在指定状态自然交接，保留位置、视线、持物与镜头运动。';
+  return boundary ? `${content}\n${boundary}` : content;
 }
 
-export function buildGenerationPrompt({ prompt, seconds, model = '', generateAudio = true, hasImageReference = false }) {
+export function buildGenerationPrompt({ prompt, seconds, model = '', generateAudio = true, hasImageReference = false, imageRoles = [] as readonly string[] }) {
   const timing = isOmniExtendModel(model)
     ? '按本段事件顺序推进；如有时间区间，以本段0秒为起点，区间连续，不遗漏停顿与反应时间。'
     : '按本段事件顺序自然推进，以镜头序号或先后阶段组织内容，不依赖精确时间戳，不为追逐秒点压缩动作或对白。';
@@ -84,9 +75,12 @@ export function buildGenerationPrompt({ prompt, seconds, model = '', generateAud
     `生成 ${seconds} 秒视频。`,
     String(prompt).trim(),
     timing,
-    ...(hasImageReference ? ['以已指定参考画面为视觉锚点，按明确的素材角色与动作要求执行；保持已确定的主体外观，只描述实际变化的动作、环境与摄影机。'] : []),
+    ...(imageRoles.includes('first_frame') ? ['从首帧所示状态开始，按本段动作向前发展。'] : []),
+    ...(imageRoles.includes('last_frame') ? ['动作与机位自然过渡到尾帧所示状态。'] : []),
+    ...(imageRoles.includes('reference_image') ? ['普通参考图仅约束分配给它的主体、场景或风格；从本段指定状态开始。'] : []),
+    ...(hasImageReference || imageRoles.length ? ['以对应参考画面为视觉锚点，保持已确定的主体外观。'] : []),
     speechExecution(String(prompt), generateAudio),
-    '人物身份、服装、场景与光线按已审核脚本保持连贯；未明确要求时不新增字幕、水印、片头片尾或配乐。',
+    '人物、服装、场景及光线按已审核内容延续或变化；未明确要求时不新增字幕、水印、片头片尾或配乐。',
   ].join('\n');
 }
 

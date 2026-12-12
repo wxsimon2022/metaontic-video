@@ -8,11 +8,11 @@ const args={prompt:'镜头1：女子抬眼，平静地说{我知道了。}',seco
 test('完整单段允许结尾，多段首段不提前收尾，末段不再要求交接',()=>{
  const prompt='女孩将钥匙放回抽屉，说{明天见。}';
  const single=ctx.buildSegmentExecutionPrompt({prompt,kind:'generate',index:0,count:1});
- assert.ok(single.includes(prompt));assert.match(single,/完整单段作品/);assert.doesNotMatch(single,/不做整片结束式收尾|在完整句结束/);
+ assert.equal(single,prompt,'完整单段保留作者指定的结尾，不附加交接指令');
  const first=ctx.buildSegmentExecutionPrompt({prompt,kind:'generate',index:0,count:2});
  assert.ok(first.includes(prompt));assert.match(first,/不做整片结束式收尾/);assert.match(first,/交接/);
  const last=ctx.buildSegmentExecutionPrompt({prompt,kind:'extend',index:1,count:2});
- assert.ok(last.includes(prompt));assert.match(last,/完成本段的故事变化/);assert.doesNotMatch(last,/不做整片结束式收尾|在完整句结束/);
+ assert.equal(last,prompt,'末段以已审核的结尾为准，不再附加交接指令');
 });
 test('default continuation adds a real transition block while retaining continuous framing',()=>{
  const text=ctx.buildExtensionPrompt(args);
