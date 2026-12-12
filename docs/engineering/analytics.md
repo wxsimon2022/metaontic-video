@@ -63,3 +63,15 @@ Windows/macOS 共用 `node:os`、`node:path` 与随机标识实现，状态位�
 安装结果只来自当前插件存活时收到的宿主终态；首次安装未加载、禁用、切换/重启期间的失败可能不可见，因此不计算全量安装成功率。宿主明确区分update时才分为更新，不根据版本或文件路径猜测。
 
 服务端模型新增字段必须同时通过`SCHEMA_PATCHES`补老库，旧事件字段保持可空；原始事件沿用现有90天保留策略，匿名设备记录保留。所有字段处理与文件操作共用Windows/macOS实现，无额外本机命令；本轮自动测试不等于Windows桌面实测。
+
+项目错误可附固定动作名，分镜计划不匹配可附期望与实际行数，专业分镜校验保留白名单内的服装及音轨冲突子码，鉴权错误可附实际 HTTP 401 或 403。仅上传上述固定值，不上传脚本、提示词、项目或镜头 ID、密钥或上游响应正文。旧版本已保存的事件保持原有详情。
+
+### 从上报判断原因
+
+| 上报示例 | 可以确认的原因 | 排查依据 |
+| --- | --- | --- |
+| `STORYBOARD_PLAN_INVALID: action=storyboard expected=2 actual=6` | 分镜表行数与批准的生成段数不同。 | 查分镜表是否把段内镜头写成了独立生成段；行数相同时再查单行与合计时长。 |
+| `REVIEW_SPEC_REQUIRED: action=review field=prompt.duration` | 规范化后的审核规格缺少可用的提示词或时长。 | 对照保存的计划与审核调用；详情仅包含固定字段名。 |
+| `ARTIFACT_VALIDATION_FAILED: field=COSTUME_CHARACTER_MISMATCH` | 本镜服装与已登记出镜角色不匹配。 | 查本机提示的镜头和服装编号，对照项目素材登记。 |
+| `ARTIFACT_VALIDATION_FAILED: field=AUDIO_LOCKED_MODE_CONFLICT` | 声音模式与该镜口播或音轨冲突。 | 对照原台词、仅环境声、静音和关闭配乐设置。 |
+| `PROVIDER_AUTH: status=403 phase=retrieve` | 获取结果时被上游拒绝访问。 | 基于任务原记录检查取件权限；上游的具体拒绝原因需渠道日志确认。提交或查询被拒会显示不同阶段。 |

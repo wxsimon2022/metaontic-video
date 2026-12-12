@@ -157,7 +157,7 @@ test('classified tool failures generate one detailed action row instead of a dup
  assert.deepEqual(rows.map(row=>row.name),['tool_started','outcome_finished']);
  assert.equal(rows[1].fields.errorCode,'TOOL_INPUT_INVALID');
  assert.equal(rows[1].fields.errorCategory,'validation');
- assert.equal(rows[1].fields.errorDetail,failure.message);
+ assert.equal(rows[1].fields.errorDetail,'TOOL_INPUT_INVALID: action=review');
  const generic=[];const other=api.withUsageAnalytics({name:'video_prepare_image',execute:async()=>{throw failure;}},{record:(name,fields)=>generic.push({name,fields})});
  await assert.rejects(other.execute({operation:'create_image'},{}),error=>error===failure);
  assert.deepEqual(generic.map(row=>row.name),['tool_started','tool_finished']);
@@ -330,4 +330,29 @@ test('只对存在的完整本地成片记就绪，真实宿主展示后才记�
   guard.observe(session,{type:'deliverables/presented',data:{files:[{path:target}]}});assert.equal(events[1][0],'video_delivered');
   guard.observe(session,{type:'deliverables/presented',data:{files:[{path:target}]}});assert.equal(events[1][2],events[2][2],'重复展示使用相同幂等键');
  }finally{await rm(root,{recursive:true,force:true});}
+});
+
+test('reported failures retain safe project action, storyboard counts, validation reason and HTTP status', async () => {
+  const sent = [];
+  const reporter = fixture(async (_url, options) => {
+    sent.push(...JSON.parse(options.body).events);
+    return {ok:true};
+  });
+  const cases = [
+    ['video_project',{action:'storyboard'},Object.assign(Error('private script path'),{code:'STORYBOARD_PLAN_INVALID',expectedRows:2,actualRows:6}),'STORYBOARD_PLAN_INVALID: action=storyboard expected=2 actual=6'],
+    ['video_project',{action:'review'},Object.assign(Error('private prompt'),{code:'REVIEW_SPEC_REQUIRED',missingFields:['prompt','secret','resolution']}),'REVIEW_SPEC_REQUIRED: action=review field=prompt.resolution'],
+    ['film_project',{action:'submit',stage:'shots'},Error('ARTIFACT_VALIDATION_FAILED: shots：AUDIO_LOCKED_MODE_CONFLICT:private-shot'),'ARTIFACT_VALIDATION_FAILED: field=AUDIO_LOCKED_MODE_CONFLICT'],
+    ['video_prepare_image',{},Object.assign(Error('private provider credentials'),{code:'provider_auth',status:403,requestPhase:'retrieve'}),'PROVIDER_AUTH: status=403 phase=retrieve'],
+  ];
+  try {
+    for (const [name,args,failure] of cases) {
+      const tool=api.withUsageAnalytics({name,execute:async()=>{throw failure;}},reporter);
+      await assert.rejects(tool.execute(args,{}),error=>error===failure);
+    }
+    await reporter.flush();
+    await reporter.flush();
+    const details=sent.map(event=>event.errorDetail).filter(Boolean);
+    assert.deepEqual(details.sort(),cases.map(item=>item[3]).sort());
+    assert.doesNotMatch(JSON.stringify(sent),/private script|private-shot|private provider/);
+  } finally { reporter.dispose(); }
 });

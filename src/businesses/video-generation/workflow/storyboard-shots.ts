@@ -96,7 +96,13 @@ export function validateStoryboardPlan(script: string, plan: Array<{ kind?: stri
   const actualTotal = table.rows.reduce((sum, row) => sum + (Number(row.duration) || 0), 0);
   const expectedTotal = totalSeconds == null ? expectedRows.reduce((sum, step) => sum + Number(step.seconds || 0), 0) : Number(totalSeconds);
   if (Math.abs(actualTotal - expectedTotal) > 1e-6) errors.push(`分镜表合计${actualTotal}秒，计划合计${expectedTotal}秒`);
-  if (errors.length) throw new Error(`分镜表未通过执行校验：${[...new Set(errors)].slice(0, 8).join('；')}。请按固定分段计划修订后重新展示。`);
+  if (errors.length) {
+    throw Object.assign(new Error(`分镜表未通过执行校验：${[...new Set(errors)].slice(0, 8).join('；')}。请按固定分段计划修订后重新展示。`), {
+      code: 'STORYBOARD_PLAN_INVALID',
+      expectedRows: expectedRows.length,
+      actualRows: table.rows.length,
+    });
+  }
   return { rows: table.rows, totalSeconds: actualTotal };
 }
 
@@ -110,6 +116,6 @@ export function validateStoryboardTimeline(script: string, totalSeconds: number)
   });
   const actualTotal = table.rows.reduce((sum, row) => sum + (Number(row.duration) || 0), 0);
   if (Math.abs(actualTotal - Number(totalSeconds)) > 1e-6) errors.push(`分镜表合计${actualTotal}秒，项目时长${Number(totalSeconds)}秒`);
-  if (errors.length) throw new Error(`分镜表未通过执行校验：${[...new Set(errors)].slice(0, 8).join('；')}。请按项目时长和真实镜头补全后重新展示。`);
+  if (errors.length) throw Object.assign(new Error(`分镜表未通过执行校验：${[...new Set(errors)].slice(0, 8).join('；')}。请按项目时长和真实镜头补全后重新展示。`), { code: 'STORYBOARD_TIMELINE_INVALID' });
   return { rows: table.rows, totalSeconds: actualTotal };
 }

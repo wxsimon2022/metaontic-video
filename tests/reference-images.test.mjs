@@ -91,3 +91,27 @@ test('relay rejects an oversized inline-image body before sending any request', 
   }), error => error.code === 'request_too_large');
   assert.equal(fetchCalls, 0);
 });
+
+test('relay authentication failures identify submission, polling or artifact retrieval without echoing the upstream response', async () => {
+  const context = vm.createContext({
+    Buffer, AbortSignal, RELAY_TIMEOUT_MS: 1000, FAILED_STATES: new Set(),
+    resolveBaseUrl: () => 'https://example.invalid', resolveApiKey: () => 'fixture-secret',
+    extractStatus: () => '', classifyError: api.classifyError,
+    fetch: async () => new Response('{"error":{"message":"private-provider-detail"}}', {status:403}),
+  });
+  vm.runInContext(sourceOf('businesses/video-generation/providers/transport'), context);
+  for (const [method,path,phase,label] of [
+    ['POST','/v1/tasks/doubao','submit','提交任务'],
+    ['GET','/v1/tasks/mock-task','query','查询任务'],
+    ['GET','/v1/tasks/mock-task/artifacts','retrieve','获取结果'],
+  ]) {
+    await assert.rejects(context.relayRequestCore({},path,{method}), error => {
+      assert.equal(error.code,'provider_auth');
+      assert.equal(error.status,403);
+      assert.equal(error.requestPhase,phase);
+      assert.ok(error.message.startsWith(label));
+      assert.doesNotMatch(error.message,/fixture-secret|mock-task|private-provider-detail/);
+      return true;
+    });
+  }
+});

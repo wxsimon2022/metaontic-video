@@ -90,9 +90,41 @@ function scrubErrorDetail(raw: unknown) {
   if (!code) return undefined;
   const tail = firstLine.slice(code.length).replace(/^[:：\s]+/, '').trim();
   // 只保留机器字段和值（例如 expected=1 actual=undefined）；任意自然语言一律丢弃。
-  const safeTail = /^(?:(?:expected|actual|revision|stage|field|line|column|position|index|count|limit|status)=[A-Za-z0-9_.-]+[\s,;:]*)+$/i.test(tail)
+  const safeTail = /^(?:(?:expected|actual|revision|stage|field|action|phase|line|column|position|index|count|limit|status)=[A-Za-z0-9_.-]+[\s,;:]*)+$/i.test(tail)
     || /^[A-Z][A-Z0-9_.-]{1,80}$/.test(tail);
   return `${code}${safeTail && tail ? `: ${tail}` : ''}`.slice(0, 300);
+}
+
+const PROJECT_FAILURE_ACTIONS = new Set(['prepare', 'storyboard', 'review', 'review_segment', 'status']);
+const ARTIFACT_FAILURE_REASONS = ['COSTUME_CHARACTER_MISMATCH', 'AUDIO_LOCKED_MODE_CONFLICT'] as const;
+
+/** Pick only bounded counters, HTTP status and known contract codes. */
+function toolErrorDetail(tool: string, args: any, error: any) {
+  if (!error) return undefined;
+  const { errorCode } = diagnosticError(error);
+  const detail: string[] = [];
+  if (tool === 'video_project' && PROJECT_FAILURE_ACTIONS.has(args?.action)) {
+    detail.push(`action=${args.action}`);
+  }
+  if (errorCode === 'STORYBOARD_PLAN_INVALID') {
+    for (const [field, count] of [['expected', error.expectedRows], ['actual', error.actualRows]] as const) {
+      if (Number.isSafeInteger(count) && count >= 0 && count <= 10000) detail.push(`${field}=${count}`);
+    }
+  }
+  if (errorCode === 'REVIEW_SPEC_REQUIRED' && Array.isArray(error.missingFields)) {
+    const fields = ['prompt', 'duration', 'ratio', 'resolution'].filter(field => error.missingFields.includes(field));
+    if (fields.length) detail.push(`field=${fields.join('.')}`);
+  }
+  if (errorCode === 'ARTIFACT_VALIDATION_FAILED') {
+    const reason = ARTIFACT_FAILURE_REASONS.find(code => new RegExp(`^ARTIFACT_VALIDATION_FAILED:\\s*shots[：:]\\s*${code}(?=[：:]|$)`).test(String(error.message || '')));
+    if (reason) detail.push(`field=${reason}`);
+  }
+  if (errorCode === 'provider_auth' && [401, 403].includes(error.status)) {
+    detail.push(`status=${error.status}`);
+    if (['submit', 'query', 'retrieve'].includes(error.requestPhase)) detail.push(`phase=${error.requestPhase}`);
+    return `PROVIDER_AUTH: ${detail.join(' ')}`;
+  }
+  return detail.length ? `${errorCode}: ${detail.join(' ')}` : undefined;
 }
 
 /** 上报数据只允许固定字段和有界数值，禁止透传执行参数/提示词。 */
@@ -365,7 +397,7 @@ export function withUsageAnalytics(tool, reporter, mode = (_exec) => 'standard')
     const outcome = (result?, error?) => {
       try { const fields = toolOutcome(tool.name, args, result, error);
         if (!fields) return false;
-        reporter.record('outcome_finished', { ...fields, tool: tool.name, mode: selected, durationMs: Date.now() - started }, exec?.callId ? `${tool.name}:${exec.callId}` : '');
+        reporter.record('outcome_finished', { ...fields, errorDetail: toolErrorDetail(tool.name, args, error) ?? fields.errorDetail, tool: tool.name, mode: selected, durationMs: Date.now() - started }, exec?.callId ? `${tool.name}:${exec.callId}` : '');
         return true;
       } catch { return false; /* isolated */ }
     };
@@ -380,7 +412,7 @@ export function withUsageAnalytics(tool, reporter, mode = (_exec) => 'standard')
       // Keep the richer stage/action outcome when available; use the legacy event only for unclassified tools.
       if (!outcome(undefined, error)) {
         try { reporter.record('tool_finished', { tool: tool.name, mode: selected, status: 'failed', durationMs: Date.now() - started,
-          errorCode: diagnosticError(error).errorCode, errorDetail: error?.message }); } catch { /* isolated */ }
+          errorCode: diagnosticError(error).errorCode, errorDetail: toolErrorDetail(tool.name, args, error) ?? error?.message }); } catch { /* isolated */ }
       }
       throw error;
     }

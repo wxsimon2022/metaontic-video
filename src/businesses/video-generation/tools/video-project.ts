@@ -140,7 +140,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
           ? await captureScriptFile(scriptPath, reviewGuard.visibleText?.(session) || '', validate)
           : null;
         if (!compiled && args.captureScript === true && !captured) {
-          throw new Error('正文里没有找到完整脚本：发送含片名和分镜表的完整稿件后再调用storyboard。现有稿件文件仍可用，若确认该文件就是当前稿件，可用captureScript:false读取。');
+          throw Object.assign(new Error('正文里没有找到完整脚本：发送含片名和分镜表的完整稿件后再调用storyboard。现有稿件文件仍可用，若确认该文件就是当前稿件，可用captureScript:false读取。'), { code: 'SCRIPT_CAPTURE_MISSING' });
         }
         const script = compiled?.body ?? captured?.body ?? await readFile(scriptPath, 'utf8').catch(() => '');
         if (!script.trim()) throw new Error('还没读到脚本文件：先在正文贴出完整脚本并传captureScript，或先把脚本写到scriptPath。');
@@ -229,7 +229,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         }
         const allowed = name === 'video_extend' ? extensionProperties : generationProperties;
         if (Object.keys(input).some(key => !Object.hasOwn(allowed, key))) {
-          throw new Error('specification只能包含对应生成工具的公开参数，禁止凭据或未知字段。');
+          throw Object.assign(new Error('specification只能包含对应生成工具的公开参数，禁止凭据或未知字段。'), { code: 'REVIEW_SPEC_FIELDS_INVALID' });
         }
         if(args.useCompiledPlan && (!data.filmSource || input.resume)) throw Error('只有专业项目首次制作审核支持 useCompiledPlan；续做沿用原 resume。');
         const source=data.filmSource?await readCompiledSource(data.filmSource.path):null;
@@ -239,7 +239,9 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
           if(name!=='video_generate')throw Error('COMPILED_TOOL_MISMATCH');
           assertCompiledProduction(data,source,spec,resolveModel(config));
         }
-        if (!spec || !spec.prompt || !spec.duration || !spec.ratio || !spec.resolution || spec.projectId) throw new Error('review需完整specification：prompt、duration、ratio、resolution，不能包含projectId或approvedPlan。');
+        const missingFields = (['prompt', 'duration', 'ratio', 'resolution'] as const).filter(field => !spec?.[field]);
+        if (missingFields.length) throw Object.assign(new Error(`review需完整specification，缺少或无效：${missingFields.join('、')}。请沿用已确认的制作参数。`), { code: 'REVIEW_SPEC_REQUIRED', missingFields });
+        if (spec.projectId) throw Object.assign(new Error('review的specification不能包含projectId或approvedPlan。'), { code: 'REVIEW_SPEC_FIELDS_INVALID' });
         if (!data.choice) throw new Error('角色图选择未完成，请先prepare。');
         if (data.subjectType === 'product' && !hasProjectImages(spec)) throw new Error('商品项目必须先提供或生成商品参考图，并将已确认图片作为referenceImages提交审核。');
         if (data.subjectType === 'product' && Array.isArray(spec.characterReferenceImages) && spec.characterReferenceImages.length > 0) throw new Error('商品图片请放入referenceImages，不得作为人物角色参考图提交。');
@@ -258,7 +260,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         const scriptPath = path.resolve(session?.header?.cwd || process.cwd(), String(args.scriptPath || ''));
         if (!/\.md$/i.test(scriptPath)) throw new Error('scriptPath需为Markdown脚本文件。');
         if (args.captureScript === true && !await readFile(scriptPath, 'utf8').catch(() => '') && !await captureScriptFile(scriptPath, reviewGuard.visibleText?.(session) || '')) {
-          throw new Error('正文里没有找到完整脚本：请先把本版脚本正文完整贴进用户可见正文（摘要、链接、示意图都不算），再调用review；脚本只需在正文写这一次，插件会据此落成script.md。');
+          throw Object.assign(new Error('正文里没有找到完整脚本：请先把本版脚本正文完整贴进用户可见正文（摘要、链接、示意图都不算），再调用review；脚本只需在正文写这一次，插件会据此落成script.md。'), { code: 'SCRIPT_CAPTURE_MISSING' });
         }
         const scriptFile = await readFile(scriptPath).catch(error => {
           if (error?.code !== 'ENOENT') throw error;

@@ -254,7 +254,7 @@ Gitee 固定最新版包：用户要求后续发版同步维护 `https://gitee.c
 
 创意重复展示先比对真实assistant正文与保存稿，不把“自行润色省略后被守卫拦截”误判成卡片重复。首次原样展示已排版approval_material，短稿补缺按完整原文段落，不再退回整篇；长稿继续严格逐页，不能语义相似度放行。故事结构使用标题加累计时间范围和内容分组，不堆段落/标题/时长字段；未知时长不补造后续时间点。
 
-发布验收：release.mjs 默认及 --all 在共享构建、测试和 Windows/macOS 成品安装检查后发布 GitHub 与 npm。GitHub 核对正式版、说明和成品；npm 记录官方接收结果，通信不明通过固定版本元数据核对同一成品，不自动重传。中国镜像传播不阻塞。随后调度 GitHub 的 sync-gitee 流水线，使用 GitHub 同标签、同说明和同成品，发布脚本不等待 Gitee 镜像结果。Gitee 流水线保留附件配额清理、成品完整性验证和同标签续跑能力。
+发布验收：release.mjs 默认及 --all 在共享构建、测试和 Windows/macOS 成品安装检查后发布 GitHub 与 npm。GitHub 核对正式版、说明和成品；npm 记录官方接收结果，通信不明通过固定版本元数据核对同一成品，不自动重传。中国镜像传播不阻塞。npm 接收后刷新并推送插件市场索引，回读 GitHub 主分支，核对 dsh-metaontic-video 首个版本与正式版一致且来源为 npm，记录提交与核对结果。随后调度 GitHub 的 sync-gitee 流水线，使用 GitHub 同标签、同说明和同成品，发布脚本不等待 Gitee 镜像结果。Gitee 流水线保留附件配额清理、成品完整性验证和同标签续跑能力。
 
 提示词分阶段维护：具体约定与验证见prompt-optimization.md。用户明确改稿先改新版再审，不补弹旧稿；常驻不再附完整导演角色和全阶段字段，film_project成功结果切创作规则、compile或video_project切制作规则，失败不切。schema/质量证据按角色分发，canonical_v1不另写screenplay，chapter_v1沿chapter_submit汇总。提示词评测中的字符缩减不当作实际token、费用、延迟或艺术质量提升。
 

@@ -47,5 +47,6 @@ test('HTTP 401 and 403 remain auth failures with friendly video-settings guidanc
  for(const status of [401,403]){
   const r=api.classifyError(status,{error:{message:'invalid API key quota_exceeded'}});
   assert.equal(r.code,'provider_auth');assert.match(r.message,new RegExp(String(status)));assert.match(r.message,/插件设置/);assert.match(r.message,/客服/);assert.doesNotMatch(r.message,/invalid API key|quota_exceeded/);
+  assert.match(r.message,status===401?/是否正确并已保存/:/有权限使用所选模型及渠道/);
  }
 });
