@@ -356,3 +356,45 @@ test('reported failures retain safe project action, storyboard counts, validatio
     assert.doesNotMatch(JSON.stringify(sent),/private script|private-shot|private provider/);
   } finally { reporter.dispose(); }
 });
+
+test('returned generation failures keep safe provider phase and do not duplicate generic failure rows', async () => {
+  const rows = [];
+  const result = { status: 'unknown', errorCode: 'provider_auth',
+    error: '任务已提交（private-task-id），但查询状态失败：获取结果时，服务鉴权未通过（403）。联系支持时请提供上游完整返回内容。' };
+  const wrapped = api.withUsageAnalytics({ name: 'video_generate', execute: async () => result }, {
+    record: (name, fields) => rows.push({ name, fields }),
+  });
+  assert.equal(await wrapped.execute({}, {}), result);
+  assert.deepEqual(rows.map(row => row.name), ['tool_started', 'outcome_finished']);
+  assert.equal(rows[1].fields.errorDetail, 'PROVIDER_AUTH: status=403 phase=retrieve');
+  assert.doesNotMatch(JSON.stringify(rows), /private-task-id|完整返回内容/);
+});
+
+test('reported configuration and review errors use fixed field names without exposing raw messages', async () => {
+  const rows = [];
+  const cases = [
+    ['video_script', {}, Object.assign(Error('请填写私密渠道的密钥值'), { code: 'CONFIG_MISSING', missingField: 'textApiKey' }), 'CONFIG_MISSING: field=textApiKey'],
+    ['video_project', { action: 'review' }, Object.assign(Error('未知字段=secretCredential'), { code: 'REVIEW_SPEC_FIELDS_INVALID', diagnosticField: 'unsupported_parameter' }), 'REVIEW_SPEC_FIELDS_INVALID: action=review field=unsupported_parameter'],
+    ['video_project', { action: 'storyboard' }, Object.assign(Error('/Users/private/script.md'), { code: 'TOOL_INPUT_INVALID', diagnosticField: 'scriptPath' }), 'TOOL_INPUT_INVALID: action=storyboard field=scriptPath'],
+  ];
+  for (const [name, args, failure] of cases) {
+    const wrapped = api.withUsageAnalytics({ name, execute: async () => { throw failure; } }, {
+      record: (event, fields) => rows.push({ event, fields }),
+    });
+    await assert.rejects(wrapped.execute(args, {}), error => error === failure);
+  }
+  assert.deepEqual(rows.filter(row => ['outcome_finished', 'tool_finished'].includes(row.event)).map(row => row.fields.errorDetail), cases.map(row => row[3]));
+  assert.doesNotMatch(JSON.stringify(rows), /private|secretCredential|密钥值/);
+});
+
+test('ffmpeg setup failures identify install versus check without uploading command output', async () => {
+  const rows = [];
+  const wrapped = api.withUsageAnalytics({ name: 'video_setup', execute: async () => ({
+    status: 'failed', errorCode: 'FFMPEG_INSTALL_FAILED', output: 'private command output',
+  }) }, { record: (event, fields) => rows.push({ event, fields }) });
+  await wrapped.execute({ install: true }, {});
+  const failure = rows.find(row => row.event === 'tool_finished');
+  assert.equal(failure.fields.errorCode, 'FFMPEG_INSTALL_FAILED');
+  assert.equal(failure.fields.errorDetail, 'FFMPEG_INSTALL_FAILED: action=install');
+  assert.doesNotMatch(JSON.stringify(rows), /private command output/);
+});

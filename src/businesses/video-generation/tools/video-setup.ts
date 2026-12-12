@@ -38,6 +38,7 @@ export function setupTool(config) {
         type: 'object',
         properties: {
           status: { type: 'string' },
+          errorCode: { type: 'string' },
           os: { type: 'string' },
           ffmpegVersion: { type: 'string' },
           ffmpegPath: { type: 'string' },
@@ -132,6 +133,7 @@ export function setupTool(config) {
         if (!shellCommand) {
           return {
             status: 'failed',
+            errorCode: 'PACKAGE_MANAGER_UNAVAILABLE',
             ...base,
             note: `${os} 不需要另外装包管理器，直接用系统自带的包管理器装 ffmpeg 就行。`,
           };
@@ -177,6 +179,7 @@ export function setupTool(config) {
         && /command not found|not found|不是内部或外部命令|未找到/i.test(output);
       return {
         status: 'failed',
+        errorCode: 'FFMPEG_INSTALL_FAILED',
         ...base,
         installCommand: needsBootstrap ? bootstrap.command : installs[0].command,
         manualSteps: needsBootstrap

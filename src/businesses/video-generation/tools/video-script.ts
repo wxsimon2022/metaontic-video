@@ -64,7 +64,7 @@ export function scriptTool(config: any) {
         const field = isMetaontic(live) && live.imageUseVideoKey === false
           ? '文本模型 API密钥'
           : `${connectionLabel(live)} API密钥`;
-        throw Object.assign(new Error(`请到插件设置页填写并保存${field}。`), { code: 'CONFIG_MISSING' });
+        throw Object.assign(new Error(`请到插件设置页填写并保存${field}。`), { code: 'CONFIG_MISSING', missingField: 'textApiKey' });
       }
       const project = await readProject(args.projectId, exec);
       if (project.filmSource) throw new Error('专业项目不使用video_script；请按film_project当前角色任务创作并submit。');

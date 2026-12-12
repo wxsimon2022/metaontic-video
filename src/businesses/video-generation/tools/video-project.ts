@@ -129,21 +129,26 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         const session = exec.agent?.session;
         const compiled=project.filmSource&&!args.scriptPath ? await compiledStoryboardScript(project,resolveModel(config)) : null;
         const scriptPath = compiled?.file ?? path.resolve(session?.header?.cwd || process.cwd(), String(args.scriptPath || ''));
-        if (!/\.md$/i.test(scriptPath)) throw new Error('storyboard需传脚本文件路径scriptPath（.md）。');
+        if (!/\.md$/i.test(scriptPath)) throw Object.assign(new Error('storyboard需传脚本文件路径scriptPath（.md）。'), { diagnosticField: 'scriptPath' });
         const planning = await resolveProjectPlanning(project);
-        if (!planning) throw new Error('项目缺少已确认的制作计划，请先调用video_project(action:prepare)确认时长、画幅和清晰度。');
+        if (!planning) throw Object.assign(new Error('项目缺少已确认的制作计划，请先调用video_project(action:prepare)确认时长、画幅和清晰度。'), { diagnosticField: 'planning' });
         const validate = (body: string) => {
-          if (project.filmSource || args.toolName === 'video_extend') validateStoryboardTimeline(body, project.duration);
-          else validateStoryboardPlan(body, planning.steps, planning.duration);
+          try {
+            if (project.filmSource || args.toolName === 'video_extend') validateStoryboardTimeline(body, project.duration);
+            else validateStoryboardPlan(body, planning.steps, planning.duration);
+          } catch (error) {
+            if (error && typeof error === 'object' && !('diagnosticField' in error)) Object.assign(error, { diagnosticField: 'script' });
+            throw error;
+          }
         };
         const captured = !compiled && args.captureScript === true
           ? await captureScriptFile(scriptPath, reviewGuard.visibleText?.(session) || '', validate)
           : null;
         if (!compiled && args.captureScript === true && !captured) {
-          throw Object.assign(new Error('正文里没有找到完整脚本：发送含片名和分镜表的完整稿件后再调用storyboard。现有稿件文件仍可用，若确认该文件就是当前稿件，可用captureScript:false读取。'), { code: 'SCRIPT_CAPTURE_MISSING' });
+          throw Object.assign(new Error('正文里没有找到完整脚本：发送含片名和分镜表的完整稿件后再调用storyboard。现有稿件文件仍可用，若确认该文件就是当前稿件，可用captureScript:false读取。'), { code: 'SCRIPT_CAPTURE_MISSING', diagnosticField: 'captureScript' });
         }
         const script = compiled?.body ?? captured?.body ?? await readFile(scriptPath, 'utf8').catch(() => '');
-        if (!script.trim()) throw new Error('还没读到脚本文件：先在正文贴出完整脚本并传captureScript，或先把脚本写到scriptPath。');
+        if (!script.trim()) throw Object.assign(new Error('还没读到脚本文件：先在正文贴出完整脚本并传captureScript，或先把脚本写到scriptPath。'), { diagnosticField: 'script' });
         if (!captured) validate(script);
         if (!project.planning) project.planning = planning;
         const pages=compiled?approvalChunks(script,12000):null;
@@ -229,7 +234,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         }
         const allowed = name === 'video_extend' ? extensionProperties : generationProperties;
         if (Object.keys(input).some(key => !Object.hasOwn(allowed, key))) {
-          throw Object.assign(new Error('specification只能包含对应生成工具的公开参数，禁止凭据或未知字段。'), { code: 'REVIEW_SPEC_FIELDS_INVALID' });
+          throw Object.assign(new Error('specification只能包含对应生成工具的公开参数，禁止凭据或未知字段。'), { code: 'REVIEW_SPEC_FIELDS_INVALID', diagnosticField: 'unsupported_parameter' });
         }
         if(args.useCompiledPlan && (!data.filmSource || input.resume)) throw Error('只有专业项目首次制作审核支持 useCompiledPlan；续做沿用原 resume。');
         const source=data.filmSource?await readCompiledSource(data.filmSource.path):null;
@@ -241,7 +246,7 @@ export function projectTool(config, ctx, reviewGuard, generationProperties, exte
         }
         const missingFields = (['prompt', 'duration', 'ratio', 'resolution'] as const).filter(field => !spec?.[field]);
         if (missingFields.length) throw Object.assign(new Error(`review需完整specification，缺少或无效：${missingFields.join('、')}。请沿用已确认的制作参数。`), { code: 'REVIEW_SPEC_REQUIRED', missingFields });
-        if (spec.projectId) throw Object.assign(new Error('review的specification不能包含projectId或approvedPlan。'), { code: 'REVIEW_SPEC_FIELDS_INVALID' });
+        if (spec.projectId) throw Object.assign(new Error('review的specification不能包含projectId或approvedPlan。'), { code: 'REVIEW_SPEC_FIELDS_INVALID', diagnosticField: 'projectId' });
         if (!data.choice) throw new Error('角色图选择未完成，请先prepare。');
         if (data.subjectType === 'product' && !hasProjectImages(spec)) throw new Error('商品项目必须先提供或生成商品参考图，并将已确认图片作为referenceImages提交审核。');
         if (data.subjectType === 'product' && Array.isArray(spec.characterReferenceImages) && spec.characterReferenceImages.length > 0) throw new Error('商品图片请放入referenceImages，不得作为人物角色参考图提交。');

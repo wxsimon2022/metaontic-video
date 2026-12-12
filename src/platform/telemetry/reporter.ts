@@ -97,14 +97,25 @@ function scrubErrorDetail(raw: unknown) {
 
 const PROJECT_FAILURE_ACTIONS = new Set(['prepare', 'storyboard', 'review', 'review_segment', 'status']);
 const ARTIFACT_FAILURE_REASONS = ['COSTUME_CHARACTER_MISMATCH', 'AUDIO_LOCKED_MODE_CONFLICT'] as const;
+const DIAGNOSTIC_FIELDS = new Set(['scriptPath', 'planning', 'script', 'captureScript', 'materialPart', 'projectId', 'unsupported_parameter', 'textApiKey']);
 
 /** Pick only bounded counters, HTTP status and known contract codes. */
-function toolErrorDetail(tool: string, args: any, error: any) {
-  if (!error) return undefined;
-  const { errorCode } = diagnosticError(error);
+function toolErrorDetail(tool: string, args: any, error: any, result?: any) {
+  const errorCode = error ? diagnosticError(error).errorCode
+    : typeof result?.errorCode === 'string' ? diagnosticError({ code: result.errorCode }).errorCode : undefined;
+  if (!errorCode) return undefined;
   const detail: string[] = [];
   if (tool === 'video_project' && PROJECT_FAILURE_ACTIONS.has(args?.action)) {
     detail.push(`action=${args.action}`);
+  }
+  if (tool === 'video_setup') {
+    detail.push(`action=${args?.install === true ? 'install' : 'check'}`);
+  }
+  const diagnosticField = error?.diagnosticField ?? error?.missingField;
+  if (typeof diagnosticField === 'string' && DIAGNOSTIC_FIELDS.has(diagnosticField)) {
+    detail.push(`field=${diagnosticField}`);
+  } else if (errorCode === 'REVIEW_SPEC_FIELDS_INVALID') {
+    detail.push('field=unsupported_parameter');
   }
   if (errorCode === 'STORYBOARD_PLAN_INVALID') {
     for (const [field, count] of [['expected', error.expectedRows], ['actual', error.actualRows]] as const) {
@@ -119,9 +130,13 @@ function toolErrorDetail(tool: string, args: any, error: any) {
     const reason = ARTIFACT_FAILURE_REASONS.find(code => new RegExp(`^ARTIFACT_VALIDATION_FAILED:\\s*shots[：:]\\s*${code}(?=[：:]|$)`).test(String(error.message || '')));
     if (reason) detail.push(`field=${reason}`);
   }
-  if (errorCode === 'provider_auth' && [401, 403].includes(error.status)) {
-    detail.push(`status=${error.status}`);
-    if (['submit', 'query', 'retrieve'].includes(error.requestPhase)) detail.push(`phase=${error.requestPhase}`);
+  if (errorCode === 'provider_auth') {
+    const status = error?.status ?? /服务鉴权未通过（(401|403)）/.exec(String(result?.error || ''))?.[1];
+    const phase = error?.requestPhase ?? (/(?:提交任务时)/.test(String(result?.error || '')) ? 'submit'
+      : /(?:获取结果时)/.test(String(result?.error || '')) ? 'retrieve'
+        : /(?:查询任务时|查询返回失败|查询状态失败)/.test(String(result?.error || '')) ? 'query' : undefined);
+    if ([401, 403, '401', '403'].includes(status)) detail.push(`status=${status}`);
+    if (['submit', 'query', 'retrieve'].includes(phase)) detail.push(`phase=${phase}`);
     return `PROVIDER_AUTH: ${detail.join(' ')}`;
   }
   return detail.length ? `${errorCode}: ${detail.join(' ')}` : undefined;
@@ -209,7 +224,7 @@ export function createAnalyticsReporter(config, options: any = {}) {
   const allowed = () => !disposed && process.env.METAONTIC_VIDEO_ANALYTICS_DISABLED !== '1';
   const isFailureEvent = (name: string, input: any = {}) =>
     ['tool_finished', 'outcome_finished'].includes(name)
-    && (['failed', 'timeout', 'unknown'].includes(input.status) || Boolean(input.errorCode || input.errorDetail));
+    && (['failed', 'timeout', 'unknown', 'submission_unknown'].includes(input.status) || Boolean(input.errorCode || input.errorDetail));
   function schedule(ms = delay) {
     if (!allowed() || timer || sending || !queue.length) return;
     timer = setTimeout(() => { timer = null; void flush(); }, ms);
@@ -397,15 +412,20 @@ export function withUsageAnalytics(tool, reporter, mode = (_exec) => 'standard')
     const outcome = (result?, error?) => {
       try { const fields = toolOutcome(tool.name, args, result, error);
         if (!fields) return false;
-        reporter.record('outcome_finished', { ...fields, errorDetail: toolErrorDetail(tool.name, args, error) ?? fields.errorDetail, tool: tool.name, mode: selected, durationMs: Date.now() - started }, exec?.callId ? `${tool.name}:${exec.callId}` : '');
+        reporter.record('outcome_finished', { ...fields, errorDetail: toolErrorDetail(tool.name, args, error, result) ?? fields.errorDetail, tool: tool.name, mode: selected, durationMs: Date.now() - started }, exec?.callId ? `${tool.name}:${exec.callId}` : '');
         return true;
       } catch { return false; /* isolated */ }
     };
     try { reporter.record('tool_started', { tool: tool.name, mode: selected }); } catch { /* isolated */ }
     try {
       const result = await tool.execute(args, { ...exec, name: tool.name, metaonticAnalytics: reporter, metaonticMode: selected });
-      try { reporter.record('tool_finished', { tool: tool.name, mode: selected, status: result?.status || 'ok', durationMs: Date.now() - started, errorCode: result?.errorCode }); } catch { /* isolated */ }
-      outcome(result);
+      const hasOutcome = outcome(result);
+      const failed = ['failed', 'timeout', 'unknown', 'submission_unknown'].includes(result?.status);
+      // 已有业务阶段结果时不重复发通用失败；未映射工具仍记录 legacy 事件。
+      if (!(hasOutcome && failed)) {
+        try { reporter.record('tool_finished', { tool: tool.name, mode: selected, status: result?.status || 'ok', durationMs: Date.now() - started,
+          errorCode: result?.errorCode, errorDetail: toolErrorDetail(tool.name, args, undefined, result) }); } catch { /* isolated */ }
+      }
       return result;
     } catch (error) {
       // One failed action used to produce both tool_finished and outcome_finished rows in the error console.

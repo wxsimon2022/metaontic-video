@@ -64,7 +64,7 @@ Windows/macOS 共用 `node:os`、`node:path` 与随机标识实现，状态位�
 
 服务端模型新增字段必须同时通过`SCHEMA_PATCHES`补老库，旧事件字段保持可空；原始事件沿用现有90天保留策略，匿名设备记录保留。所有字段处理与文件操作共用Windows/macOS实现，无额外本机命令；本轮自动测试不等于Windows桌面实测。
 
-项目错误可附固定动作名，分镜计划不匹配可附期望与实际行数，专业分镜校验保留白名单内的服装及音轨冲突子码，鉴权错误可附实际 HTTP 401 或 403。仅上传上述固定值，不上传脚本、提示词、项目或镜头 ID、密钥或上游响应正文。旧版本已保存的事件保持原有详情。
+项目错误可附固定动作名和白名单字段名，分镜计划不匹配可附期望与实际行数，专业分镜校验保留白名单内的服装及音轨冲突子码。鉴权错误可附实际 HTTP 401 或 403，以及从插件生成的阶段提示中识别出的提交、查询或取件阶段；不采集任务 ID。视频生成等已有业务阶段的失败只记录一次 `outcome_finished`，不再同时生成重复的通用失败事件；未映射业务阶段的工具仍走旧事件。仅上传上述固定值，不上传脚本、提示词、项目或镜头 ID、密钥、命令输出或上游响应正文。旧版本已保存的事件保持原有详情。
 
 ### 从上报判断原因
 
@@ -75,3 +75,6 @@ Windows/macOS 共用 `node:os`、`node:path` 与随机标识实现，状态位�
 | `ARTIFACT_VALIDATION_FAILED: field=COSTUME_CHARACTER_MISMATCH` | 本镜服装与已登记出镜角色不匹配。 | 查本机提示的镜头和服装编号，对照项目素材登记。 |
 | `ARTIFACT_VALIDATION_FAILED: field=AUDIO_LOCKED_MODE_CONFLICT` | 声音模式与该镜口播或音轨冲突。 | 对照原台词、仅环境声、静音和关闭配乐设置。 |
 | `PROVIDER_AUTH: status=403 phase=retrieve` | 获取结果时被上游拒绝访问。 | 基于任务原记录检查取件权限；上游的具体拒绝原因需渠道日志确认。提交或查询被拒会显示不同阶段。 |
+| `CONFIG_MISSING: field=textApiKey` | 脚本生成缺少文本模型密钥配置。 | 检查插件设置中当前文本模型渠道是否已填写并保存密钥；不记录密钥内容。 |
+| `REVIEW_SPEC_FIELDS_INVALID: action=review field=unsupported_parameter` | 审核输入包含接口未公开的参数。 | 对照 video_generate/video_extend 的工具参数定义重新构造审核规格；不记录具体输入字段和值。 |
+| `TOOL_INPUT_INVALID: action=storyboard field=scriptPath` | 分镜调用没有提供可读取的 Markdown 脚本路径。 | 检查调用参数是否引用了当前项目脚本文件；不记录本机路径。 |
