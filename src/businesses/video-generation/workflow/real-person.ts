@@ -63,7 +63,17 @@ export async function recoverRealPersonImages(config, body, ctx, exec, final, st
           await saveState(); throw error;
         }
       }
+      if (entry.imageUrl && !entry.localPath && entry.taskId && imageOutputDir) {
+        const progress = {
+          onCompleted: async (result) => { entry.imageUrl = result.imageUrl; await saveState(); },
+        };
+        const result = await prepareImageTool(config, progress, async () => imageOutputDir).execute({ taskId: entry.taskId }, exec);
+        entry.localPath = result.localPath;
+        await saveState();
+      }
       const resolved = await resolveImageInput(entry.localPath || entry.imageUrl, '转换后的参考图');
+      entry.convertedUrl = String(resolved.url);
+      await saveState();
       replacements.set(source, String(resolved.url));
     }
   } catch (error) {
@@ -86,10 +96,10 @@ export function setReferenceReview(final, state) {
   final.errorCode = 'reference_review_required';
   final.error = '图片已转换。请先展示每张结果，核对为非真人且风格符合要求；用户确认后用原 resume 并传 referenceImagesReviewed:true，才会重试视频一次。若仍像真人或不满意，停止，不自动再转换。';
   const converted = state.convertedBody.content.filter((item) => item.type === 'image_url');
-  final.convertedReferences = converted.map((item, index) => {
-    const source = images[index]?.image_url?.url;
-    const key = source ? createHash('sha256').update(String(source)).digest('hex') : '';
-    const localPath = key ? state.images?.[key]?.localPath : undefined;
+  final.convertedReferences = converted.map((item) => {
+    const imageState = Object.values(state.images || {}).find((entry): entry is { convertedUrl?: string; localPath?: string } =>
+      Boolean(entry && typeof entry === 'object' && 'convertedUrl' in entry && entry.convertedUrl === item.image_url.url));
+    const localPath = imageState?.localPath;
     return { role: item.role, imageUrl: item.image_url.url, ...(localPath ? { localPath } : {}) };
   });
 }
