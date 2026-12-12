@@ -28,6 +28,15 @@ test('工具参数不是合法 JSON 时给一句看得懂的说明，其他失�
  }
 });
 
+test('专业剧本工具参数括号不匹配时显示原项目恢复指引',()=>{
+ const Original=()=>{};
+ const Notice=api.createAuthNotice({h,Original,hostT:()=>{},t:key=>key});
+ const message=`Tool call "film_project": Expected ',' or '}' after property value in JSON at position 4051 (line 1 column 4052)\n\nReceived arguments:\n{"action":"submit","artifact":{"scenes":[{"action":"停住")]}}`;
+ const result=Notice({node:{data:{code:'MALFORMED_RESPONSE',message}}});
+ assert.equal(result.props['data-field'],'tool-args-notice');
+ assert.match(JSON.stringify(result),/toolArgsNoticeHint/);
+});
+
 test('authentication slot is reversible and missing host capabilities do not break the plugin',()=>{
  assert.equal(api.registerAuthNotice({slots:{}},h,()=>{}),undefined);
  let options,view;const dispose=()=>{};const Original=()=>{};
