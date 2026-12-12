@@ -123,9 +123,11 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
           const review = value.quality === 'preview'
             ? '这是低分辨率预览。先展示并听取用户意见；用户确认效果后，再询问是否另行付费生成高清版。未明确同意前不得调用高清生成。'
             : '这是用户看过并确认预览后另行生成的高清版。';
-          return [{ type:'text', text:`图片：${artifactLink('打开原图', '', value.imageUrl)}${value.localPath ? `\n本地副本：${value.localPath}` : ''}${value.localSaveError ? `\n本地保存提示：${value.localSaveError}` : ''}\n图片模型：${value.model} · ${value.ratio} · ${value.quality === 'high' ? '约2K高清' : '约1K预览'}\n请在正文内嵌图片并提供原图链接。${review}${productReview}后续修改以用户指定的图片为输入。` }];
+          const download = value.localPath ? artifactLink('下载图片', value.localPath, '') : '';
+          return [{ type:'text', text:`图片已生成。${download ? `\n${download}` : '\n本地图片副本暂不可下载。'}${value.localSaveError ? `\n本地保存提示：${value.localSaveError}` : ''}\n图片模型：${value.model} · ${value.ratio} · ${value.quality === 'high' ? '约2K高清' : '约1K预览'}\n请在正文展示图片并提供本地下载链接，不展示在线原图入口。${review}${productReview}后续修改以用户指定的图片为输入。` }];
         }
-        return [{ type: 'text', text: `角色参考图：${artifactLink('打开参考图', '', value.imageUrl)}${value.localPath ? `\n本地副本：${value.localPath}` : ''}${value.localSaveError ? `\n本地保存提示：${value.localSaveError}` : ''}\n图片模型：${value.model}\n请在正文内嵌图片并保留可点击原图链接，再核对风格与角色；参考图属于过程材料，不要登记进交付卡片（卡片只放最终成片）。明确确认后再用于视频，不自动重画。` }];
+        const download = value.localPath ? artifactLink('下载图片', value.localPath, '') : '';
+        return [{ type: 'text', text: `角色参考图已生成：${download || '本地图片副本暂不可下载'}${value.localSaveError ? `\n本地保存提示：${value.localSaveError}` : ''}\n图片模型：${value.model}\n请在正文展示图片并提供本地下载入口，再核对风格与角色；参考图属于过程材料，不要登记进交付卡片（卡片只放最终成片）。明确确认后再用于视频，不自动重画。` }];
       },
     },
     timeoutMs: 480000,

@@ -49,6 +49,32 @@ test('chat image zoom reuses one loaded image and hides progressive rendering un
   assert.match(source, /\.mov-media-image-button\.is-loaded \.mov-media-image\{opacity:1\}/);
   assert.match(source, /window\.addEventListener\('keydown', closeOnEscape\)/);
 });
+test('generated images use a local download button and hide online original links', () => {
+  const React = { useState: value => [typeof value === 'function' ? value() : value, () => {}], useEffect: () => {} };
+  const h = (tag, props, ...children) => ({ tag, props: props || {}, children });
+  c.document = { baseURI: 'https://host.invalid/app/' };
+  const { MediaPreview } = c.createMediaPreview({ React, h });
+  const find = (node, predicate, found = []) => {
+    if (Array.isArray(node)) node.forEach(child => find(child, predicate, found));
+    else if (node && typeof node === 'object') {
+      if (predicate(node)) found.push(node);
+      find(node.children, predicate, found);
+    }
+    return found;
+  };
+  const preview = MediaPreview({ toolName: 'video_prepare_image', items: [{ kind: 'image', label: '生成图片', localPath: '/out/image.png', url: 'https://cdn.invalid/image.png' }] });
+  const item = find(preview, node => node.tag?.name === 'MediaItem')[0].tag(find(preview, node => node.tag?.name === 'MediaItem')[0].props);
+  const links = find(item, node => node.tag === 'a');
+  assert.equal(links.length, 1);
+  assert.equal(links[0].children[0], '下载图片');
+  assert.match(links[0].props.href, /api\/file\?path=/);
+  assert.equal(links[0].props.download, 'image.png');
+
+  const ordinary = MediaPreview({ toolName: 'asset_library', items: [{ kind: 'image', label: '参考图', localPath: '/out/reference.png', url: 'https://cdn.invalid/reference.png' }] });
+  const ordinaryItemNode = find(ordinary, node => node.tag?.name === 'MediaItem')[0];
+  const ordinaryItem = ordinaryItemNode.tag(ordinaryItemNode.props);
+  assert.ok(find(ordinaryItem, node => node.tag === 'a').some(node => node.children[0] === '打开原图'));
+});
 test('completed videos become visible conversation result rows', () => {
   const meta = c.mediaPreviewMeta({ status: 'succeeded', merged: true, videoPath: '/full.mp4', segments: [] }, 'video_generate');
   const event = { type: 'tool/result', seq: 7, data: { turn: 3, name: 'video_generate', meta: { metaonticMedia: meta } } };

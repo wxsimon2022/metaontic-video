@@ -55,8 +55,10 @@ test('status query and standalone image processing provide actual Markdown links
  vm.runInContext(sourceOf('businesses/video-generation/workflow/result-state','businesses/video-generation/tools/results','businesses/video-generation/tools/video-status','businesses/video-generation/tools/video-prepare-image'),tools);
  const status=tools.taskTool({}).output.render({}, {status:'succeeded',taskId:'existing',videoUrl:'https://media.invalid/done.mp4'})[0].text;
  assert.ok(status.includes('[观看视频](<https://media.invalid/done.mp4>)'));
- const image=tools.prepareImageTool({}).output.render({}, {imageUrl:'https://media.invalid/image.png',model:'seedream'})[0].text;
- assert.ok(image.includes('[打开参考图](<https://media.invalid/image.png>)'));
+ const image=tools.prepareImageTool({}).output.render({}, {imageUrl:'https://media.invalid/image.png',localPath:'/out/image.png',model:'seedream'})[0].text;
+ assert.ok(image.includes('[下载图片](</out/image.png>)'));
+ assert.ok(!image.includes('https://media.invalid/image.png'));
+ assert.ok(!image.includes('打开原图') && !image.includes('打开参考图'));
  assert.match(image,/明确确认后/);
  assert.ok(!tools.taskTool({}).output.render({}, {status:'unknown',taskId:'pending'})[0].text.includes('[观看视频]'));
 });
