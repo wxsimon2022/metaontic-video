@@ -139,6 +139,13 @@ test('V3.1完整链路校验地点状态道具服装与对白原文',()=>{
  const shots=structuredClone(state.artifacts.shots.data);shots.shots[0].dialogue_refs=[];
  assert.throws(()=>api.validateArtifact('shots',shots,state),/DIALOGUE_COVERAGE_GAP/);
 });
+test('分镜服装归属错误返回镜号和登记的服装编号',()=>{
+ const state=v31Project();
+ state.artifacts.assets.data.characters.push({character_id:'other',costumes:[{costume_id:'other-co',character_id:'other'}]});
+ const shots=structuredClone(state.artifacts.shots.data);
+ shots.shots[0].costume_ids=['other-co'];
+ assert.throws(()=>api.validateArtifact('shots',shots,state),/COSTUME_CHARACTER_MISMATCH:镜头 sh 的服装 other-co/);
+});
 test('V3.1新稿强制结构与来源，旧项目保持可读',()=>{
  const state=v31Project();
  assert.deepEqual(state.artifacts.prompts.source_revisions,{script:2,assets:3,shots:4});
