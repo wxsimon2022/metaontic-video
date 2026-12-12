@@ -486,6 +486,29 @@ test('chat creates and edits standalone images with separate approval and keeps 
  assert.equal(h.videos,0);
 }));
 
+test('generated chat images are saved once under the local output images directory',()=>fixture(async h=>{
+ const originalFetch=globalThis.fetch;
+ const png=Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]);
+ let imageDownloads=0;
+ globalThis.fetch=async(url,options)=>{
+  if(String(url).startsWith('https://example.com/cartoon-')) {
+   imageDownloads++;
+   return new Response(png,{headers:{'content-type':'image/png','content-length':String(png.length)}});
+  }
+  return originalFetch(url,options);
+ };
+ try {
+  const tool=api.prepareImageTool(h.config,{},async()=>h.dir);
+  const result=await tool.execute({operation:'create_image',prompt:'蓝底蜜瓜海报',ratio:'1:1',quality:'preview'},h.exec);
+  assert.equal(path.dirname(result.localPath),path.join(h.dir,'images'));
+  assert.match(path.basename(result.localPath),/^image-[a-f0-9]{24}\.png$/);
+  assert.deepEqual(await readFile(result.localPath),png);
+  const queried=await tool.execute({taskId:result.taskId},h.exec);
+  assert.equal(queried.localPath,result.localPath);
+  assert.equal(imageDownloads,1);
+ } finally { globalThis.fetch=originalFetch; }
+}));
+
 test('standalone image edits default to 1K preview and approval asks for preview first',()=>fixture(async h=>{
  const tool=api.prepareImageTool(h.config);
  const image='https://example.com/original.png';
@@ -493,6 +516,10 @@ test('standalone image edits default to 1K preview and approval asks for preview
  const gate=await api.preflightGate(h.ctx,h.config,{...h.exec,name:'video_prepare_image',arguments:args});
  assert.equal(gate.kind,'ask');
  assert.match(gate.reason,/1K低分辨率预览/);
+ assert.match(gate.displayReason.zh,/修改1张图片（约1K预览，4:3）/);
+ assert.match(gate.displayReason.zh,/修改原图：图片链接 example.com\/original.png/);
+ assert.match(gate.displayReason.zh,/替换背景并保留主体/);
+ assert.doesNotMatch(gate.displayReason.zh,/token=/);
  const result=await tool.execute(args,h.exec);
  assert.equal(result.quality,'preview');
  assert.equal(h.calls.find(call=>call.url.endsWith('/tasks/doubao')).body.size,'1152x864');

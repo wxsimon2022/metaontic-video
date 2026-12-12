@@ -67,10 +67,33 @@ test('a third video agent inherits video behavior without modifying video busine
     assert.match(h.text(), /总时长 ≤ 30 秒/); assert.match(h.text(), /教程专题/);
     h.select('writer'); assert.equal(api.isVideoDirector(exec, h.ctx), false);
     assert.doesNotMatch(h.text(), /视频创作/);
-    await assert.rejects(h.tools.get('video_config')?.execute({}, exec) || h.tools.get('video_status').execute({}, exec), /当前助手未启用此业务/);
+    await assert.rejects(h.tools.get('video_config')?.execute({}, exec) || h.tools.get('video_status').execute({}, exec), /请切换到「视频创作助手」/);
     const gate = h.events.get('tools/pre-execute');
     assert.equal((await gate({ ...exec, name: 'video_generate' }, () => ({ kind: 'allow' }))).kind, 'deny');
     assert.equal((await gate({ ...exec, name: 'ask_user_question' }, () => ({ kind: 'allow' }))).kind, 'allow');
+  } finally { dispose(); }
+});
+test('image creator routes video requests without probing tools and receives a precise scope denial', async () => {
+  const imageAgent = api.agents.find(item => item.id === 'image-creator');
+  assert.ok(imageAgent);
+  const imagePrompt = imageAgent.prompt();
+  assert.match(imagePrompt, /不要调用 video_config、film_project、video_project、video_script、video_generate、video_extend 或 video_status/);
+  assert.match(imagePrompt, /只有用户明确接受这些替代素材后/);
+  assert.match(imagePrompt, /不把「创意视频设计师」推荐为成片生成入口/);
+
+  const h = host('image-creator');
+  const dispose = api.createPluginRuntime({
+    agents: [imageAgent],
+    businesses: [business('image'), api.videoBusiness],
+  })(h.ctx, {});
+  try {
+    const gate = h.events.get('tools/pre-execute');
+    const denied = await gate({ ...exec, name: 'video_generate' }, () => ({ kind: 'allow' }));
+    assert.equal(denied.kind, 'deny');
+    assert.match(denied.reason, /图片创作助手/);
+    assert.match(denied.reason, /请切换到「视频创作助手」/);
+    assert.match(denied.reason, /不要在当前助手重复调用视频工具/);
+    await assert.rejects(h.tools.get('video_generate').execute({ prompt: 'test' }, exec), /切换到「视频创作助手」/);
   } finally { dispose(); }
 });
 test('duplicate definitions and missing business dependencies fail before host registration', () => {

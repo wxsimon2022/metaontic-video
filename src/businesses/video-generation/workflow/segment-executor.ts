@@ -43,6 +43,7 @@ export async function executeSegmentPlan({ config, ctx, exec, args, plan, doneBe
             const firstWait = position === 0 && !state.pendingTask && !saved.originalTaskId ? Date.now() : null;
             const final = await runTask(config, body, exec?.signal, {
                 ctx, exec, state: saved, saveState: checkpoint,
+                imageOutputDir: segmentsDir,
                 scope: `${segmentsDir}:${position}`,
                 referenceImagesReviewed: args?.referenceImagesReviewed === true,
                 taskId: state.pendingTask?.taskId,

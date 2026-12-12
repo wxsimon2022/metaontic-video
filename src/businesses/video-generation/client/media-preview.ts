@@ -63,30 +63,49 @@ export function createMediaPreview({ React, h }: any) {
     const [index, setIndex] = React.useState(0);
     const [failed, setFailed] = React.useState(false);
     const [zoom, setZoom] = React.useState(false);
-    const dialog = React.useRef(null);
+    const [loadedSource, setLoadedSource] = React.useState('');
     React.useEffect(() => { setIndex(0); setFailed(false); setZoom(false); }, [signature]);
-    React.useEffect(() => { if (zoom && dialog.current && !dialog.current.open) dialog.current.showModal(); }, [zoom]);
+    React.useEffect(() => {
+      if (!zoom) return;
+      const previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      const closeOnEscape = event => { if (event.key === 'Escape') setZoom(false); };
+      window.addEventListener('keydown', closeOnEscape);
+      return () => {
+        document.body.style.overflow = previousOverflow;
+        window.removeEventListener('keydown', closeOnEscape);
+      };
+    }, [zoom]);
     const source = sources[index] || '';
     const error = () => { if (index + 1 < sources.length) setIndex(index + 1); else setFailed(true); };
     const label = String(item.label || (item.kind === 'image' ? '图片' : '视频'));
     const media = !source || failed ? h('p', { role: 'status', className: 'mov-media-error' }, item.kind === 'image'
       ? '图片预览无法加载，文件可能已移动或链接已过期。请尝试打开原图。'
       : '视频预览无法播放，可能是文件已移动、链接已过期或编码不受支持。请尝试打开原视频或下载后播放。')
-      : item.kind === 'image' ? h('button', { type: 'button', className: 'mov-media-image-button', onClick: () => setZoom(true), 'aria-label': `放大${label}` }, h('img', { src: source, alt: label, loading: 'lazy', onError: error, className: 'mov-media-image', referrerPolicy: 'no-referrer' }))
+      : item.kind === 'image' ? h('button', {
+        type: 'button', className: `mov-media-image-button${loadedSource === source ? ' is-loaded' : ''}`,
+        onClick: () => setZoom(value => !value), 'aria-label': zoom ? `关闭${label}放大预览` : `放大${label}`,
+      }, h('img', {
+        src: source, alt: label, loading: 'lazy', onLoad: () => setLoadedSource(source), onError: error,
+        className: 'mov-media-image', referrerPolicy: 'no-referrer',
+      }))
       : h(MediaVideo, { source, label, error });
     return h('figure', { className: 'mov-media-item', 'data-media-kind': item.kind }, [
       h('figcaption', { key: 'caption', className: 'mov-media-caption' }, label),
-      h('div', { key: 'body', className: 'mov-media-surface' }, media),
+      h('div', {
+        key: 'body', className: zoom ? 'mov-media-surface is-zoom' : 'mov-media-surface',
+        ...(zoom ? { role: 'dialog', 'aria-modal': 'true', 'aria-label': `${label}放大预览` } : {}),
+        onClick: event => { if (zoom && event.target === event.currentTarget) setZoom(false); },
+      }, [
+        media,
+        zoom ? h('button', { key: 'close', type: 'button', className: 'mov-media-close', onClick: () => setZoom(false), 'aria-label': '关闭图片预览' }, '关闭') : null,
+      ]),
       sources.length ? h('div', { key: 'links', className: 'mov-media-links' }, [
         h('a', { key: 'open', href: source || sources[0], target: '_blank', rel: 'noopener noreferrer', referrerPolicy: 'no-referrer' }, item.kind === 'image' ? '打开原图' : '打开原视频'),
         item.localPath && onUse ? h('button', { key: 'use', type: 'button', onClick: () => onUse(item) }, '用于当前对话') : null,
         item.localPath && remoteMediaUrl(item.url) ? h('a', { key: 'remote', href: remoteMediaUrl(item.url), target: '_blank', rel: 'noopener noreferrer', referrerPolicy: 'no-referrer' }, '上游链接') : null,
       ]) : null,
       renderActions ? renderActions(item) : null,
-      zoom && item.kind === 'image' ? h('dialog', { key: 'zoom', ref: dialog, className: 'mov-media-dialog', 'aria-label': label, onCancel: () => setZoom(false), onClose: () => setZoom(false), onClick: e => { if (e.target === e.currentTarget) setZoom(false); } }, [
-        h('button', { key: 'close', type: 'button', className: 'mov-media-close', onClick: () => { dialog.current?.close(); setZoom(false); }, 'aria-label': '关闭图片预览' }, '关闭'),
-        h('img', { key: 'image', src: source, alt: label, className: 'mov-media-zoom', referrerPolicy: 'no-referrer', onError: error }),
-      ]) : null,
     ]);
   }
   function MediaPreview({ block, toolName, items: suppliedItems, initialLimit = 2, loadImage, onUse, renderActions }: any) {
@@ -101,8 +120,13 @@ export function createMediaPreview({ React, h }: any) {
         .mov-media-item{margin:0;min-width:0;border:1px solid var(--dsw-alias-border-l2,#dfe3eb);border-radius:10px;overflow:hidden}
         .mov-media-caption{padding:8px 12px;font-size:13px;font-weight:600;overflow-wrap:anywhere}
         .mov-media-surface{min-width:0;background:var(--dsw-specific-input-major,#f5f6f8)}
-        .mov-media-image-button{display:block;width:100%;padding:0;border:0;background:transparent;cursor:zoom-in}
-        .mov-media-image{display:block;width:100%;max-height:320px;object-fit:contain}
+        .mov-media-image-button{position:relative;display:flex;align-items:center;justify-content:center;width:100%;min-height:180px;padding:0;border:0;background:var(--dsw-specific-input-major,#f5f6f8);cursor:zoom-in}
+        .mov-media-image-button:not(.is-loaded)::after{content:'';position:absolute;width:22px;height:22px;border:2px solid rgba(100,110,125,.22);border-top-color:#247bbf;border-radius:50%;animation:mov-media-spin .8s linear infinite}
+        .mov-media-image{display:block;width:100%;max-height:320px;object-fit:contain;opacity:0;transition:opacity 160ms ease-out}
+        .mov-media-image-button.is-loaded .mov-media-image{opacity:1}
+        .mov-media-surface.is-zoom{position:fixed;z-index:2147483000;inset:0;display:grid;place-items:center;box-sizing:border-box;width:100vw;height:100vh;padding:52px 16px 16px;background:rgba(0,0,0,.82)}
+        .mov-media-surface.is-zoom .mov-media-image-button{width:100%;height:100%;min-height:0;background:transparent;cursor:zoom-out}
+        .mov-media-surface.is-zoom .mov-media-image{width:auto;max-width:100%;max-height:100%;object-fit:contain}
         .mov-media-video-shell{position:relative;background:#10131a}
         .mov-media-video{display:block;width:100%;max-height:420px;background:#10131a;object-fit:contain}
         .mov-media-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid rgba(255,255,255,.55);border-radius:999px;background:rgba(16,19,26,.76);color:#fff;font-size:13px;font-weight:500;line-height:1;cursor:pointer;transition:background-color 140ms ease,border-color 140ms ease}
@@ -112,10 +136,8 @@ export function createMediaPreview({ React, h }: any) {
         .mov-media-links a{color:var(--dsw-alias-link,#247bbf);text-decoration:underline;overflow-wrap:anywhere}
         .mov-media-error{margin:0;padding:18px 12px;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-caption,#737b8b)}
         .mov-media-more{margin-top:10px;border:1px solid var(--dsw-alias-border-l2,#dfe3eb);border-radius:6px;padding:6px 10px;background:transparent;color:inherit;cursor:pointer}
-        .mov-media-dialog{box-sizing:border-box;max-width:94vw;max-height:94vh;padding:42px 12px 12px;border:0;border-radius:12px;background:var(--dsw-alias-settings-card-fill,#fff);color:inherit}
-        .mov-media-dialog::backdrop{background:rgba(0,0,0,.7)}
-        .mov-media-zoom{display:block;max-width:calc(94vw - 24px);max-height:calc(94vh - 70px);object-fit:contain}
-        .mov-media-close{position:absolute;top:8px;right:10px;background:transparent;color:inherit;border:1px solid var(--dsw-alias-border-l2,#dfe3eb);border-radius:6px;padding:4px 10px;cursor:pointer}
+        @keyframes mov-media-spin{to{transform:rotate(360deg)}}
+        .mov-media-close{position:fixed;z-index:1;top:12px;right:16px;background:rgba(20,24,32,.72);color:#fff;border:1px solid rgba(255,255,255,.42);border-radius:6px;padding:6px 12px;cursor:pointer}
         .mov-media-image-button:focus-visible,.mov-media-play:focus-visible,.mov-media-more:focus-visible,.mov-media-close:focus-visible{outline:2px solid #247bbf;outline-offset:2px}
       `),
       h('div', { key: 'grid', className: 'mov-media-grid' }, visible.map(item => h(MediaItem, { key: `${item.kind}:${item.id || item.localPath || item.url}`, item, loadImage, onUse, renderActions }))),

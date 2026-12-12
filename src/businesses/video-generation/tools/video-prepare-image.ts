@@ -5,7 +5,69 @@ import { assertConfigured, resolveApiKey, isVolcengine, imageConfig } from '../p
 import { resolveImageInput } from '../media/references.js';
 import { generateSeedreamImage } from '../providers/seedream.js';
 import { IMAGE_MODEL, SEEDREAM_MODELS } from '../connection-defaults.js';
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID, createHash } from 'node:crypto';
+import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+const MAX_SAVED_IMAGE_BYTES = 24 * 1024 * 1024;
+
+function imageExtension(bytes: Buffer) {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return '.jpg';
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return '.png';
+  if (bytes.length >= 12 && bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP') return '.webp';
+  if (bytes.length >= 6 && /^GIF8[79]a$/.test(bytes.subarray(0, 6).toString('ascii'))) return '.gif';
+  return '';
+}
+
+async function saveGeneratedImage(imageUrl: string, taskId: string, outputDir: string, signal?: AbortSignal) {
+  let parsed: URL;
+  try { parsed = new URL(imageUrl); } catch { throw new Error('图片结果地址无效，保留上游图片链接。'); }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('图片结果地址不是安全的 HTTPS 地址，保留上游图片链接。');
+  const directory = path.join(outputDir, 'images');
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const stem = `image-${createHash('sha256').update(taskId).digest('hex').slice(0, 24)}`;
+  for (const extension of ['.jpg', '.png', '.webp', '.gif']) {
+    const existing = path.join(directory, stem + extension);
+    if ((await stat(existing).catch(() => null))?.isFile()) return existing;
+  }
+
+  const timeout = AbortSignal.timeout(45000);
+  const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  const response = await fetch(parsed, { signal: requestSignal });
+  if (!response.ok || !response.body) throw new Error(`下载图片副本失败（HTTP ${response.status}），保留上游图片链接。`);
+  if (response.url && new URL(response.url).protocol !== 'https:') throw new Error('图片下载跳转到非 HTTPS 地址，保留上游图片链接。');
+  const declared = Number(response.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > MAX_SAVED_IMAGE_BYTES) throw new Error('图片文件超过 24 MB，本地副本未保存。');
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_SAVED_IMAGE_BYTES) {
+        await reader.cancel();
+        throw new Error('图片文件超过 24 MB，本地副本未保存。');
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = Buffer.concat(chunks.map(chunk => Buffer.from(chunk)), size);
+  const extension = imageExtension(bytes);
+  if (!extension) throw new Error('图片内容格式无法识别，本地副本未保存。');
+  const destination = path.join(directory, stem + extension);
+  const temporary = `${destination}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, bytes, { flag: 'wx', mode: 0o600 });
+    try { await rename(temporary, destination); }
+    catch (error) {
+      if ((error.code === 'EEXIST' || error.code === 'EPERM') && (await stat(destination).catch(() => null))?.isFile()) return destination;
+      throw error;
+    }
+    return destination;
+  } finally { await rm(temporary, { force: true }).catch(() => {}); }
+}
 
 export const IMAGE_RATIOS = ['1:1', '4:3', '3:2', '16:9', '3:4', '2:3', '9:16'] as const;
 type ImageRatio = typeof IMAGE_RATIOS[number];
@@ -24,7 +86,16 @@ export function imageSize(ratio: ImageRatio, quality: ImageQuality = 'preview') 
   return (quality === 'high' ? IMAGE_2K[ratio] : IMAGE_1K[ratio]).join('x');
 }
 
-export function prepareImageTool(liveConfig, progress: Parameters<typeof generateSeedreamImage>[4] = {}) {
+export function prepareImageTool(liveConfig, progress: Parameters<typeof generateSeedreamImage>[4] = {}, outputDirectory?: (exec: DshToolExec) => Promise<string>) {
+  async function withLocalCopy(result, exec) {
+    if (typeof outputDirectory !== 'function') return result;
+    try {
+      const outputDir = await outputDirectory(exec);
+      return { ...result, localPath: await saveGeneratedImage(result.imageUrl, result.taskId, outputDir, exec?.signal) };
+    } catch (error) {
+      return { ...result, localSaveError: error instanceof Error ? error.message : '图片本地副本保存失败。' };
+    }
+  }
   return {
     name: 'video_prepare_image',
     description: 'MetaOntic AI 图片工具：create_image 按描述生成图片，edit_image 按要求修改指定原图。图片必须使用已由用户确认的 ratio（1:1、4:3、3:2、16:9、3:4、2:3、9:16）；未指定时先询问。quality 默认 preview，约1K低分辨率预览；用户确认预览效果后，再询问是否另行付费生成约2K高清版。只有用户明确同意后才能传 quality=high，并沿用相同提示词、比例和 seed；禁止自动调用高清版。人物角色定妆图才使用 create_character。convert_reference 仅在用户明确同意后将真人照片转换为非真人艺术风格。',
@@ -45,16 +116,16 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
       required: [],
     },
     output: {
-      schema: { type: 'object', properties: { taskId: { type: 'string' }, imageUrl: { type: 'string' }, model: { type: 'string' }, ratio: { type: 'string' }, quality: { type: 'string' }, seed: { type: 'integer' }, reviewRequired: { type: 'boolean' } } },
+      schema: { type: 'object', properties: { taskId: { type: 'string' }, imageUrl: { type: 'string' }, localPath: { type: 'string' }, localSaveError: { type: 'string' }, model: { type: 'string' }, ratio: { type: 'string' }, quality: { type: 'string' }, seed: { type: 'integer' }, reviewRequired: { type: 'boolean' } } },
       render(args, value) {
         if (args?.operation === 'create_image' || args?.operation === 'edit_image') {
           const productReview = args?.subjectKind === 'product' ? '若作为视频商品参考图，先在正文展示并请用户确认商品外观；确认后才加入referenceImages审核。' : '';
           const review = value.quality === 'preview'
             ? '这是低分辨率预览。先展示并听取用户意见；用户确认效果后，再询问是否另行付费生成高清版。未明确同意前不得调用高清生成。'
             : '这是用户看过并确认预览后另行生成的高清版。';
-          return [{ type:'text', text:`图片：${artifactLink('打开原图', '', value.imageUrl)}\n图片模型：${value.model} · ${value.ratio} · ${value.quality === 'high' ? '约2K高清' : '约1K预览'}\n请在正文内嵌图片并提供原图链接。${review}${productReview}后续修改以用户指定的图片为输入。` }];
+          return [{ type:'text', text:`图片：${artifactLink('打开原图', '', value.imageUrl)}${value.localPath ? `\n本地副本：${value.localPath}` : ''}${value.localSaveError ? `\n本地保存提示：${value.localSaveError}` : ''}\n图片模型：${value.model} · ${value.ratio} · ${value.quality === 'high' ? '约2K高清' : '约1K预览'}\n请在正文内嵌图片并提供原图链接。${review}${productReview}后续修改以用户指定的图片为输入。` }];
         }
-        return [{ type: 'text', text: `角色参考图：${artifactLink('打开参考图', '', value.imageUrl)}\n图片模型：${value.model}\n请在正文内嵌图片并保留可点击原图链接，再核对风格与角色；参考图属于过程材料，不要登记进交付卡片（卡片只放最终成片）。明确确认后再用于视频，不自动重画。` }];
+        return [{ type: 'text', text: `角色参考图：${artifactLink('打开参考图', '', value.imageUrl)}${value.localPath ? `\n本地副本：${value.localPath}` : ''}${value.localSaveError ? `\n本地保存提示：${value.localSaveError}` : ''}\n图片模型：${value.model}\n请在正文内嵌图片并保留可点击原图链接，再核对风格与角色；参考图属于过程材料，不要登记进交付卡片（卡片只放最终成片）。明确确认后再用于视频，不自动重画。` }];
       },
     },
     timeoutMs: 480000,
@@ -70,7 +141,7 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
       if (args?.taskId) {
         const result = await generateSeedreamImage(config, undefined, exec?.signal, String(args.taskId).trim(), taskProgress);
         const standaloneTask = ['create_image', 'edit_image'].includes(args?.operation);
-        return { ...result, model, reviewRequired: !standaloneTask };
+        return { ...await withLocalCopy(result, exec), model, reviewRequired: !standaloneTask };
       }
       const operation = args?.operation;
       if (!operation) throw new Error('请明确指定图片用途 operation；商品参考图使用 create_image，人物角色图使用 create_character，真人照片转换仅使用 convert_reference 并须用户明确同意。');
@@ -114,7 +185,7 @@ export function prepareImageTool(liveConfig, progress: Parameters<typeof generat
         model, ...(input ? { image: [input.url] } : {}), size: imageSize(ratio, quality), n: 1, response_format: 'url', watermark: false,
         prompt,
       }, exec?.signal, undefined, taskProgress);
-      return { ...result, model, ratio, quality, ...(seed !== undefined ? { seed } : {}), reviewRequired: !standalone || args?.subjectKind === 'product' };
+      return { ...await withLocalCopy(result, exec), model, ratio, quality, ...(seed !== undefined ? { seed } : {}), reviewRequired: !standalone || args?.subjectKind === 'product' };
     },
   };
 }

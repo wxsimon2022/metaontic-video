@@ -182,7 +182,7 @@ async function runTaskOnce(config, body, signal, progress: { taskId?: string; on
 export async function runTask(liveConfig, body, signal, progress: {
   taskId?: string; onCreated?: (taskId: string) => Promise<void>;
   ctx?: any; exec?: any; state?: any; saveState?: () => Promise<void>;
-  referenceImagesReviewed?: boolean; scope?: string;
+  referenceImagesReviewed?: boolean; scope?: string; imageOutputDir?: string;
 } = {}): Promise<TaskResult> {
   const config = snapshotConfig(liveConfig);
   const state = progress.state || {};
@@ -243,6 +243,6 @@ export async function runTask(liveConfig, body, signal, progress: {
   if (isVolcengine(config) || final.status !== 'failed'
     || final.errorCode !== 'real_person_rejected') return final;
   final = { ...final };
-  await recoverRealPersonImages(config, body, progress.ctx, progress.exec, final, state, save);
+  await recoverRealPersonImages(config, body, progress.ctx, progress.exec, final, state, save, progress.imageOutputDir);
   return final;
 }

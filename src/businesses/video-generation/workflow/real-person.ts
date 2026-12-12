@@ -4,7 +4,7 @@ import { prepareImageTool } from '../tools/video-prepare-image.js';
 import { resolveImageInput } from '../media/references.js';
 import { approvalPolicy } from './approval.js';
 
-export async function recoverRealPersonImages(config, body, ctx, exec, final, state: any = {}, saveState: () => Promise<void> = async () => {}) {
+export async function recoverRealPersonImages(config, body, ctx, exec, final, state: any = {}, saveState: () => Promise<void> = async () => {}, imageOutputDir?: string) {
   const images: any[] = (body.content || []).filter((item) => item.type === 'image_url' && item.image_url?.url);
   if (!images.length) {
     final.error = `${final.error || ''}。本次没有可转换的图片参考；若限制来自参考视频，请提供非真人视频素材。`;
@@ -51,16 +51,19 @@ export async function recoverRealPersonImages(config, body, ctx, exec, final, st
           onCompleted: async (result) => { entry.imageUrl = result.imageUrl; await saveState(); },
         };
         try {
-          await prepareImageTool(config, progress).execute(entry.taskId
+          const tool = prepareImageTool(config, progress, imageOutputDir ? async () => imageOutputDir : undefined);
+          const result = await tool.execute(entry.taskId
             ? { taskId: entry.taskId }
             : { operation: 'convert_reference', subjectKind: 'person', characterType: 'stylized', image: source, style: '明显的非真人二维动画角色，保持原构图、服装和动作' }, exec);
+          entry.localPath = result.localPath;
+          await saveState();
         } catch (error) {
           if (error?.terminal) entry.failed = error.message;
           if (error?.submissionId) entry.submissionId = error.submissionId;
           await saveState(); throw error;
         }
       }
-      const resolved = await resolveImageInput(entry.imageUrl, '转换后的参考图');
+      const resolved = await resolveImageInput(entry.localPath || entry.imageUrl, '转换后的参考图');
       replacements.set(source, String(resolved.url));
     }
   } catch (error) {
@@ -82,5 +85,11 @@ export function setReferenceReview(final, state) {
   final.status = 'review_required';
   final.errorCode = 'reference_review_required';
   final.error = '图片已转换。请先展示每张结果，核对为非真人且风格符合要求；用户确认后用原 resume 并传 referenceImagesReviewed:true，才会重试视频一次。若仍像真人或不满意，停止，不自动再转换。';
-  final.convertedReferences = state.convertedBody.content.filter((item) => item.type === 'image_url').map((item) => ({ role: item.role, imageUrl: item.image_url.url }));
+  const converted = state.convertedBody.content.filter((item) => item.type === 'image_url');
+  final.convertedReferences = converted.map((item, index) => {
+    const source = images[index]?.image_url?.url;
+    const key = source ? createHash('sha256').update(String(source)).digest('hex') : '';
+    const localPath = key ? state.images?.[key]?.localPath : undefined;
+    return { role: item.role, imageUrl: item.image_url.url, ...(localPath ? { localPath } : {}) };
+  });
 }

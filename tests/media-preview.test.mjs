@@ -38,6 +38,17 @@ test('image metadata and old Markdown conversation links remain previewable', ()
   assert.equal(items[1].kind, 'image');
   assert.equal(c.previewMediaFromBlock({ ...block, isError: true }, 'video_generate').length, 0);
 });
+test('chat image zoom reuses one loaded image and hides progressive rendering until load completes', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/businesses/video-generation/client/media-preview.ts', import.meta.url), 'utf8');
+  const item = source.slice(source.indexOf('  function MediaItem('), source.indexOf('  function MediaPreview('));
+  assert.equal((item.match(/h\('img'/g) || []).length, 1, 'zoom must not mount a second image element');
+  assert.match(item, /onLoad: \(\) => setLoadedSource\(source\)/);
+  assert.match(item, /className: zoom \? 'mov-media-surface is-zoom' : 'mov-media-surface'/);
+  assert.match(source, /\.mov-media-image\{[^}]*opacity:0/);
+  assert.match(source, /\.mov-media-image-button\.is-loaded \.mov-media-image\{opacity:1\}/);
+  assert.match(source, /window\.addEventListener\('keydown', closeOnEscape\)/);
+});
 test('completed videos become visible conversation result rows', () => {
   const meta = c.mediaPreviewMeta({ status: 'succeeded', merged: true, videoPath: '/full.mp4', segments: [] }, 'video_generate');
   const event = { type: 'tool/result', seq: 7, data: { turn: 3, name: 'video_generate', meta: { metaonticMedia: meta } } };

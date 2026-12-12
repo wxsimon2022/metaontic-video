@@ -31,6 +31,7 @@ import { ffmpegInstallOptions } from './media/ffmpeg.js';
 import { isManualKey, connectionLabel } from './providers/connection.js';
 import { scriptTool } from './tools/video-script.js';
 import { evaluationTool } from '../evaluation/index.js';
+import { resolveOutputDir } from './utils/files.js';
 
 
 /**
@@ -76,7 +77,7 @@ function applyVideoBusiness(runtime: BusinessRuntime) {
   register(jsonSafeTool(estimateTool(config)));
   register(jsonSafeTool(scriptTool(config)));
   register(jsonSafeTool(submissionTool(config)));
-  register(jsonSafeTool(prepareImageTool(config)), 'image');
+  register(jsonSafeTool(prepareImageTool(config, {}, exec => resolveOutputDir(config, exec, deps))), 'image');
   const rememberVideoResult=async(session,value,exec)=>{
     await Promise.allSettled([deliveryOrder.remember(session,value,exec),rememberSegmentProgress(exec,value)]);
   };
@@ -110,8 +111,8 @@ function applyVideoBusiness(runtime: BusinessRuntime) {
   try {
     gateCleanup = ctx.on('tools/pre-execute', async (exec, next) => {
       const owner = runtime.tools.owner(exec.name);
-      if ((owner === 'video' || owner === 'image') && !runtime.tools.allowed(owner, exec)) {
-        return { kind:'deny', reason:'当前助手未启用此业务，请切换到对应助手后重试。' };
+      if (['video', 'film-director', 'image'].includes(owner) && !runtime.tools.allowed(owner, exec)) {
+        return { kind:'deny', reason:runtime.tools.denialReason(owner, exec) };
       }
       if (owner !== 'image' && !runtime.tools.allowed('video', exec)) return next();
       const storyboardGate = isVideoDirector({ agent: exec.agent }, ctx) ? await storyboardReview.gate(exec) : null;

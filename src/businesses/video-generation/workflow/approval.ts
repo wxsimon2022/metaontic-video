@@ -10,6 +10,27 @@ import { sumStepSeconds, resolveSegmentSeconds, modelMaxSeconds } from './planni
 import { ffmpegInstallOptions, hasFfmpeg, resolveBinary } from '../media/ffmpeg.js';
 import { resumeDirOf, readPauseFile, resumePlanFrom, assertResumeConnection } from './resume.js';
 
+function approvalExcerpt(value: unknown, limit = 360) {
+  const text = String(value || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
+  return text.length > limit ? `${text.slice(0, limit).trimEnd()}…（已截短）` : text || '未提供图片描述';
+}
+
+function approvalImageSource(value: unknown) {
+  const source = String(value || '').trim();
+  if (!source) return '未指定原图';
+  if (/^data:/i.test(source) || /^[A-Za-z0-9+/]{128,}={0,2}$/.test(source)) return '当前对话提供的内嵌图片';
+  if (source === 'latest') return '当前对话最近上传的图片';
+  try {
+    const url = new URL(source);
+    if (['http:', 'https:'].includes(url.protocol)) {
+      const file = url.pathname.split('/').filter(Boolean).at(-1);
+      return `图片链接 ${url.hostname}${file ? `/${file}` : ''}`;
+    }
+  } catch { /* Treat non-URL values as local paths or attachment labels. */ }
+  const file = source.split(/[\\/]/).filter(Boolean).at(-1);
+  return file || '当前指定的参考图';
+}
+
 /** 续做仍需明确确认当前渠道的实际调用费用。 */
 export async function remainingCostText(config, exec, remainingSteps, inputVideoSeconds = undefined) {
   try {
@@ -198,19 +219,41 @@ export async function preflightGate(ctx, config, exec) {
       const high = exec.arguments?.quality === 'high';
       const preview = exec.arguments?.quality === 'preview'
         || (exec.arguments?.quality == null && ['create_image', 'edit_image'].includes(operation));
+      const qualityLabel = high ? '约2K高清' : preview ? '约1K预览' : '约2K图片';
+      const content = approvalExcerpt(exec.arguments?.prompt);
+      const source = operation === 'edit_image' ? `\n修改原图：${approvalImageSource(exec.arguments?.image)}` : '';
       const detail = high
         ? '这会使用约2K规格提交一张高清图片，按实际渠道调用单独计费。'
         : preview
           ? '先生成约1K低分辨率预览，按实际渠道调用单独计费；用户确认预览后还需另行询问是否生成高清版。'
           : '生成约2K图片，按实际渠道调用单独计费。';
-      return { kind:'ask', reason:operation === 'edit_image'
-        ? `调用 Seedream 根据指定原图和修改指令生成一张新图。${detail}`
-        : `调用 Seedream 根据描述生成一张图。${detail}` };
+      return {
+        kind:'ask',
+        reason:operation === 'edit_image'
+          ? `调用 Seedream 根据指定原图和修改指令生成一张新图。${detail}`
+          : `调用 Seedream 根据描述生成一张图。${detail}`,
+        displayReason: {
+          zh: `${operation === 'edit_image' ? '修改' : '生成'}1张图片（${qualityLabel}，${String(exec.arguments?.ratio || '默认比例')}）${source}\n图片内容/修改要求：${content}\n${detail}`,
+          en: `${operation === 'edit_image' ? 'Edit' : 'Generate'} one image (${qualityLabel}, ${String(exec.arguments?.ratio || 'default ratio')})${source ? `\nSource: ${approvalImageSource(exec.arguments?.image)}` : ''}\nImage prompt/instructions: ${content}\nBilled separately based on actual provider usage.`,
+        },
+      };
     }
     if (!creating && exec.arguments?.characterType === 'realistic') return { kind: 'deny', reason: '真人限制转换必须使用非真人风格，不能转换为真人写实。' };
     const characterLabel = exec.arguments?.characterType === 'realistic' ? '真人写实' : '非真人';
-    if (creating) return { kind: 'ask', reason: '调用Seedream按文字生成角色参考图，图片单独计费。完成后先展示并核对角色和风格，确认后才用于视频；视频生成另行确认和计费。', displayReason: { zh: `先生成一张${characterLabel}角色参考图，图片调用单独计费。生成后先看图确认，再用于视频；现在不会生成视频。是否同意？`, en: `Generate one ${exec.arguments?.characterType === 'realistic' ? 'photorealistic' : 'stylized'} character reference image, billed separately. Review it before any separately confirmed video generation.` } };
-    return { kind: 'ask', reason: '调用 Seedream 将真人参考图转为非真人风格；图片生成单独按实际调用计费，视频费用另计。', displayReason: { zh: `将调用 Seedream 处理参考图，图片调用单独计费，视频费用另计。确认后开始处理。`, en: `Use Seedream to stylize the reference. Image calls are billed separately from video. Confirm to proceed.` } };
+    if (creating) {
+      const content = approvalExcerpt(exec.arguments?.prompt);
+      const style = approvalExcerpt(exec.arguments?.style, 100);
+      return { kind: 'ask', reason: '调用Seedream按文字生成角色参考图，图片单独计费。完成后先展示并核对角色和风格，确认后才用于视频；视频生成另行确认和计费。', displayReason: {
+        zh: `生成1张${characterLabel}角色参考图\n角色设定：${content}\n画面风格：${style}\n图片调用单独计费。生成后先看图确认；现在不会生成视频。是否同意？`,
+        en: `Generate one ${exec.arguments?.characterType === 'realistic' ? 'photorealistic' : 'stylized'} character reference image.\nCharacter: ${content}\nStyle: ${style}\nBilled separately; review it before any separately confirmed video generation.`,
+      } };
+    }
+    const source = approvalImageSource(exec.arguments?.image);
+    const style = approvalExcerpt(exec.arguments?.style, 160);
+    return { kind: 'ask', reason: '调用 Seedream 将真人参考图转为非真人风格；图片生成单独按实际调用计费，视频费用另计。', displayReason: {
+      zh: `转换1张参考图：${source}\n目标风格：${style}\n图片生成单独按实际调用计费，视频费用另计。确认后开始处理。`,
+      en: `Convert one reference image (${source}) to this stylized look: ${style}\nImage generation is billed separately; video costs are separate.`,
+    } };
   }
 
   if (exec.arguments?.resume && exec.arguments?.cumulativePreview === true) return { kind: 'allow' };
