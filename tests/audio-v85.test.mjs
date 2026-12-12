@@ -84,6 +84,8 @@ test('audio guard rejects wrong order, overlaps, unsupported external service an
   assert.throws(()=>mutate(d=>{[d.cues[0].dialogue_id,d.cues[1].dialogue_id]=[d.cues[1].dialogue_id,d.cues[0].dialogue_id]}),/AUDIO_DIALOGUE_ORDER/);
   assert.throws(()=>mutate(d=>{d.strategy='external'}),/AUDIO_EXTERNAL_UNSUPPORTED/);
   assert.throws(()=>mutate(d=>{d.strategy='silent'}),/AUDIO_LOCKED_MODE_CONFLICT/);
+  assert.throws(()=>mutate(d=>{d.ambience_only=true;d.no_music=true;}),/AUDIO_LOCKED_MODE_CONFLICT.*有口播时使用 native 并关闭 ambience_only/);
+  assert.doesNotThrow(()=>mutate(d=>{d.ambience_only=false;d.no_music=true;}));
 });
 
 test('locked language and accent cannot be silently replaced under the same approved script', () => {

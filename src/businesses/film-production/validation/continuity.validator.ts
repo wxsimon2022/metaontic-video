@@ -100,7 +100,7 @@ export function validateReferences(stage: string, value: any, state: any) {
         const registeredLocation=current?.scene_id===shot.scene_id&&current?.location_id===shot.location_id;
         if(shot.location_id!==undefined && scene.location_id!==shot.location_id&&!registeredLocation) throw Error(`SHOT_LOCATION_MISMATCH:镜头 ${shot.shot_id} 的地点 ${shot.location_id} 未绑定场次 ${shot.scene_id}；请选择场次主地点 ${scene.location_id} 或该场次已登记的地点状态，不要为通过校验随意修改画面地点。`);
         if(shot.chapter_id!==undefined && script?.scenes && !script.scenes.some(s=>s.scene_id===shot.scene_id&&s.chapter_id===shot.chapter_id)) throw Error('SHOT_CHAPTER_MISMATCH');
-        for(const id of shot.costume_ids || []) if(!shot.character_ids.includes(costumes.get(id)?.character_id)) throw Error('COSTUME_CHARACTER_MISMATCH');
+        for(const id of shot.costume_ids || []) if(!shot.character_ids.includes(costumes.get(id)?.character_id)) throw Error(`COSTUME_CHARACTER_MISMATCH:镜头 ${shot.shot_id} 的服装 ${id} 未匹配出镜人物。核对已登记服装的归属；仅旁白的角色无需登记为出镜人物。`);
       }
       if(item.dialogue_refs!==undefined) {
         refs(item.dialogue_refs,dialogue,'dialogue');

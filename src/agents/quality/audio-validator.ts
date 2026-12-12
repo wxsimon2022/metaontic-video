@@ -65,7 +65,7 @@ export function validateAudio(stage: string, value: any, state: any) {
           (cue.lip_sync !== undefined && typeof cue.lip_sync !== 'boolean'))
         throw Error('INVALID_AUDIO_CUE:' + shot.shot_id);
       if (design.strategy === 'silent' || (design.ambience_only && cue.track !== 'ambience') || (design.no_music && cue.track === 'music'))
-        throw Error('AUDIO_LOCKED_MODE_CONFLICT:' + shot.shot_id);
+        throw Error('AUDIO_LOCKED_MODE_CONFLICT:' + shot.shot_id + '：音轨与声音设置冲突。保留原稿台词；有口播时使用 native 并关闭 ambience_only，仅禁配乐时使用 no_music。');
       if (voiced(cue.track)) {
         const line = lines.get(cue.dialogue_id);
         if (!line || !shot.dialogue_refs?.includes(cue.dialogue_id) || assigned.has(cue.dialogue_id) ||
@@ -96,6 +96,6 @@ export function validateAudio(stage: string, value: any, state: any) {
       sceneCursor.set(shot.scene_id, index);
     }
     if (shot.dialogue_refs?.length && (design.ambience_only || design.strategy === 'silent'))
-      throw Error('AUDIO_LOCKED_MODE_CONFLICT:' + shot.shot_id);
+      throw Error('AUDIO_LOCKED_MODE_CONFLICT:' + shot.shot_id + '：音轨与声音设置冲突。保留原稿台词；有口播时使用 native 并关闭 ambience_only，仅禁配乐时使用 no_music。');
   }
 }
